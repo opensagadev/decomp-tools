@@ -6,7 +6,10 @@ among them the **address** of every global or function used more than once. They
 address in bucket `symbol id & 63`. Candidates are numbered in bucket order, and the numbers break
 every full tie. The symbol id is one counter per translation unit: a global, function, string
 literal, float constant or static local gets the next id when the unit first uses or defines it.
-Prototypes, unused declarations and macros create no symbol. A new `typedef struct` in a shared header
+Prototypes and macros create no symbol. An unused `extern` of a variable does take a number: when the
+declarations that nothing defined or used left the shared headers, `SubItemMenu`, `NuRndrParticleGroup` and
+`FixUpLevels` became exact again. `BoulderSpawn` followed when the globals that only their own unit
+uses (`AreaMusic`, `ExtraModelList` and four more) left `areas.h` too. A new `typedef struct` in a shared header
 is not neutral: one added four-byte struct typedef in `numtl.h`, used nowhere, flipped
 `BlockadeRunnerDEjectCreature`, while added comment lines did not.
 
@@ -18,11 +21,22 @@ one added declaration or struct view in a shared header moved unrelated function
 
 A scan of every uniform shift 1 to 63 over nearly all units made no differing function exact. Only four
 exact functions react: `BoulderSpawn`, `BlockadeRunnerDEjectCreature`, `FixUpLevels` and
-`BoltTypes_Configure`; header moves showed `DebrisSetup2` reacts too. If one of them flips after an unrelated
+`BoltTypes_Configure`; header moves showed `DebrisSetup2`, `SubItemMenu`
+and `_do_maya_mouse_camera` react too. If one of them flips after an unrelated
 change, it is this effect. Do not edit the function, and do not add or move a declaration only to flip it back
 ([source rules](https://github.com/opensagadev/saga-pc/blob/main/docs/source-rules.md)): accept the flip of a correct change as described below, and do not tune
 headers to fix other functions. The compiler is deterministic: identical source and headers give
 identical code.
+
+`SubItemMenu` loads `0.0f` and `1.0f` after `SelectSubItem()` in the original's order only for a run of about ten
+numbers in 64, and one unused `extern` less in `levels.h` was enough to leave it. No local order inside the
+function changes it. The original has 144 bytes between the globals of `shop.cpp` that no code reads: they stand in the
+unit as marked filler, split into as many variables as the function needs. When other data of the unit moves in or out, the number of
+pieces changes with it.
+
+An include that nothing in the unit uses shifts the numbers as well. `_do_maya_mouse_camera` and `SubItemMenu` flipped
+when a header gained or lost declarations, and were exact again once the unused includes of `edrender.h` and
+`customise.h` were gone from their units.
 
 ## The fragile list
 
@@ -57,10 +71,8 @@ initialised at the top (as its sibling `SubItemMenu` has them), which gives `ite
 `normal_push`. A pointer local that only holds the address of a static array
 (`list = DrawList;`) is substituted away but still shifts the numbers: `Hub_DrawFreePlaySelect` reloaded `0.0f` last
 in its icon loop until the array became a `static` array inside the function, indexed directly.
-`NuRndrParticleGroup` has only parameters in the affected positions: it needs the id of
-`NuDebrisVertexData` in bucket 49 to 62, which nothing inside the function decides.
 
-`normal_push`. `NuRndrParticleGroup` has only parameters in the affected positions: it needs the id of
+`NuRndrParticleGroup` has only parameters in the affected positions: it needs the id of
 `NuDebrisVertexData` in bucket 49 to 62, which nothing inside the function decides. What was missing were
 globals of the unit in front of it: data that no recovered code reads, but that lies between this unit's
 globals in the original, had been kept in `src/unreferenced_data.c`. Defined in the unit, it makes the
