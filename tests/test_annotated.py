@@ -56,6 +56,31 @@ class AnnotatedTests(unittest.TestCase):
         self.assertEqual(list(short.compact(lines)),
                          [lines[0], " test eax,eax", " je 0x401007", " mov eax,[esi+8]", "401007: ret"])
 
+    def test_a_hashed_function_accepts_only_its_own_code(self):
+        reloccheck = sys.modules["reloccheck"]
+        reloccheck.Exe, reloccheck.ILT_LO, reloccheck.ILT_HI = object, 0, 0
+        with patch.dict(sys.modules, {"annotated.relocations": types.SimpleNamespace(digest8=None)}):
+            from annotated import hashes
+        code = bytes.fromhex("a100005000" "83c005" "e8f3ff0f00" "c3")  # mov eax,[500000h]; add eax,5; call 501000h; ret
+        entry = hashes.entry(code, hashes.decode(code, 0x401000), 0x401000, (0x400000, 0x600000))
+        self.assertEqual(entry[1:], ({9: 0x501000}, {1: 0x500000}))
+        entries, linked = {len(code): entry}, code[:9] + bytes(4) + code[13:]
+        self.assertIsNone(hashes.check(entries, linked, [1, 9]))
+        self.assertIsNone(hashes.check(entries, linked, [9]))
+        self.assertIn("bytes differ", hashes.check(entries, linked.replace(b"\x05", b"\x06"), [1, 9]))
+        self.assertIn("yours doesn't", hashes.check(entries, code, [1]))
+        self.assertIn("could be 14 B", hashes.check(entries, code[:-1], [1, 9]))
+
+    def test_branches_no_build_takes_are_found(self):
+        sys.modules["reloccheck"].match = sys.modules["match"]
+        sys.modules["manifest"].SWITCH, sys.modules["manifest"].PRAGMAS = "OTHER_BUILD", set()
+        from annotated import surface
+        guarded = "#ifndef A_H\n#define A_H\n#ifdef OTHER_BUILD\nint a;\n#else\nint b;\n#endif\n#endif"
+        self.assertEqual(surface.branches(guarded, True), [])
+        self.assertEqual([found[2] for found in surface.branches("int a;\n#if 0\nint b;\n#endif", True)], ["if 0"])
+        self.assertIn("only the build defines", surface.pragma("#define OTHER_BUILD"))
+        self.assertIn("push_macro", surface.pragma('#pragma push_macro("a")'))
+
     def test_annotations_name_the_function_below(self):
         from annotated import matching
         text = ("// FUNCTION: GAME 0x00401000\n__declspec(noinline)\nint Thing::Get(int a, char *b) { return 0; }\n"

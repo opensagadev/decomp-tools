@@ -71,6 +71,10 @@ Its `make match` is `annotated/matching.py`, which compiles the source and compa
 `annotated/relocations.py`, which checks every address, constant and initial value that a byte comparison has to leave
 out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them.
 
+`annotated/verifying.py` is the same check for a machine without the original, such as GitHub's: it compares with hashes
+that `annotated/hashes.py` wrote from it, and refuses source that nothing would compare (`annotated/surface.py`). The
+game's `tools/manifest.py` has its settings.
+
 A game that VC8 did not build uses `source.run` with a `source.project.Project`.
 
 After that every game runs a tool the same way:

@@ -254,6 +254,7 @@ class Exe:
     """The original's operands, from the exe."""
 
     unread = "run past the original's section"
+    partial = False  # Recorded's may lack what was written since
 
     def original(self, va, size, ours, slots):
         """The original's `size` bytes at va, or None. ours and slots (the
@@ -481,6 +482,9 @@ class Checker:
         self.compared.add((tu.path, sym.name))
         relocs = [r for r in relocs if 0 <= r.address - start <= size - 4 and r.type == coff.DIR32]
         theirs = self.orig.original(va, size, ours, [r.address - start for r in relocs])
+        if theirs is None and self.orig.partial and (va, size) not in self.orig.vars:
+            self.stats["unverified"] += 1
+            return [], []
         if theirs is None:
             return [f"{name} {where}: {size} B at {va:#x} {self.orig.unread}"], []
         bad, more = [], []
@@ -687,7 +691,7 @@ class Checker:
                             continue
                         said.add((va, slot, to.name))
                         if got is None:
-                            if want:
+                            if want and not self.orig.partial:
                                 d = tu.dem.get(raw, raw)
                                 bad.append((tu, va, d, None, f"slot {slot // 4} of {d} at {va:#x}: no pointer of the "
                                             "original's is known there (make refresh)"))
