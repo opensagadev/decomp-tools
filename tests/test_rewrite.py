@@ -15,14 +15,14 @@ class IntegerBoundTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from vc8 import project, rewrite
-        project.setup(".", None)  # the fixtures bring their own parser
+        project.setup(project.Game())  # the fixtures bring their own parser
         cls.rewrite = rewrite
         cls.index = rewrite.ci.Index.create()
 
     def source(self, text):
         from vc8 import project
         rewrite = self.rewrite
-        name = str(project.ROOT / "src/rewrite_fixture.c")
+        name = str(project.game.root / "src/rewrite_fixture.c")
 
         def parse(text, unit):
             # These fixtures need no game headers, SDK installation, or build.

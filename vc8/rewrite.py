@@ -54,8 +54,8 @@ def _parse(text, unit):
     global _index
     if _index is None:
         _index = ci.Index.create()
-    name = str(project.ROOT / unit)
-    return _index.parse(name, args=project.analysis_args(name), unsaved_files=[(name, text)]), name
+    name = str(project.game.root / unit)
+    return _index.parse(name, args=project.game.analysis_args(name), unsaved_files=[(name, text)]), name
 
 
 class Source:
