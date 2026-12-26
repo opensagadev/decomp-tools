@@ -1,8 +1,8 @@
 """How a game whose source marks each function with its address (`// FUNCTION: MODULE 0x...`) meets the shared tools.
 
 Such a game has these modules in tools/: match and reloccheck, which hold its own settings and take the rest from
-matching.py (compiles src/ and compares with the original) and relocations.py (where a symbol of ours is in the original),
-and manifest and brief, which are its own.
+matching.py (compiles src/ and compares with the original) and relocations.py (where a symbol of ours is in the original);
+manifest, which does the same with verifying.py; and progress (annotated/__init__.py).
 """
 import collections
 import functools
@@ -162,6 +162,7 @@ class Game(project.Game):
     helpers = {}            # {address: symbol} of the functions of the C library the compiler calls on its own
     notes = None            # the folder with a note per function, named ADDRESS.md
     listings = ()           # tables of functions for listed(), the best first: the first that exists is read
+    first_build = None      # match.VERSION of the build whose addresses src/ has; None: there is no other
     function_tool = None    # the script whose `row` and `end` a matcher works with
 
     @functools.cached_property

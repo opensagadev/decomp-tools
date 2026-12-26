@@ -14,8 +14,7 @@ import tempfile
 from pathlib import Path
 
 import match
-import sagapc_match
-from . import game
+from . import game, sagapc_match
 from vc8 import whyline
 
 SAGA = sagapc_match.SAGA

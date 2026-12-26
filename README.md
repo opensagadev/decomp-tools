@@ -21,10 +21,16 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `c2trace` | how the compiler chose registers, stack slots and operand order |
 | `mutate`, `rewrite` | source variants of one function; other tools import them |
 | `coff` | reads object files and the types in their debug info; quick, for tools that open every object of a game |
+| `casefold` | lets an editor find the Windows headers in any spelling |
 | `setup` | downloads the compiler, its SDKs, wibo and objdiff-cli, each checked against `vc8/toolchain.json` |
 
 | `annotated/` tool | does |
 |---|---|
+| `brief` | what is known about a function before you write it, and the functions most ready to match |
+| `new`, `tiny` | starts a function in its file, with saga-pc's or saga's body; writes the one-line functions itself |
+| `sagapc_match`, `twinmap`, `saga` | the functions saga-pc has byte for byte, or nearly; prints saga-pc's or saga's body |
+| `linkmap`, `namecheck`, `protos` | which source file an address belongs to; names and prototypes that contradict each other |
+| `linkstat` | how much of the whole program the source produces, data included |
 | `disasm`, `short` | the original's code of a function, with the names, strings and constants it uses; in full, or compact |
 | `targets` | calls, globals and constants of an unfinished function that are not the original's |
 | `fuzzy` | how close each unfinished function is, in percent |
@@ -69,7 +75,12 @@ has all these methods, and calls `annotated.run`. `annotated/game.py` lists the 
 
 Its `make match` is `annotated/matching.py`, which compiles the source and compares each function, and
 `annotated/relocations.py`, which checks every address, constant and initial value that a byte comparison has to leave
-out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them.
+out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them. `annotated/func.py` puts the
+steps of matching one function behind one command, and the game's `tools/progress.py` holds what the tools need to know
+about its files (`annotated/__init__.py` lists it).
+
+`annotated/ghidra/` has the scripts that build a game's Ghidra project from what the source knows, and a plugin that
+colours what is matched. The game's Makefile includes `annotated/ghidra/ghidra.mk`.
 
 `annotated/verifying.py` is the same check for a machine without the original, such as GitHub's: it compares with hashes
 that `annotated/hashes.py` wrote from it, and refuses source that nothing would compare (`annotated/surface.py`). The

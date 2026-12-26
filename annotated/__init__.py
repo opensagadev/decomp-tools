@@ -1,11 +1,35 @@
-"""Tools for games whose source marks each function with its address (`// FUNCTION: MODULE 0x...`)."""
+"""Tools for games whose source marks each function with its address (`// FUNCTION: MODULE 0x...`).
+
+A game's tools/ folder has match.py, reloccheck.py and manifest.py (matching.py, relocations.py and verifying.py say what
+they set), decomp.py with its game.Game, and progress.py. That one counts what is matched and says what is known about each
+address. The tools here read from it:
+
+    ROOT, FUNCS, EXE            the checkout, Ghidra's list of the game's functions, and the original
+    MODULE, ANNOT               the name in `// FUNCTION: MODULE 0x...`, and the pattern (kind, address) of such a line
+    GAME, in_game(address)      the address ranges of the game's own code
+    THUNKS                      the range of the incremental-link jmp thunks
+    DATA_LO                     where the data starts: past the end of .text
+    BUILT_AT                    the folder the original was built in, as its __FILE__ strings start
+    SYMBOLS                     the folder of confirmed.txt, rejected.txt, skip.txt, manifest.tsv, link.tsv and data.tsv
+    LINKMAP                     where `linkmap`'s table is kept
+    NOTES                       the folder with a note per function, named ADDRESS.md
+    COMPILER_NOTES              the folder with what the game's repository knows about the compiler, as people read it
+    UNPROVEN                    what a source file's name ends with while nothing proves the name; may be empty
+    GAME_FOLDER                 the folder in src/ for a function that nothing places
+    AFTERWARDS                  what is left to do when every function matches; may be empty
+    METHOD, FOUND_BY, WEAK      {address: how its name was found}, {how: that in words}, and the ways that only hint
+    load()                      ({address: (size, Ghidra's name)}, library addresses, {address: name}, {address: state})
+    fuzzy_scores(), todo(), saga_bodies(), saga_pc()
+"""
 import importlib
 import sys
 
 import source
 import vc8
 
-TOOLS = ("committed", "disasm", "fuzzy", "like", "permute", "short", "siblings", "spell", "statics", "targets", "twindiff")
+TOOLS = ("brief", "committed", "disasm", "fuzzy", "ghidra_known", "ghidra_status", "like", "linkmap", "linkstat", "namecheck",
+         "new", "permute", "protos", "saga", "sagapc_match", "short", "siblings", "spell", "statics", "targets", "tiny",
+         "twindiff", "twinmap")
 
 
 def run(game, argv=None):

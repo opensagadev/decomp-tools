@@ -14,8 +14,10 @@ def game_modules(root):
     match = types.ModuleType("match")
     match.ROOT, match.SRC, match.BUILD, match.MODULE = root, root / "src", root / "build", "GAME"
     match.__file__ = __file__
-    names = ("brief", "manifest", "reloccheck")
-    return {"match": match, **{name: types.ModuleType(name) for name in names}}
+    progress = types.ModuleType("progress")
+    progress.ROOT, progress.MODULE, progress.THUNKS = root, "GAME", (0x401000, 0x402000)
+    names = ("manifest", "reloccheck")
+    return {"match": match, "progress": progress, **{name: types.ModuleType(name) for name in names}}
 
 
 class AnnotatedTests(unittest.TestCase):
