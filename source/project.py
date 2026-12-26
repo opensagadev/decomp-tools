@@ -23,7 +23,6 @@ class Project:
     vendored = ()                       # folders with other people's source: read, never changed or limited
     header_list = "config/headers.txt"  # the headers that must compile on their own, one per line, without src/
     scaffold_header = "src/decomp.h"    # the one header with what only a decompilation needs
-    pins = ("config/toolchain.json",)   # files that name the compiler and SDK a parse reads
 
     # names in the source
     debug_define = None                 # the macro a Debug build defines, None when there is no such build

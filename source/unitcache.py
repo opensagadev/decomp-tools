@@ -127,9 +127,9 @@ class UnitCache:
     def __init__(self, tool, version, common=(), root=ROOT, directory=None, clang=True):
         self.tool, self.root = tool, Path(root)
         self.directory = Path(directory) if directory else cache_root() / tool
-        pins = [hashlib.sha256(path.read_bytes()).hexdigest()
-                for path in (self.root / name for name in GAME.pins) if path.is_file()]
-        self.common = digest(FORMAT, tool, version, pins,
+        # the pinned compiler and SDK, whose headers a parse reads
+        toolchain = Path(__file__).resolve().parents[1] / "vc8/toolchain.json"
+        self.common = digest(FORMAT, tool, version, hashlib.sha256(toolchain.read_bytes()).hexdigest(),
                              libclang_identity() if clang else None, common, root=self.root)
         self.digests = Digests()
         self._names = None

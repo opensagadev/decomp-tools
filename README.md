@@ -18,7 +18,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `idiomscan` | the entries of `notes/idioms.md` that may explain each spot |
 | `c2trace` | how the compiler chose registers, stack slots and operand order |
 | `mutate`, `rewrite` | source variants of one function; other tools import them |
-| `setup` | downloads the compiler, its SDKs and wibo, each checked against `vc8/toolchain.json` |
+| `setup` | downloads the compiler, its SDKs, wibo and objdiff-cli, each checked against `vc8/toolchain.json` |
 
 | `source/` tool | does |
 |---|---|

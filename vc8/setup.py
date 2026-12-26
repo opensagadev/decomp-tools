@@ -9,6 +9,7 @@ FOLDER gets one directory per part. A part that is already there and unchanged i
     msvc8-runtime  libcmt.lib and libcpmt.lib of the security update KB971090 (needs 7-Zip)
     dxsdk          headers and x86 libraries of the DirectX SDK of August 2007
     wibo           bin/wibo, which runs the compiler on Linux
+    objdiff        bin/objdiff-cli, which compares two objects
 
 Without a PART it installs msvc8, dxsdk and wibo. Needs git, but no Python packages.
 """
@@ -21,8 +22,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.request
 
 PINS = Path(__file__).with_name("toolchain.json")
 DEFAULT = ("msvc8", "dxsdk", "wibo")
@@ -58,6 +57,7 @@ def changed(part, folder):
 
 
 def download(url, target):
+    import urllib.request   # here, because the games check their toolchain with this module before every compile
     print(f"Downloading {url}", flush=True)
     request = urllib.request.Request(url, headers={"User-Agent": "decomp-tools-setup"})
     for delay in (5, 15, 45, None):

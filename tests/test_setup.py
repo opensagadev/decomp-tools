@@ -121,7 +121,7 @@ class SetupTests(unittest.TestCase):
     def test_download_tries_again_when_the_server_is_busy(self):
         def error(code):
             return urllib.error.HTTPError("https://example.invalid", code, "", None, None)
-        with patch.object(setup.time, "sleep"), patch.object(setup.urllib.request, "urlopen") as urlopen:
+        with patch.object(setup.time, "sleep"), patch("urllib.request.urlopen") as urlopen:
             urlopen.side_effect = [error(503), io.BytesIO(b"data")]
             setup.download("https://example.invalid", self.root / "file")
             self.assertEqual((self.root / "file").read_bytes(), b"data")
