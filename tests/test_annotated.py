@@ -13,6 +13,7 @@ def game_modules(root):
     """Stand-ins for the modules that a game has in tools/."""
     match = types.ModuleType("match")
     match.ROOT, match.SRC, match.BUILD, match.MODULE = root, root / "src", root / "build", "GAME"
+    match.__file__ = __file__
     names = ("brief", "manifest", "reloccheck")
     return {"match": match, **{name: types.ModuleType(name) for name in names}}
 
@@ -54,6 +55,32 @@ class AnnotatedTests(unittest.TestCase):
                  "00401004  8b4608               mov eax, dword ptr [esi + 8]", "00401007  c3                   ret "]
         self.assertEqual(list(short.compact(lines)),
                          [lines[0], " test eax,eax", " je 0x401007", " mov eax,[esi+8]", "401007: ret"])
+
+    def test_annotations_name_the_function_below(self):
+        from annotated import matching
+        text = ("// FUNCTION: GAME 0x00401000\n__declspec(noinline)\nint Thing::Get(int a, char *b) { return 0; }\n"
+                "// SYNTHETIC: GAME 0x00402000 Thing::`scalar deleting destructor'\n"
+                "// STUB: GAME 0x00403000\n#if 0\nvoid Later() {}\n#endif\n"
+                "// FUNCTION: OTHER 0x00404000\nvoid Elsewhere() {}\n")
+        found, parameters, lost = matching.parse_annotations(text, False)
+        self.assertEqual(found, [(0x401000, "Thing::Get"), (0x402000, "Thing::`scalar deleting dtor'")])
+        self.assertEqual(parameters, [(0x401000, [("int", 0), ("char", 1)])])
+        self.assertEqual((matching.parse_annotations(text, True)[0], lost), ([(0x403000, "Later")], []))
+
+    def test_find_picks_the_overload_by_its_parameters(self):
+        from annotated import matching
+        functions = {"int __cdecl Get(int)": 1, "int __cdecl Get(char *)": 2, "int __cdecl GetAll(int)": 3, "_Plain": 4}
+        self.assertEqual(matching.find(functions, "Get", [("char", 1)])[0], 2)
+        self.assertEqual(matching.find(functions, "Plain")[0], 4)
+        with self.assertRaises(LookupError):
+            matching.find(functions, "Get")
+
+    def test_masked_bytes_are_the_only_ones_ignored(self):
+        from annotated import matching
+        call = b"\xe8\x01\x02\x03\x04\xc3"
+        original = types.SimpleNamespace(get_data=lambda at, size: (b"\xe8\x09\x09\x09\x09\xc3\xcc\xcc" + b"\x90" * 9)[:size])
+        self.assertTrue(matching.verdict(original, 0, 0, call, {1: "f"}, 8)[2])
+        self.assertFalse(matching.verdict(original, 0, 0, call, {}, 8)[2])
 
     def test_code_chars_skips_comments_and_literals(self):
         from annotated import attempt

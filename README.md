@@ -67,6 +67,10 @@ sys.exit(vc8.run(MyGame()))
 A game that writes `// FUNCTION: MODULE 0xADDRESS` above its functions derives from `annotated.game.Game` instead, which
 has all these methods, and calls `annotated.run`. `annotated/game.py` lists the modules it needs from the game.
 
+Its `make match` is `annotated/matching.py`, which compiles the source and compares each function, and
+`annotated/relocations.py`, which checks every address, constant and initial value that a byte comparison has to leave
+out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them.
+
 A game that VC8 did not build uses `source.run` with a `source.project.Project`.
 
 After that every game runs a tool the same way:

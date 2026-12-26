@@ -1,7 +1,8 @@
 """How a game whose source marks each function with its address (`// FUNCTION: MODULE 0x...`) meets the shared tools.
 
-Such a game has these modules of its own in tools/: match (compiles src/ and compares with the original), reloccheck
-(where a symbol of ours is in the original), manifest and brief.
+Such a game has these modules in tools/: match and reloccheck, which hold its own settings and take the rest from
+matching.py (compiles src/ and compares with the original) and relocations.py (where a symbol of ours is in the original),
+and manifest and brief, which are its own.
 """
 import collections
 import functools
