@@ -14,8 +14,6 @@ Same-TU inlining, header statics, what VC8 knows about the rest of the TU, and T
   readers) match when copied in as a `static inline` helper or an open-coded
   loop; large ones need `__forceinline`.
 - [confirmed] **Inlined struct-copy helpers** (AIMoveInstruction) need `__forceinline`.
-- [confirmed] **Known TUs**: 0x6a19a0..0x6b3370 (aiscript + aistate + start of AIBugPit),
-  0x6ac0d0..0x6bbf62 (formation). lb1's `brief ADDR` lists callers under "called by".
 - [confirmed] **`x = p ? (p->Init(), p) : NULL`** gives the `xor esi, esi; mov [x], esi`
   null arm of an inlined constructor.
 - [confirmed] **A search loop whose miss gives 0** matches as an inline helper with
@@ -132,16 +130,8 @@ Do not write them by hand: one explicit instantiation under the annotation match
 
 - [confirmed] **A `__forceinline` wrapper lays out differently** from the same body
   written in place (AIMoveInstruction).
-- [confirmed] **Unity TUs**: 0x6d24b0..~0x6e0e16 is ONE translation unit holding what
-  saga splits into nufile, nufpar, implode, nufilepak, nuqt, nurdp, nuheap and the pad
-  code (in our tree `src/nu2api/nucore/nupad_gen.cpp`; it starts before 0x6d5700).
+- [confirmed] **Unity TUs**: one translation unit (0x6d24b0..0x6e1b86) holds what saga splits into
+  nufile, nufpar, implode, nufilepak, nuqt, nurdp, nuheap and the pad code.
   Static helpers' conventions only match with all their callers in that file. Expect
-  more engine code to be built this way: check "called by" in lb1's `brief` before
+  more engine code to be built this way: check "called by" in `brief` before
   splitting a range into saga's file layout.
-- [confirmed] **TU extents**: the nucore unity TU runs to 0x6e1b86
-  (NuFileSmallFileManager::Init at 0x6e1b40); numem is its own TU from
-  0x6e1b90 (own empty debug statics at 0x6e1b90/0x6e1bb0); 0x6d5320 inlines
-  NuTimeSub (shares a TU with nutime).
-- [guess] **`nufile_pc.cpp` + `nufile_ps_unk.cpp` (+ probably `nutime_pc.cpp`) are
-  one TU**: getpointer and NuThreadCriticalSectionBegin inline into
-  NuPSFileOpen.

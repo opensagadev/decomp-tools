@@ -8,8 +8,8 @@ the original, or that a statement, local or block is shaped differently, usually
 differing instruction.
 
 Two sets of pages answer two questions. The functions and addresses in the first set are from LEGO Star Wars: The
-Complete Saga (saga-pc), those in `spots/` from LEGO Batman (lb1). Both were built with the same compiler, so a rule
-from one holds in the other.
+Complete Saga (saga-pc), those in `spots/` from LEGO Batman (lb1, Steam build), unless an entry names another game. All
+games were built with the same compiler, so a rule from one holds in the others; a struct layout or a name does not.
 
 ## Why the compiler does it
 
@@ -42,6 +42,12 @@ small test functions, one property varied at a time, and checked on real functio
 | flag words, bitfields, globals, struct layouts | [structs, bitfields, globals](spots/structs-bitfields-globals.md) |
 | loop shape, switches, search loops | [loops and switch](spots/loops-and-switch.md) |
 | constructors, vtables, EH frames | [classes, vtables, EH](spots/classes-vtables-eh.md) |
+| parser tables and callbacks to name | [tables and callbacks](spots/tables-and-callbacks.md) |
+| vendored code, flags of one file, code C cannot produce | [third party and flags](spots/third-party-and-flags.md) |
+| a tool or marker behaving oddly | [tooling](spots/tooling.md) |
+
+Open the one section (`##` heading) that fits your diff, not the whole page. For the last few bytes start with the list
+"start here" in [near-miss](spots/near-miss.md).
 
 Each entry there says how sure it is: `[confirmed]` seen in a match or a compiler test, `[likely]` strong evidence,
 `[guess]` worth checking, `[open]` not answered.
@@ -118,5 +124,11 @@ more.
 
 ## Adding to these notes
 
+These pages are the only copy: the games link here. What is true of one game only (a layout, a file boundary, what is
+left to do) stays in that game's repository.
+
 Write what you learn under the symptom it explains, with the function it was measured on and the game when it is not
-the page's usual one. One rule stands in one place: link to it from the others.
+the page's usual one: `[confirmed] ... (saga-pc NuRand)`. One rule stands in one place: link to it from the others. When
+a note turns out wrong, fix or delete it, and drop an `[open]` question once it is answered.
+
+Without write access here, open a pull request; a game gets the new notes when it moves to the next tag.

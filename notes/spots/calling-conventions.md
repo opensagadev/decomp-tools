@@ -11,7 +11,7 @@ Custom register conventions of statics, ebx/esi/edi arguments, and stack vs regi
   TU references them; match the caller and the static together.
 - [confirmed] **No `jmp` thunk for an address in 0x403000-0x51c580 means `static`
   in the original**: the incremental link gave every external function of those
-  objects a thunk (0x401005-0x402991). lb1's `brief` prints the line.
+  objects a thunk (0x401005-0x402991). `brief` prints the line.
 - [confirmed] **A static with a register convention called from "another file" means our
   file boundary is wrong**, not LTCG (the Rich header rules `/GL` out; see
   recon). VC8 picks custom conventions for statics when it sees every caller
@@ -21,7 +21,7 @@ Custom register conventions of statics, ebx/esi/edi arguments, and stack vs regi
   those are one TU.
 - [confirmed] **A register-convention function can't carry a global's name**: if the
   Mac symbol is global (`T`) and called from another file, the pairing is
-  wrong (rejected.txt).
+  wrong.
 - [confirmed] **Two-register statics** (esi = object, edi = world) match from plain C; a
   static whose only callers inline it is still emitted out of line with the
   custom convention.
@@ -31,14 +31,10 @@ Custom register conventions of statics, ebx/esi/edi arguments, and stack vs regi
   when a register-convention static's only caller is a *matched* function in another
   file, the static frequently already sits in that caller's TU as an *unannotated*
   saga-body static (emitted, referenced). Annotate it there and delete the misplaced
-  stub — no stand-in needed. 0x6fd880 VisibilityTransformFour / 0x6fd3a0
+  stub; no stand-in is needed. 0x6fd880 VisibilityTransformFour / 0x6fd3a0
   VisibilityAbsoluteFour were already in nuportal_unk.cpp (callers 0x717f90/0x717d80).
-  **CAVEAT — the LAYOUT rule**: only annotate a static there if its address falls in
-  that file's range. 0x6fd880/0x6fd3a0 sit in *numainfilter's* range (0x6fcc80-0x7012f0)
-  while nuportal's other functions are 0x717xxx, so annotating them stretches nuportal's
-  matched range across 9 files and fails `make check`'s verify_layout. A static whose address
-  is in another file's range needs a LAYOUT_EXEMPT entry (these two have one) or a
-  file-boundary fix before it can count.
+  Only if its address falls in that file's range: a file is one run of addresses, so
+  otherwise the game's check says `LAYOUT` and the file boundary is what is wrong.
 
 ## `ebx` and arguments that should be on the stack
 
@@ -50,7 +46,7 @@ Custom register conventions of statics, ebx/esi/edi arguments, and stack vs regi
   confirmed, see recon).
   The original reads such args from the stack into `ebx` itself
   (AIScriptCopyString: `mov ebx, [esp+0xc]`); the next bullet is why.
-- [confirmed] **Solved (run 36): no custom-convention arg ever goes in `ebx`** in a TU
+- [confirmed] **Solved: no custom-convention arg ever goes in `ebx`** in a TU
   that contains a function with an over-aligned stack local
   (`__declspec(align(8|16))`; plain `double` arrays and aligned globals
   don't count). `<xmmintrin.h>` alone triggers it: its inline
@@ -104,7 +100,7 @@ Custom register conventions of statics, ebx/esi/edi arguments, and stack vs regi
   stack**: it shifts the register allocation of the function itself. Try it on
   any near stub. If nothing in the file calls it, add `static` plus an
   unannotated `Unk_InlineUser_<addr>` caller; a caller without `static` changes
-  nothing. lb1's `permute` tries this first. Works above 0x51c580 too, even
+  nothing. `permute` tries this first. Works above 0x51c580 too, even
   for functions our source calls from two files (0x611850; cause unknown).
 - [confirmed] **A tiny accessor that takes its pointer in `eax`** (`mov eax,[eax+N];
   ret` or `add eax,8; ret`) with no caller in the source: `static
