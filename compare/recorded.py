@@ -1,0 +1,40 @@
+"""Hashes of the original's functions and data, so that matches can be checked without the original.
+
+The file has one row per mapped address and size: the hash of the original's bytes there, never the bytes.
+Our own bytes count as exact when they hash to it with every relocation filled in from the symbol map.
+A row only depends on the original, so a change that alters one instead of adding or removing it is wrong
+(`altered`).
+"""
+import csv
+import hashlib
+from pathlib import Path
+
+FIELDS = ["address", "size", "sha256"]
+
+
+def digest(data):
+    return hashlib.sha256(bytes(data)).hexdigest()[:32]
+
+
+def record(path, pe, extents):
+    """Write the hashes of the (address, size) pairs in `extents` from the original's image."""
+    lines = [",".join(FIELDS)]
+    lines += [f"0x{address:08x},{size},{digest(pe.read_data(address, size))}" for address, size in sorted(set(extents))]
+    text = "\n".join(lines) + "\n"
+    path = Path(path)
+    if not path.is_file() or path.read_text() != text:
+        path.write_text(text)
+
+
+def load(path):
+    """{(address, size): hash} of a recorded file."""
+    with open(path, newline="") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != FIELDS:
+            raise ValueError(f"{path}: expected the columns {', '.join(FIELDS)}")
+        return {(int(row["address"], 16), int(row["size"])): row["sha256"] for row in reader}
+
+
+def altered(old, new):
+    """The (address, size) pairs that both files have with different hashes."""
+    return sorted(key for key, value in new.items() if old.get(key, value) != value)

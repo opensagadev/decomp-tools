@@ -9,7 +9,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `annotated/` | games built with Visual C++ 2005 whose source marks each function with its address | tools that show the original's code, say how close ours is, and search for a source text that matches |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
-| `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `elf.py`: which functions of an i386 Android library are byte for byte the original's. `samples.py`: small synthetic objects and programs for tests |
+| `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `recorded.py`: hashes of the original, so that matches can be checked where it is missing, as in CI. `elf.py`: which functions of an i386 Android library are byte for byte the original's. `samples.py`: small synthetic objects and programs for tests |
 | `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files. `badges.py`: the badges of a README, in one style. `matching.py`: writes `matching.json` |
 
 | `vc8/` tool | says |

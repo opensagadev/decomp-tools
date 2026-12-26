@@ -757,28 +757,34 @@ def relocate_data(obj, symbol, va, bindings=None):
     return _relocate(obj, obj.extract_data(symbol), va, bindings)
 
 
-def compare_data(pe, obj, symbol, va, size, bindings=None):
-    """Compare a relocated initializer to retail at the symbol's own size; return hashes, never its bytes.
+def compared_data(obj, symbol, va, size, bindings=None):
+    """(the relocated initializer as it is compared, the size of our object's extent) at the symbol's own size.
 
     Only the symbol's bytes count. When our object's extent runs past the mapped size (the next symbol of
     the section starts later), the bytes after it are a gap between symbols and are not compared, provided
     they hold nothing: zero bytes without relocations. A common allocation has its exact size.
     """
-    pe = pe if isinstance(pe, PE) else PE(pe)
     obj = obj if isinstance(obj, COFF) else COFF(obj)
     va, size = checked_extent(va, size)
     region = obj.extract_data(symbol)
     data, _ = _relocate(obj, region, va, bindings)
-    target = pe.read_data(va, size)
-    compared = data
     if (len(data) > size and region["size_source"] != "COFF common Value" and not any(data[size:])
             and not any(r["offset"] + 4 > size for r in region["relocations"])):
-        compared = data[:size]
-    result = {"exact_match": compared == target, "target_size": size, "base_size": len(data),
+        return data[:size], len(data)
+    return data, len(data)
+
+
+def compare_data(pe, obj, symbol, va, size, bindings=None):
+    """Compare a relocated initializer (compared_data) to retail; return hashes, never its bytes."""
+    pe = pe if isinstance(pe, PE) else PE(pe)
+    va, size = checked_extent(va, size)
+    compared, extent = compared_data(obj, symbol, va, size, bindings)
+    target = pe.read_data(va, size)
+    result = {"exact_match": compared == target, "target_size": size, "base_size": extent,
               "target_sha256": hashlib.sha256(target).hexdigest(),
               "base_sha256": hashlib.sha256(compared).hexdigest()}
-    if len(compared) != len(data):
-        result["gap_bytes"] = len(data) - len(compared)
+    if len(compared) != extent:
+        result["gap_bytes"] = extent - len(compared)
     if len(compared) != size:
         result["reason"] = "Data extents differ; refusing partial/truncated comparison"
     return result
