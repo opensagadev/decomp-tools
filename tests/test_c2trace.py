@@ -396,7 +396,3 @@ class SetupTests(unittest.TestCase):
                 mock.patch.object(project, "game", project.Game()):
             with self.assertRaisesRegex(c2trace.TraceError, "gdb is required"):
                 c2trace.run_trace("slots", FUNCTION, None)
-
-
-if __name__ == "__main__":
-    unittest.main()

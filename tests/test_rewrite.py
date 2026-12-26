@@ -15,7 +15,7 @@ class IntegerBoundTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from vc8 import project, rewrite
-        project.setup(project.Game())  # the fixtures bring their own parser
+        project.game = project.Game()  # the fixtures bring their own parser
         cls.rewrite = rewrite
         cls.index = rewrite.ci.Index.create()
 
@@ -163,7 +163,3 @@ class IntegerBoundTests(unittest.TestCase):
             with self.subTest(edits=edits):
                 _, ordered = source.edit(edits)
                 self.assertEqual(source.apply(ordered), expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

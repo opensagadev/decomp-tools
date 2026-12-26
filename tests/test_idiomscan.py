@@ -77,7 +77,3 @@ class CatalogueTests(unittest.TestCase):
         self.assertGreater(len(tags), 20)
         self.assertEqual([tag for tag in tags if tag not in entries], [])
         self.assertEqual(idiomscan.tag_text("I3")[0], "compare operand order follows the source")
-
-
-if __name__ == "__main__":
-    unittest.main()

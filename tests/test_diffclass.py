@@ -30,7 +30,3 @@ class DiffClassTests(unittest.TestCase):
         self.assertEqual(self.describe(target, base), {"diff_class": "operand-shape", "diff_hunks": 2})
         self.assertEqual(self.describe(b"\x90\xc3", b"\x90\x90\xc3")["diff_hunks"], 1)
         self.assertEqual(self.describe(b"\x8b\x01\xc3", b"\x8b\x11\xc3")["diff_hunks"], 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

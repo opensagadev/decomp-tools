@@ -6,6 +6,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | folder | for | what |
 |---|---|---|
 | `vc8/` | games built with Visual C++ 2005 | tools that look at one function and change it |
+| `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | the same games | what is known about that compiler, and the catalogue `idiomscan` reads |
 | `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files |
 
@@ -16,6 +17,20 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `idiomscan` | the entries of `notes/idioms.md` that may explain each spot |
 | `c2trace` | how the compiler chose registers, stack slots and operand order |
 | `mutate`, `rewrite` | source variants of one function; other tools import them |
+
+| `source/` tool | does |
+|---|---|
+| `oddscan` | counts forms a hand-written source would not have: pragmas, `goto`, casts through integers, magic numbers |
+| `castscan`, `sizeofnames` | why each cast is there, and removes the needless ones; sizes written as numbers |
+| `declscan` | declarations in a unit that belong in a header |
+| `layoutcheck` | struct layout comments against the compiler's layout |
+| `standalone` | headers that do not compile on their own |
+| `literalscan`, `floatlit` | constants that only name their literal; floats with more digits than they need |
+| `magicnames`, `rename` | writes named constants at their literals; renames identifiers from a list |
+| `budget` | the counts and limits of the last checks |
+
+A scan with `--check` fails when a count is above the game's limit in `config/TOOL-budget.json`; the list of allowed
+findings is `config/TOOL-keep.csv`. `unitcache` and `lintcache` keep results per file, so a second run is fast.
 
 ## Use
 
@@ -31,15 +46,21 @@ class MyGame(project.Game):    # vc8/project.py says what each method returns
 sys.exit(vc8.run(MyGame()))
 ```
 
+A game that VC8 did not build uses `source.run` with a `source.project.Project`.
+
 After that every game runs a tool the same way:
 
     python3 tools/decomp.py whyline SomeFunction
     python3 tools/decomp.py c2trace registers SomeFunction
+    python3 tools/decomp.py oddscan --check
 
 `report/matching_diff.py` needs no such file: `python3 report/matching_diff.py OLD.json NEW.json`.
 
 Needs Python 3.10 with `capstone` and `libclang`. `c2trace` also needs `gdb` and a 32-bit Wine or
 [wibo](https://github.com/decompals/wibo). The compiler and the original game are not part of this repository.
+
+A game pins a tag, and moves to the newest one soon after it is out. The Tag workflow (Actions, Run workflow) tests
+main and makes the next tag.
 
 ## Test
 

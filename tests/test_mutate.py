@@ -219,7 +219,3 @@ int G(int a) {
         yoda = [s for s in found if s.kind == "yoda_compare"]
         self.assertTrue(yoda)
         self.assertTrue(all(not s.natural for s in yoda))
-
-
-if __name__ == "__main__":
-    unittest.main()

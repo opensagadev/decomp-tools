@@ -111,7 +111,3 @@ class MatchingDiffTests(unittest.TestCase):
         self.assertNotIn("Unrecorded", text)
         plain = self.load("plain.json", report([scored("Fell", 0x401000)], 0))
         self.assertNotIn("### Structure", matching_diff.render(plain, new, [], "a", "b"))
-
-
-if __name__ == "__main__":
-    unittest.main()

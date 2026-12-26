@@ -4,11 +4,13 @@
     project.setup(MyGame())      # once, before any tool runs
 
 A game subclasses `Game`. Its methods are the only place that knows how the game names its functions, where
-it keeps its objects and how it starts the compiler.
+it keeps its objects and how it starts the compiler. source/project.py has the part that the source tools need.
 """
 from pathlib import Path
 import subprocess
 from typing import NamedTuple
+
+import source.project
 
 
 class Function(NamedTuple):
@@ -35,14 +37,17 @@ class Frame(NamedTuple):
     their_names: object
 
 
-class Game:
-    root = Path()                   # the checkout
-    build = Path("build")           # for scratch files, ignored by git
+class Game(source.project.Project):
     source_folders = ("src",)       # what a listing's file names are looked up in
 
     def analysis_args(self, unit):
         """The libclang arguments for `unit`."""
-        raise NotImplementedError
+        return [*self.analysis_flags(), *self.analysis_language(unit)]
+
+    def compile_errors(self, unit):
+        found = compile_unit(unit, "/Zs")
+        lines = [line for line in (found.stdout + found.stderr).splitlines() if " error " in line]
+        return lines or [f"the compiler returned {found.returncode}"] * bool(found.returncode)
 
     def functions(self, selectors, unit=None):
         """[Function] that the selectors (0xADDRESS, source or linker names) name. No selector: every function that
@@ -94,6 +99,7 @@ game = None
 def setup(value):
     global game
     game = value
+    source.project.setup(value)
 
 
 def one_function(selector, unit=None):

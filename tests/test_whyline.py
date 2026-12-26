@@ -69,7 +69,3 @@ class SpotTests(unittest.TestCase):
             left, right = whyline.without_tables(linked, base, 0x401000, relocated)
             self.assertEqual((len(left), len(right)), (1, 1))
             self.assertEqual(left[0].operands, "dword ptr [eax*4]")
-
-
-if __name__ == "__main__":
-    unittest.main()
