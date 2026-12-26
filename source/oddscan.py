@@ -1208,19 +1208,11 @@ def magic_analysis(scans, limit=40, constants=None, hints=None):
             "enum_candidate_fields": len(enum_candidates), "flag_candidate_fields": len(flag_candidates)}
 
 
-def structure(scans, root=ROOT):
-    by_path = {scan.path: scan for scan in scans}
+def structure(scans):
     result = {}
     units = [scan for scan in scans if scan.unit]
     result["units"] = len(units)
     result["headers"] = sorted(scan.path for scan in scans if not scan.unit)
-    data = by_path.get("src/data.cpp")
-    if data:
-        definitions = [s for _, s in data.top_level_statements
-                       if not re.match(r'(?:extern|typedef|STATIC_ASSERT|using|template)\b', s)
-                       and not re.search(r'\)\s*$', s)]
-        result["data_cpp_definitions"] = len(definitions)
-        result["data_cpp_lines"] = (root / "src/data.cpp").read_text(encoding="latin-1").count("\n")
     result["diagnostic_stub_files"] = sorted(s.path for s in scans if re.search(r'_diagnostic(_pc)?\.c', s.path))
     result["pc_suffixed_files"] = sorted(s.path for s in scans if re.search(r'_pc\.(?:c|cpp|h)$', s.path))
     _, _, bitfields = struct_index(scans)
@@ -1287,7 +1279,7 @@ def report(root=ROOT, magic_limit=40, hints=None):
         "findings": {name: [f"{scan.path}:{line}: {text}" for scan in scans for line, text in scan.findings[name]]
                      for name in CLASS_IDS if name not in COUNT_ONLY},
         "magic": magic_analysis(scans, magic_limit, constants, hint_groups(hints) if hints else None),
-        "structure": structure(scans, root),
+        "structure": structure(scans),
         "build_special_cases": build_special_cases(root),
     }
 
