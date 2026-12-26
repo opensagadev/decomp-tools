@@ -6,6 +6,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | folder | for | what |
 |---|---|---|
 | `vc8/` | games built with Visual C++ 2005 | tools that look at one function and change it |
+| `annotated/` | games built with Visual C++ 2005 whose source marks each function with its address | tools that search for a source text that matches |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
 | `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `elf.py`: which functions of an i386 Android library are byte for byte the original's. `samples.py`: small synthetic objects and programs for tests |
@@ -20,6 +21,15 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `c2trace` | how the compiler chose registers, stack slots and operand order |
 | `mutate`, `rewrite` | source variants of one function; other tools import them |
 | `setup` | downloads the compiler, its SDKs, wibo and objdiff-cli, each checked against `vc8/toolchain.json` |
+
+| `annotated/` tool | does |
+|---|---|
+| `spell` | scores many spellings of a function in one call |
+| `permute` | random source variations of a function; prints a patch and leaves `src/` alone |
+| `statics` | tries the globals of a file as `static` |
+| `like`, `siblings` | our matched functions that have the same instructions at a differing spot, or are the most similar |
+| `twindiff` | where saga-pc's compiled version of a function differs from this game's original |
+| `committed` | how close the committed text of a function comes |
 
 | `source/` tool | does |
 |---|---|
@@ -49,6 +59,9 @@ class MyGame(project.Game):    # vc8/project.py says what each method returns
 
 sys.exit(vc8.run(MyGame()))
 ```
+
+A game that writes `// FUNCTION: MODULE 0xADDRESS` above its functions derives from `annotated.game.Game` instead, which
+has all these methods, and calls `annotated.run`. `annotated/game.py` lists the modules it needs from the game.
 
 A game that VC8 did not build uses `source.run` with a `source.project.Project`.
 
