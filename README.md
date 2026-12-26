@@ -8,6 +8,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `vc8/` | games built with Visual C++ 2005 | tools that look at one function and change it |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
+| `compare/` | games of which only the finished program is left | `elf.py`: which functions of an i386 Android library are byte for byte the original's |
 | `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files. `badges.py`: the badges of a README, in one style |
 
 | `vc8/` tool | says |
@@ -54,6 +55,8 @@ After that every game runs a tool the same way:
     python3 tools/decomp.py whyline SomeFunction
     python3 tools/decomp.py c2trace registers SomeFunction
     python3 tools/decomp.py oddscan --check
+
+`compare/elf.py` is a module without a command; a game's report script imports it.
 
 `report/matching_diff.py` needs no such file: `python3 report/matching_diff.py OLD.json NEW.json`.
 

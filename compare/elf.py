@@ -1,0 +1,375 @@
+"""Which functions of an i386 ELF library are byte for byte the original's.
+
+    from compare import elf
+    objects = [o for path in linked for o in elf.objects(path)]     # object files and libraries in link order
+    rows = elf.compare(elf.Elf(original), objects)
+
+A function is taken from its object file, before linking. Where the object leaves an address open (a relocation), the
+original's bytes say which address stands there, and that has to be the place the object asks for: the function or
+variable of that name, or for a string, a constant or a switch table without a name, the same content. All other bytes
+have to be equal. So where the linker put the rest of the library does not matter, and a call or an access to the wrong
+thing is a difference.
+"""
+from bisect import bisect_right
+from collections import defaultdict
+from functools import cached_property
+from pathlib import Path
+import re
+import struct
+from typing import NamedTuple
+
+R_32, R_PC32, R_GOT32, R_PLT32, R_GLOB_DAT, R_RELATIVE, R_GOTOFF, R_GOTPC = 1, 2, 3, 4, 6, 8, 9, 10
+SHN_UNDEF, SHN_COMMON = 0, 0xfff2
+OBJECT, FUNC, SECTION = 1, 2, 3
+MERGE, STRINGS, EXEC = 0x10, 0x20, 4
+NOBITS, REL = 8, 9
+
+
+class Section(NamedTuple):
+    name: str
+    type: int
+    flags: int
+    address: int
+    offset: int
+    size: int
+    link: int
+    info: int
+    entry: int
+
+
+class Symbol(NamedTuple):
+    name: str
+    value: int
+    size: int
+    type: int
+    local: bool
+    section: int
+
+
+class Relocation(NamedTuple):
+    offset: int
+    type: int
+    symbol: Symbol
+
+
+class Elf:
+    def __init__(self, path, data=None):
+        self.path, self.data = Path(path), Path(path).read_bytes() if data is None else data
+        if self.data[:6] != b"\x7fELF\x01\x01" or struct.unpack_from("<H", self.data, 18)[0] != 3:
+            raise ValueError(f"{path}: not an i386 ELF file")
+        start, = struct.unpack_from("<I", self.data, 32)
+        size, count, names = struct.unpack_from("<HHH", self.data, 46)
+        raw = [struct.unpack_from("<10I", self.data, start + i * size) for i in range(count)]
+        self.sections = [Section(self.text(raw[names][4] + r[0]), r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[9])
+                         for r in raw]
+
+    def text(self, offset):
+        return self.data[offset:self.data.index(b"\0", offset)].decode("utf-8", "replace")
+
+    def named(self, name):
+        return next((s for s in self.sections if s.name == name), None)
+
+    def table(self, section):
+        strings = self.sections[section.link].offset
+        for at in range(section.offset, section.offset + section.size, 16):
+            name, value, size, info, _, index = struct.unpack_from("<IIIBBH", self.data, at)
+            yield Symbol(self.text(strings + name), value, size, info & 15, info >> 4 == 0, index)
+
+    @cached_property
+    def symbols(self):
+        section = self.named(".symtab")
+        return list(self.table(section)) if section else []
+
+    @cached_property
+    def relocations(self):
+        """{section index: {offset: Relocation}}"""
+        result = defaultdict(dict)
+        for section in self.sections:
+            if section.type == REL and section.info:
+                symbols = self.symbols if self.sections[section.link].name == ".symtab" else self.dynamic
+                for offset, info in struct.iter_unpack("<II", self.content(section)):
+                    result[section.info][offset] = Relocation(offset, info & 0xff, symbols[info >> 8])
+        return result
+
+    @cached_property
+    def dynamic(self):
+        return list(self.table(self.named(".dynsym")))
+
+    def content(self, section):
+        return b"" if section.type == NOBITS else self.data[section.offset:section.offset + section.size]
+
+    @cached_property
+    def loaded(self):
+        return sorted((s.address, s) for s in self.sections if s.flags & 2)
+
+    def read(self, address, size):
+        """`size` bytes at an address of a linked file, or None where the file has none."""
+        i = bisect_right(self.loaded, address, key=lambda pair: pair[0]) - 1
+        if i < 0:
+            return None
+        start, section = self.loaded[i]
+        if section.type == NOBITS or address + size > start + section.size:
+            return None
+        at = section.offset + address - start
+        return self.data[at:at + size]
+
+    def word(self, address):
+        data = self.read(address, 4)
+        return None if data is None else struct.unpack("<I", data)[0]
+
+
+def objects(path):
+    """The object files of a static library, or the one object file."""
+    data = Path(path).read_bytes()
+    if data[:8] != b"!<arch>\n":
+        return [Elf(path, data)]
+    result, at, names = [], 8, b""
+    while at + 60 <= len(data):
+        name, size = data[at:at + 16].rstrip().decode(), int(data[at + 48:at + 58])
+        content = data[at + 60:at + 60 + size]
+        at += 60 + size + size % 2
+        if name == "//":
+            names = content
+        elif name not in ("/", "/SYM64/"):
+            if name[0] == "/":
+                name = names[int(name[1:]):].split(b"/\n", 1)[0].decode()
+            result.append(Elf(Path(path) / name.rstrip("/"), content))
+    return result
+
+
+def plain(name):
+    """The name without the numbers GCC gives to clones and function statics: they count per file."""
+    return re.sub(r"(?<=[.])\d+", "#", name)
+
+
+def anonymous(symbol):
+    """Whether the symbol is only a place in a section, without a name in the source."""
+    return symbol.type == SECTION or symbol.name.startswith(".L")
+
+
+class Original:
+    """The linked original: what stands at an address."""
+
+    def __init__(self, elf):
+        self.elf = elf
+        self.got = elf.named(".got.plt").address
+        self.names = defaultdict(set)
+        self.places = defaultdict(set)
+        for s in elf.symbols:
+            if s.name and s.section and s.type != SECTION:
+                self.names[s.value].add(plain(s.name))
+                self.places[plain(s.name)].add(s.value)
+        self.slots = {}
+        for offset, info in self.entries(".rel.dyn"):
+            if info & 0xff == R_GLOB_DAT:
+                self.slots[offset] = {plain(elf.dynamic[info >> 8].name)}
+            elif info & 0xff == R_RELATIVE:
+                self.slots[offset] = elf.word(offset)
+        for i, (_, info) in enumerate(self.entries(".rel.plt")):
+            self.names[elf.named(".plt").address + 16 * (i + 1)].add(plain(elf.dynamic[info >> 8].name))
+
+    def entries(self, name):
+        section = self.elf.named(name)
+        return struct.iter_unpack("<II", self.elf.content(section)) if section else ()
+
+    def slot(self, address):
+        """The names of what a GOT slot points to."""
+        value = self.slots.get(address, set())
+        return value if isinstance(value, set) else self.names.get(value, set())
+
+
+class Jump(NamedTuple):
+    offset: int
+    names: set
+
+
+class Function(NamedTuple):
+    object: Elf
+    symbol: Symbol
+
+
+class Comparison:
+    """The functions of the object files against those of the original."""
+
+    def __init__(self, original, objects):
+        self.original, self.elf = Original(original), original
+        self.objects = objects
+        self.functions = defaultdict(list)
+        self.labels, self.starts = {}, {}
+        for obj in objects:
+            labels = defaultdict(list)
+            for s in obj.symbols:
+                if s.section in (SHN_UNDEF, SHN_COMMON) or s.section >= len(obj.sections) or s.type == SECTION:
+                    continue
+                if s.type == FUNC and s.size:
+                    known = self.functions[plain(s.name)]
+                    if s.local or not any(not f.symbol.local for f in known):  # the linker keeps the first global one
+                        known.append(Function(obj, s))
+                if not s.name.startswith(".L"):
+                    labels[s.section].append((s.value, s.size, plain(s.name)))
+            self.labels[obj] = {k: sorted(v) for k, v in labels.items()}
+            self.starts[obj] = {k: defaultdict(set) for k in labels}
+            for index, found in labels.items():
+                for value, _, name in found:
+                    self.starts[obj][index][value].add(name)
+        self.references = {}
+        for obj in objects:
+            found = defaultdict(set)
+            for index, relocations in obj.relocations.items():
+                data = obj.content(obj.sections[index])
+                for r in relocations.values():
+                    if r.symbol.section and r.symbol.section < len(obj.sections) and (
+                            r.symbol.type == SECTION or r.symbol.name.startswith(".L")):
+                        found[r.symbol.section].add(r.symbol.value + struct.unpack_from("<i", data, r.offset)[0])
+            self.references[obj] = {k: sorted(v) for k, v in found.items()}
+
+    def difference(self, target, function):
+        """Why the function is not the original's `target` symbol, or None when it is."""
+        obj, ours = function
+        if ours.size != target.size:
+            return "size"
+        section = obj.sections[ours.section]
+        code = obj.data[section.offset + ours.value:section.offset + ours.value + ours.size]
+        original = self.elf.read(target.value, target.size)
+        relocations = obj.relocations.get(ours.section, {})
+        at = 0
+        fields = {o - ours.value: relocations[o] for o in relocations if ours.value <= o < ours.value + ours.size}
+        fields |= self.jumps(function, code, fields)
+        for place in sorted(fields):
+            if place < at:
+                return "overlap"
+            if code[at:place] != original[at:place]:
+                return "code"
+            at = place + 4
+            reason = self.field(fields[place], code, original, place, target.value, function)
+            if reason:
+                return reason
+        return None if code[at:] == original[at:] else "code"
+
+    def jumps(self, function, code, relocations):
+        """The calls and jumps to another function of the same section. The assembler fills them in itself, so they
+        have no relocation, but the distance depends on the order of the functions."""
+        obj, ours = function
+        labels, result = self.starts[obj].get(ours.section, {}), {}
+        for match in re.finditer(rb"(?=[\xe8\xe9]|\x0f[\x80-\x8f])", code):
+            place = match.start() + (2 if code[match.start()] == 0x0f else 1)
+            if place + 4 > len(code) or any(place - 4 < o < place + 4 for o in relocations):
+                continue
+            target = ours.value + place + 4 + struct.unpack_from("<i", code, place)[0]
+            if target in labels and not ours.value <= target < ours.value + ours.size:
+                result[place] = Jump(place, labels[target])
+        return result
+
+    def field(self, r, code, original, place, start, function):
+        value, = struct.unpack_from("<I", original, place)
+        if isinstance(r, Jump):
+            called = self.original.names.get((start + place + 4 + value) & 0xffffffff, set())
+            return None if r.names & called else "call"
+        addend, = struct.unpack_from("<i", code, place)
+        got = self.original.got
+        if r.type == R_GOTPC:
+            return None if value == (got + addend - start - place) & 0xffffffff else "got"
+        if r.type == R_GOT32:
+            slot = (value - addend + got) & 0xffffffff
+            return None if plain(r.symbol.name) in self.original.slot(slot) else "slot"
+        base = {R_PC32: start + place, R_PLT32: start + place, R_GOTOFF: got, R_32: 0}.get(r.type)
+        if base is None:
+            return f"relocation {r.type}"
+        address = (value + base - addend) & 0xffffffff
+        return self.points(r.symbol, addend, address, function, start)
+
+    def points(self, symbol, addend, address, function, start):
+        """The object asks for symbol + addend, the original has address + addend."""
+        obj = function.object
+        if not anonymous(symbol):
+            return None if plain(symbol.name) in self.original.names.get(address, ()) else "symbol"
+        offset, address = symbol.value + addend, (address + addend) & 0xffffffff
+        labels = self.labels[obj].get(symbol.section, ())
+        i = bisect_right(labels, offset, key=lambda label: label[0])
+        covering = [l for l in labels[max(i - 8, 0):i] if l[0] <= offset < l[0] + max(l[1], 1)]
+        nearby = covering or list(labels[max(i - 1, 0):i + 1])
+        for value, _, name in nearby:
+            if (address - offset + value) & 0xffffffff in self.original.places.get(name, ()):
+                return None
+        if covering:
+            return "variable"
+        return self.same_content(obj, symbol.section, offset, address, function, start)
+
+    def same_content(self, obj, index, offset, address, function, start):
+        section = obj.sections[index]
+        if section.type == NOBITS or not 0 <= offset < section.size:
+            return "place"
+        data = obj.content(section)
+        if section.flags & STRINGS:
+            end = data.index(b"\0", offset) + 1
+        elif section.flags & MERGE:
+            end = offset + section.entry
+        else:
+            # Up to the next place that something refers to or that has a name.
+            named = [label[0] for label in self.labels[obj].get(index, ())]
+            end = min((known[i] for known in (self.references[obj].get(index, []), named)
+                       if (i := bisect_right(known, offset)) < len(known)), default=section.size)
+        original = self.elf.read(address, end - offset)
+        relocations = obj.relocations.get(index, {})
+        at = offset
+        while at < end:
+            r = relocations.get(at)
+            if r is None:
+                # Zeros after the last item only fill up to the next one.
+                if original is None or data[at] != original[at - offset]:
+                    return "content" if any(data[at:end]) or original is None else None
+                at += 1
+                continue
+            addend, = struct.unpack_from("<i", data, at)
+            if original is None:
+                return "content"
+            value, = struct.unpack_from("<I", original, at - offset)
+            base = {R_GOTOFF: self.original.got, R_32: 0}.get(r.type)
+            if base is None:
+                return "content"
+            ours = function.symbol
+            into = r.symbol.value + addend - ours.value
+            if r.symbol.section == ours.section and anonymous(r.symbol) and 0 <= into < ours.size:
+                if (value + base - start) & 0xffffffff != into:  # a switch table
+                    return "table"
+            else:
+                reason = self.points(r.symbol, addend, (value + base - addend) & 0xffffffff, function, start)
+                if reason:
+                    return reason
+            at += 4
+        return None
+
+
+def compare(original, objects):
+    """[(the original's function symbol, None when exact, else what differs)]
+
+    What differs: "size" or "code" is the code itself. "call", "symbol", "slot", "variable", "content", "table" and
+    "place" are a right instruction that uses the wrong thing. "missing": the objects have no such function. "taken":
+    a static function of the same name in another file is the exact one.
+    """
+    comparison, groups = Comparison(original, objects), defaultdict(lambda: defaultdict(list))
+    text, rows = original.sections.index(original.named(".text")), {}
+    # GCC makes many aliases: a constructor has two names at one address, and both get a row.
+    for s in original.symbols:
+        if s.type == FUNC and s.section == text and s.size:
+            groups[plain(s.name)][s.value].append(s)
+    for name, places in groups.items():
+        ours = comparison.functions.get(name, [])
+        reasons = {address: [comparison.difference(same[0], f) for f in ours] for address, same in places.items()}
+        # Several files can have a static function of the same name: each of ours stands for one of the original's.
+        taken = {}
+
+        def assign(address, seen):
+            for i, reason in enumerate(reasons[address]):
+                if reason is None and i not in seen:
+                    seen.add(i)
+                    if i not in taken or assign(taken[i], seen):
+                        taken[i] = address
+                        return True
+            return False
+
+        for address, same in places.items():
+            exact = assign(address, set())
+            for s in same:
+                rows[s] = None if exact else next(filter(None, reasons[address]), "taken") if ours else "missing"
+    return list(rows.items())
