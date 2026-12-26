@@ -10,7 +10,7 @@ the caller writes.
 
 Exact means what CI means: bytes equal at our relocations, no code missing
 at the end (tools/match.py) and the manifest entry satisfied
-(tools/manifest.py check). Otherwise the score is tools/fuzzy.py's.
+(tools/manifest.py check). Otherwise the score is fuzzy's.
 """
 import io
 import os
@@ -19,10 +19,9 @@ import shutil
 import struct
 import subprocess
 
-import fuzzy
 import manifest
 import match
-from . import game
+from . import fuzzy, game
 from vc8 import diffclass, whyline
 
 TU = match.BUILD / "loop" / "tu"

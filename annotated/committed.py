@@ -3,14 +3,13 @@ import os
 import shutil
 import subprocess
 
-import fuzzy
 import match
-from . import attempt, game
+from . import attempt, fuzzy, game
 from vc8 import fingerprint, project
 
 
 def main(argv):
-    """Print `committed DISTANCE SCORE` (tools/fuzzy.py's score) of the body HEAD has for a function,
+    """Print `committed DISTANCE SCORE` (fuzzy's score) of the body HEAD has for a function,
     compiled in today's file; nothing when the function still reads the same, HEAD has no body of it, or
     that body no longer compiles here. The game's function tool holds each round against it."""
     if len(argv) != 1 or argv[0].startswith("-"):

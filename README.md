@@ -6,7 +6,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | folder | for | what |
 |---|---|---|
 | `vc8/` | games built with Visual C++ 2005 | tools that look at one function and change it |
-| `annotated/` | games built with Visual C++ 2005 whose source marks each function with its address | tools that search for a source text that matches |
+| `annotated/` | games built with Visual C++ 2005 whose source marks each function with its address | tools that show the original's code, say how close ours is, and search for a source text that matches |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
 | `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `elf.py`: which functions of an i386 Android library are byte for byte the original's. `samples.py`: small synthetic objects and programs for tests |
@@ -20,10 +20,14 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `idiomscan` | the entries of `notes/idioms.md` that may explain each spot |
 | `c2trace` | how the compiler chose registers, stack slots and operand order |
 | `mutate`, `rewrite` | source variants of one function; other tools import them |
+| `coff` | reads object files and the types in their debug info; quick, for tools that open every object of a game |
 | `setup` | downloads the compiler, its SDKs, wibo and objdiff-cli, each checked against `vc8/toolchain.json` |
 
 | `annotated/` tool | does |
 |---|---|
+| `disasm`, `short` | the original's code of a function, with the names, strings and constants it uses; in full, or compact |
+| `targets` | calls, globals and constants of an unfinished function that are not the original's |
+| `fuzzy` | how close each unfinished function is, in percent |
 | `spell` | scores many spellings of a function in one call |
 | `permute` | random source variations of a function; prints a patch and leaves `src/` alone |
 | `statics` | tries the globals of a file as `static` |

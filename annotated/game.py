@@ -1,7 +1,7 @@
 """How a game whose source marks each function with its address (`// FUNCTION: MODULE 0x...`) meets the shared tools.
 
 Such a game has these modules of its own in tools/: match (compiles src/ and compares with the original), reloccheck
-(where a symbol of ours is in the original), manifest, coff, fuzzy, brief and targets.
+(where a symbol of ours is in the original), manifest and brief.
 """
 import collections
 import functools
@@ -11,11 +11,10 @@ import struct
 import sys
 from pathlib import Path
 
-import coff
 import manifest
 import match
 import reloccheck
-from vc8 import diffclass, project
+from vc8 import coff, diffclass, project
 
 # the environment variables that say where a part of the toolchain is, and its folder without them
 KITS = {"WINSDK6": "toolchain/msvc8/PlatformSDK", "VC8": "toolchain/msvc8", "DXSDK": "toolchain/dxsdk"}
@@ -92,9 +91,19 @@ class Original:
                 self.exact(addr, code, relocs))
 
 
+def listed(path):
+    """({addr: bytes}, {addr: name}) of a table of functions as Ghidra's export writes it: address, size, ..., name."""
+    sizes, names = {}, {}
+    for line in path.read_text().splitlines():
+        if not line.startswith("#"):
+            addr, size, *_, name = line.split("\t")
+            sizes[int(addr, 16)], names[int(addr, 16)] = int(size), name
+    return sizes, names
+
+
 def linker_name(obj, key):
     """The symbol match.functions_in_obj() demangled to `key`: the listing's PROC name."""
-    symbols = [s.name for s in match.coff.parse(obj).symbols if s.type == 32 and s.section_idx > 0]
+    symbols = [s.name for s in coff.parse(obj).symbols if s.type == 32 and s.section_idx > 0]
     demangled = match.demangle(symbols)
     return next(s for s in symbols if demangled.get(s, s) == key)
 
@@ -151,6 +160,7 @@ class Game(project.Game):
     """A game's own class gives the attributes without a value. Its tools/ folder is on the path."""
     helpers = {}            # {address: symbol} of the functions of the C library the compiler calls on its own
     notes = None            # the folder with a note per function, named ADDRESS.md
+    listings = ()           # tables of functions for listed(), the best first: the first that exists is read
     function_tool = None    # the script whose `row` and `end` a matcher works with
 
     @functools.cached_property
@@ -164,6 +174,10 @@ class Game(project.Game):
     @functools.cached_property
     def original(self):
         return Original()
+
+    def known(self):
+        """({addr: bytes}, {addr: name}) of the original's functions, for a listing. A game adds its own names."""
+        return listed(next(path for path in self.listings if path.exists()))
 
     def analysis_flags(self):
         """compile_flags.txt, paths made absolute.

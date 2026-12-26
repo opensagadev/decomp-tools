@@ -9,11 +9,10 @@ import collections
 import re
 import struct
 
-import coff
 import match
 import pefile
 import reloccheck
-from vc8 import fingerprint, project
+from vc8 import coff, fingerprint, project
 
 PAD = b"\xcc\x90"
 # an unannotated extern whose name says where it is

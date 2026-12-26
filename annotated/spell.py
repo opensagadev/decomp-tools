@@ -45,9 +45,8 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import match
 import reloccheck
-import targets
-from . import attempt, game, reduced
-from vc8 import diffclass, mutate, project, whyline
+from . import attempt, game, reduced, targets
+from vc8 import coff, diffclass, mutate, project, whyline
 
 LIMIT, TIES, SHOWN = 400, 40, 12
 SCREEN, BATCH, FINAL = 48, 4, 24  # spellings worth a reduced unit, per cl run, compiled again in the whole file
@@ -71,7 +70,7 @@ def compile_file(src, text, work):
     r = attempt.cl(src, copy, "/FAsc", f"/FaZ:{listing}", f"/FoZ:{obj}")
     if r.returncode or not obj.is_file():
         return None, {}, r.stdout + r.stderr
-    parsed = match.coff.parse(obj)
+    parsed = coff.parse(obj)
     mangled = [s.name for s in parsed.symbols if s.type == 32 and s.section_idx > 0]
     demangled = match.demangle(mangled)
     procs = {m[1]: m[0] for m in PROC.finditer(listing.read_text(errors="replace"))}

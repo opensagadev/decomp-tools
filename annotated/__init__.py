@@ -5,7 +5,7 @@ import sys
 import source
 import vc8
 
-TOOLS = ("committed", "like", "permute", "siblings", "spell", "statics", "twindiff")
+TOOLS = ("committed", "disasm", "fuzzy", "like", "permute", "short", "siblings", "spell", "statics", "targets", "twindiff")
 
 
 def run(game, argv=None):

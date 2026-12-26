@@ -99,10 +99,9 @@ import time
 from pathlib import Path
 
 import brief
-import fuzzy
 import match
 import clang.cindex as ci
-from . import attempt, game, reduced, spell
+from . import attempt, fuzzy, game, reduced, spell
 from vc8 import c2trace, mutate, project
 
 OUT = match.BUILD / "permute"

@@ -13,7 +13,7 @@ def game_modules(root):
     """Stand-ins for the modules that a game has in tools/."""
     match = types.ModuleType("match")
     match.ROOT, match.SRC, match.BUILD, match.MODULE = root, root / "src", root / "build", "GAME"
-    names = ("brief", "coff", "fuzzy", "manifest", "reloccheck", "targets")
+    names = ("brief", "manifest", "reloccheck")
     return {"match": match, **{name: types.ModuleType(name) for name in names}}
 
 
@@ -45,6 +45,15 @@ class AnnotatedTests(unittest.TestCase):
         from annotated import game
         sample = type("Sample", (game.Game,), {"helpers": {0x401000: "_memset", 0x402000: "@__security_check_cookie@4"}})
         self.assertEqual(sample().cookie, 0x402000)
+
+    def test_short_keeps_addresses_only_where_a_jump_lands(self):
+        with patch.dict(sys.modules, {"annotated.disasm": types.ModuleType("annotated.disasm")}):
+            from annotated import short
+        lines = ["=== 00401000  9 B  Sample", "00401000  85c0                 test eax, eax",
+                 "00401002  7403                 je 0x401007",
+                 "00401004  8b4608               mov eax, dword ptr [esi + 8]", "00401007  c3                   ret "]
+        self.assertEqual(list(short.compact(lines)),
+                         [lines[0], " test eax,eax", " je 0x401007", " mov eax,[esi+8]", "401007: ret"])
 
     def test_code_chars_skips_comments_and_literals(self):
         from annotated import attempt

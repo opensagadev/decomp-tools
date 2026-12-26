@@ -37,10 +37,11 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import fuzzy
 import manifest
 import match
 from vc8 import project
+
+from . import fuzzy
 
 DECL = re.compile(r'^extern[ \t\n]+(?:"C"[ \t\n]+)?(?P<type>[^;(){}"=]*?[\s*&])(?P<name>\w+)\s*(?P<dim>(?:\[[^\]]*\])*)\s*;', re.M)
 WORK = match.ROOT / "build/statics"
