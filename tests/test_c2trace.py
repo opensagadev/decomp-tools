@@ -1,8 +1,10 @@
 """Read and print the compiler traces of c2trace.py from captured events (no compiler, no gdb)."""
+from contextlib import redirect_stdout
 import hashlib
 import io
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -396,3 +398,16 @@ class SetupTests(unittest.TestCase):
                 mock.patch.object(project, "game", project.Game()):
             with self.assertRaisesRegex(c2trace.TraceError, "gdb is required"):
                 c2trace.run_trace("slots", FUNCTION, None)
+
+
+class VariantTests(unittest.TestCase):
+    def test_a_spelling_runs_the_same_command_again(self):
+        function = project.Function(Path("/src/a.cpp"), 0x401000, "_f", "f")
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(c2trace, "folder", lambda: Path(folder)), \
+                mock.patch.object(project, "game", mock.Mock()) as game, \
+                mock.patch.object(c2trace.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="row\n")) as run, \
+                mock.patch.object(sys, "argv", ["tools/decomp.py c2trace"]), redirect_stdout(io.StringIO()) as out:
+            game.variants.return_value = [("as it is", "text", lambda obj: 91.8)]
+            c2trace.compare_variants(function, ["c2trace", "operands", "f", "--variants"], "")
+        self.assertEqual(run.call_args.args[0][1:-1], ["tools/decomp.py", "c2trace", "operands", "f", "--copy"])
+        self.assertEqual(out.getvalue(), "== as it is: 91.8\nrow\n")

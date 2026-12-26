@@ -1759,7 +1759,8 @@ def compare_variants(function, arguments, given):
             copy = work / str(number) / function.unit.name
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_text(text, encoding="latin-1")
-            run = subprocess.run([sys.executable, sys.argv[0], *arguments, "--copy", str(copy)],
+            script = sys.argv[0].removesuffix(" c2trace")  # source.start added the tool's name for the usage text
+            run = subprocess.run([sys.executable, script, *arguments, "--copy", str(copy)],
                                  capture_output=True, text=True, errors="replace")
             if run.returncode:
                 print(f"\n== {label}: {(run.stderr or run.stdout).strip()[-600:]}")
