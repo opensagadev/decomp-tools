@@ -2,7 +2,7 @@
 import importlib
 import sys
 
-TOOLS = ("budget", "castscan", "declscan", "floatlit", "layoutcheck", "literalscan",
+TOOLS = ("budget", "castscan", "declscan", "duplicates", "floatlit", "hints", "layoutcheck", "literalscan",
          "magicnames", "oddscan", "rename", "sizeofnames", "standalone")
 
 

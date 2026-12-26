@@ -23,6 +23,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `oddscan` | counts forms a hand-written source would not have: pragmas, `goto`, casts through integers, magic numbers |
 | `castscan`, `sizeofnames` | why each cast is there, and removes the needless ones; sizes written as numbers |
 | `declscan` | declarations in a unit that belong in a header |
+| `duplicates`, `hints` | types defined twice; branch hints and optimization attributes |
 | `layoutcheck` | struct layout comments against the compiler's layout |
 | `standalone` | headers that do not compile on their own |
 | `literalscan`, `floatlit` | constants that only name their literal; floats with more digits than they need |
