@@ -8,7 +8,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `vc8/` | games built with Visual C++ 2005 | tools that look at one function and change it |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
-| `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files |
+| `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files. `badges.py`: the badges of a README, in one style |
 
 | `vc8/` tool | says |
 |---|---|
