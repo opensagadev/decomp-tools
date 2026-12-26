@@ -207,7 +207,7 @@ else left, takes `EBX`: the reverse of the plain order. Without a byte test the 
 
 ### Tracing a function
 
-`c2trace registers <unit> <function>` (needs gdb) compiles the unit with a
+`c2trace registers <function>` (needs gdb) compiles the unit with a
 patched scratch copy of the compiler and prints what the global allocator decided in our build, one
 table per pass. Each register class (float first, `gf0`.. are the float pseudo registers, then
 integer) has a first allocation and, when candidates were split, retry passes over the same list for

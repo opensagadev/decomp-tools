@@ -165,7 +165,7 @@ give the same bytes. The sibling `HothBattleE_UpdateWave` has a `char state[16]`
 
 ## The element list, traced
 
-`c2trace slots <unit> <function>` (needs gdb) prints the slot colouring
+`c2trace slots <function>` (needs gdb) prints the slot colouring
 value by value in the order it runs: source lines, size, the reference count the sort uses, each slot
 the value tried and why it was refused (too large, or a lifetime overlap with a named user), and the
 slot it joined or opened. Then every value grouped by the slot the listing gives it and sorted by
