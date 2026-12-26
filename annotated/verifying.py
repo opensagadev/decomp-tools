@@ -7,7 +7,7 @@ the rest from here with `from annotated.verifying import *`, its last import:
     DATA                {match.VERSION: its recorded.tsv}: one file for each build of the game, the annotations' first
     STARTS              function starts the generator can't find, and false ones (`-address`)
     UNCHECKED           what src/ may compile unchecked, one digest a line (annotated/surface.py)
-    ALLOWED             {file: sha256} of third-party code that may have asm and the like
+    ALLOWED             {file: sha256} of third-party code that may have asm and the like, and of its license
     ASM                 {address: sha256} of the game's own asm functions, from the // FUNCTION: line to the closing brace
     LAYOUT_EXEMPT       {file: why} of the files whose functions may interleave with others
     NOTES               the folder of the notes on functions, 0x<address>.md

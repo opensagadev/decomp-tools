@@ -1,4 +1,5 @@
 """The parts of annotated/ that need neither a compiler nor an original. Its modules import the game's own."""
+import hashlib
 from pathlib import Path
 import sys
 import tempfile
@@ -82,6 +83,18 @@ class AnnotatedTests(unittest.TestCase):
         self.assertEqual([found[2] for found in surface.branches("int a;\n#if 0\nint b;\n#endif", True)], ["if 0"])
         self.assertIn("only the build defines", surface.pragma("#define OTHER_BUILD"))
         self.assertIn("push_macro", surface.pragma('#pragma push_macro("a")'))
+
+    def test_only_a_pinned_license_is_let_in_beside_the_source(self):
+        sys.modules["reloccheck"].match = sys.modules["match"]
+        root, manifest = sys.modules["match"].ROOT, sys.modules["manifest"]
+        manifest.ONLY_NOTES, manifest.ALLOWED = root / "notes", {"src/COPYING": hashlib.sha256(b"terms").hexdigest()}
+        from annotated import surface
+        (root / "src").mkdir()
+        (root / "src/a.cpp").write_text("int a;")
+        self.assertIsNone(surface.stray(root / "src/a.cpp"))
+        for name, text, refused in (("COPYING", "terms", False), ("COPYING", "other", True), ("LICENSE", "terms", True)):
+            (root / "src" / name).write_text(text)
+            self.assertEqual(surface.stray(root / "src" / name) is not None, refused, (name, text))
 
     def test_annotations_name_the_function_below(self):
         from annotated import matching

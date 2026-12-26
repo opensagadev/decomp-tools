@@ -41,7 +41,6 @@ TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\w+|[^\s\w]')
 NO_CALL = {"if", "while", "for", "switch", "return", "sizeof", "catch", "defined"}
 STATEMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|[;{}]|[^"\';{}]+|.', re.S)
 SOURCES = (".c", ".cpp", ".h")
-LICENSES = {"COPYING", "LICENSE"}  # of third-party code, beside it
 # what __DATE__, __TIME__ and __TIMESTAMP__ expand to, however they were spelled
 DATED = re.compile(r'"(?:[A-Z][a-z]{2} )?[A-Z][a-z]{2} [ \d]\d (?:\d\d:\d\d:\d\d )?\d{4}"|"\d\d:\d\d:\d\d"')
 
@@ -143,13 +142,16 @@ def branches(text, cpp):
 
 def stray(path):
     """Why a file has no place where it is, or None: src/ holds C and C++ under
-    the names every check looks for, manifest.ONLY_NOTES notes, neither a tool's settings."""
+    the names every check looks for, manifest.ONLY_NOTES notes, neither a tool's
+    settings. Any other file, such as a license, is pinned by manifest.ALLOWED."""
     rel = path.relative_to(match.ROOT)
     top, kinds = (match.SRC, SOURCES) if path.is_relative_to(match.SRC) else (manifest.ONLY_NOTES, (".md",))
     top = top.relative_to(match.ROOT).as_posix()
     if path.is_symlink():
         return f"{rel.as_posix()}: no symlinks in {top}/"
-    if any(p.startswith(".") for p in rel.parts) or not path.is_dir() and path.suffix not in kinds and path.name not in LICENSES:
+    if path.is_file() and manifest.ALLOWED.get(rel.as_posix()) == hashlib.sha256(path.read_bytes()).hexdigest():
+        return None
+    if any(p.startswith(".") for p in rel.parts) or not path.is_dir() and path.suffix not in kinds:
         return f"{rel.as_posix()}: {top}/ only holds {', '.join(kinds)} files"
     return None
 
