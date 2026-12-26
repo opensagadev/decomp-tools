@@ -91,10 +91,11 @@ class AnnotatedTests(unittest.TestCase):
         from annotated import surface
         (root / "src").mkdir()
         (root / "src/a.cpp").write_text("int a;")
-        self.assertIsNone(surface.stray(root / "src/a.cpp"))
-        for name, text, refused in (("COPYING", "terms", False), ("COPYING", "other", True), ("LICENSE", "terms", True)):
-            (root / "src" / name).write_text(text)
-            self.assertEqual(surface.stray(root / "src" / name) is not None, refused, (name, text))
+        with patch.multiple(surface, match=sys.modules["match"], manifest=manifest):
+            self.assertIsNone(surface.stray(root / "src/a.cpp"))
+            for name, text, refused in (("COPYING", "terms", False), ("COPYING", "other", True), ("LICENSE", "terms", True)):
+                (root / "src" / name).write_text(text)
+                self.assertEqual(surface.stray(root / "src" / name) is not None, refused, (name, text))
 
     def test_annotations_name_the_function_below(self):
         from annotated import matching
