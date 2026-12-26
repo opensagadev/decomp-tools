@@ -3,7 +3,7 @@ import sys
 
 import source
 
-TOOLS = ("c2trace", "diffclass", "idiomscan", "whyline")
+TOOLS = ("c2trace", "diffclass", "fingerprint", "idiomscan", "whyline")
 
 
 def run(game, argv=None):

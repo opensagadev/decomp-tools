@@ -37,6 +37,15 @@ class Frame(NamedTuple):
     their_names: object
 
 
+class Facts(NamedTuple):
+    """One function on both sides, as fingerprint.features() reads them."""
+    original: dict
+    ours: dict
+    show: object        # the text for what an access or a call names
+    exact: bool
+    size: int           # of the original
+
+
 class Game(source.project.Project):
     source_folders = ("src",)       # what a listing's file names are looked up in
 
@@ -81,6 +90,10 @@ class Game(source.project.Project):
 
     def frame(self, function, obj):
         """The Frame of `function`. LookupError with the reason when the original cannot be read."""
+        raise NotImplementedError
+
+    def facts(self, function, obj):
+        """The Facts of `function`. LookupError when `obj` does not have it."""
         raise NotImplementedError
 
     def hints(self, function, obj):
