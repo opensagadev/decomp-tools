@@ -18,6 +18,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `idiomscan` | the entries of `notes/idioms.md` that may explain each spot |
 | `c2trace` | how the compiler chose registers, stack slots and operand order |
 | `mutate`, `rewrite` | source variants of one function; other tools import them |
+| `setup` | downloads the compiler, its SDKs and wibo, each checked against `vc8/toolchain.json` |
 
 | `source/` tool | does |
 |---|---|
@@ -55,6 +56,8 @@ After that every game runs a tool the same way:
     python3 tools/decomp.py whyline SomeFunction
     python3 tools/decomp.py c2trace registers SomeFunction
     python3 tools/decomp.py oddscan --check
+
+`vc8/setup.py` needs no such file either, nor any Python package: `python3 vc8/setup.py FOLDER`.
 
 `compare/elf.py` is a module without a command; a game's report script imports it.
 

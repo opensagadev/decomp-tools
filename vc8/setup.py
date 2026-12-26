@@ -1,0 +1,175 @@
+"""Download Visual C++ 2005 and what belongs to it, each part checked against vc8/toolchain.json.
+
+    python3 vc8/setup.py FOLDER [PART...]
+
+FOLDER gets one directory per part. A part that is already there and unchanged is left alone.
+
+    msvc8          the compiler, linker and headers of Visual C++ 2005 SP1, with its Platform SDK
+    msvc8-rtm      the compiler of the first release, for libraries that were built with it
+    msvc8-runtime  libcmt.lib and libcpmt.lib of the security update KB971090 (needs 7-Zip)
+    dxsdk          headers and x86 libraries of the DirectX SDK of August 2007
+    wibo           bin/wibo, which runs the compiler on Linux
+
+Without a PART it installs msvc8, dxsdk and wibo. Needs git, but no Python packages.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+PINS = Path(__file__).with_name("toolchain.json")
+DEFAULT = ("msvc8", "dxsdk", "wibo")
+
+
+def pins():
+    return json.loads(PINS.read_text())
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def tree_digest(folder):
+    """One hash of every file's path and content below a folder; None for a missing folder or a link in it."""
+    folder = Path(folder)
+    if not folder.is_dir() or folder.is_symlink():
+        return None
+    result = hashlib.sha256()
+    for path in sorted(folder.rglob("*")):
+        if path.is_symlink():
+            return None
+        if path.is_file():
+            result.update(path.relative_to(folder).as_posix().encode() + b"\0" + sha256(path).encode() + b"\n")
+    return result.hexdigest()
+
+
+def changed(part, folder):
+    """The files and folders of a part that are missing or not as pinned."""
+    wrong = [name for name, pin in part.get("files", {}).items()
+             if not (folder / name).is_file() or sha256(folder / name) != pin["sha256"]]
+    return wrong + [name for name, pin in part.get("trees", {}).items() if tree_digest(folder / name) != pin["sha256"]]
+
+
+def download(url, target):
+    print(f"Downloading {url}", flush=True)
+    request = urllib.request.Request(url, headers={"User-Agent": "decomp-tools-setup"})
+    for delay in (5, 15, 45, None):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response, target.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            return
+        except urllib.error.HTTPError as error:
+            # An overloaded server answers 429 or 5xx; anything else does not go away by itself.
+            if delay is None or (error.code != 429 and error.code < 500):
+                raise
+            print(f"HTTP {error.code}, next try in {delay} s", flush=True)
+            time.sleep(delay)
+
+
+def run(*command):
+    result = subprocess.run([str(word) for word in command], capture_output=True, text=True)
+    if result.returncode:
+        lines = (result.stderr or result.stdout).strip().splitlines()
+        raise ValueError(f"{command[0]} failed: {lines[-1] if lines else result.returncode}")
+
+
+def from_git(part, staged, work):
+    """Copy the part's files and folders out of one commit, and download nothing else of the repository."""
+    source, checkout = part["git"], work / "git"
+    items = {**part.get("files", {}), **part.get("trees", {})}
+    print(f"Fetching {source['url']} at {source['commit']}", flush=True)
+    git = ("git", "-C", checkout, "-c", "core.autocrlf=false")
+    run("git", "init", "-q", checkout)
+    run(*git, "remote", "add", "origin", source["url"])
+    run(*git, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", source["commit"])
+    # A sparse checkout gets all its files in one request, "checkout COMMIT -- FILES" one by one.
+    run(*git, "sparse-checkout", "set", "--no-cone", *("/" + pin["from"] for pin in items.values()))
+    run(*git, "checkout", "-q", source["commit"])
+    for name, pin in items.items():
+        (staged / name).parent.mkdir(parents=True, exist_ok=True)
+        (checkout / pin["from"]).rename(staged / name)
+
+
+def from_package(part, staged, work):
+    """Take single files out of a self-extracting update. 7-Zip opens each layer as data; nothing is run."""
+    seven = shutil.which("7zz") or shutil.which("7z")
+    if seven is None:
+        raise ValueError("7-Zip is needed for this part (package p7zip-full or 7zip)")
+
+    def extract(archive, member, folder):
+        run(seven, "e", "-y", "-bd", f"-o{folder}", "--", archive, member)
+        if (folder / member).is_symlink() or not (folder / member).is_file():
+            raise ValueError(f"{archive.name} has no {member}")
+        return folder / member
+
+    package = work / "package"
+    download(part["package"]["url"], package)
+    if sha256(package) != part["package"]["sha256"]:
+        raise ValueError("the download is not the pinned file")
+    for depth, layer in enumerate(part["package"]["layers"]):
+        inner = extract(package, layer, work / f"layer{depth}")
+        package.unlink()    # the layers are large
+        package = inner
+    for name, pin in part["files"].items():
+        (staged / name).parent.mkdir(parents=True, exist_ok=True)
+        extract(package, pin["from"], work / "members").rename(staged / name)
+
+
+def from_url(part, staged, _):
+    for name, pin in part["files"].items():
+        (staged / name).parent.mkdir(parents=True, exist_ok=True)
+        download(pin["from"], staged / name)
+        (staged / name).chmod(0o755)
+
+
+def install(name, target):
+    """Install one part below target. Nothing there changes before the whole part is checked."""
+    part = pins()[name]
+    folder = target / part.get("folder", name)
+    if not changed(part, folder):
+        print(f"{part['name']}: already installed")
+        return
+    target.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".setup-", dir=target) as work:
+        staged = Path(work) / "staged"
+        source = from_git if "git" in part else from_package if "package" in part else from_url
+        source(part, staged, Path(work))
+        wrong = changed(part, staged)
+        if wrong:
+            raise ValueError(f"{part['name']}: not the pinned content: {', '.join(wrong)}")
+        # A folder can hold more than one part, so replace only what this part owns.
+        for item in [*part.get("files", {}), *part.get("trees", {})]:
+            old = folder / item
+            if old.is_symlink() or old.is_file():
+                old.unlink()
+            elif old.is_dir():
+                shutil.rmtree(old)
+            old.parent.mkdir(parents=True, exist_ok=True)
+            (staged / item).rename(old)
+    print(f"Installed {part['name']} in {folder}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("part", nargs="*", help="default: " + " ".join(DEFAULT))
+    args = parser.parse_args(argv)
+    unknown = set(args.part) - set(pins())
+    if unknown:
+        parser.error(f"unknown part {', '.join(sorted(unknown))}; there are {', '.join(pins())}")
+    try:
+        for name in args.part or DEFAULT:
+            install(name, args.folder.resolve())
+    except (OSError, ValueError) as error:
+        sys.exit(f"setup: {error}")
+
+
+if __name__ == "__main__":
+    main()
