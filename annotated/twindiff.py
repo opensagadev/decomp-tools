@@ -64,7 +64,7 @@ def short(addr, target, base, entries, source_lines, everything):
 
 
 def main(argv):
-    if not argv:
+    if not argv or argv[0].startswith("-"):
         sys.exit(__doc__)
     addr = int(argv[0], 16)
     path = match.ROOT / "build/sagapc-map.tsv"
