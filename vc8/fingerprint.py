@@ -34,7 +34,7 @@ import sys
 from capstone import CS_AC_WRITE
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM, X86_OP_REG, X86_REG_EBP, X86_REG_ESP
 
-from . import project, whyline
+from . import project
 from .diffclass import DISASSEMBLER
 
 GROUPS = "ABCD"
@@ -266,7 +266,7 @@ def main(argv=None):
         label = f"{function.address:08x}"
         try:
             if function.unit not in objects:
-                objects[function.unit] = whyline.compile_listing(function.unit)[0]
+                objects[function.unit] = project.game.compiled(function)
             facts = project.game.facts(function, objects[function.unit])
         except (LookupError, SystemExit) as error:
             counts["not compiled"] += 1

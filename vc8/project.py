@@ -84,6 +84,12 @@ class Game(source.project.Project):
         """The up to date object of the normal build that has `function`; None when there is none."""
         raise NotImplementedError
 
+    def compiled(self, function):
+        """An object of `function` as its source is now. A game whose build knows that overrides this, to compile less.
+        SystemExit with the compiler's errors."""
+        from . import whyline
+        return whyline.compile_listing(function.unit)[0]
+
     def compare(self, function, obj):
         """The Comparison of `function` as `obj` has it. LookupError when it does not."""
         raise NotImplementedError
