@@ -1,7 +1,7 @@
 name: Tag
 
 # Started by hand (Actions, Tag, Run workflow): tests main and gives it the next tag, v1, v2, ...
-# The games pin these tags.
+# The games pin these tags; Dependabot follows the branch latest, which is always the newest one.
 on:
   workflow_dispatch:
 
@@ -30,5 +30,5 @@ jobs:
           last=$(git tag --list 'v[0-9]*' | sed 's/^v//' | sort -n | tail -1)
           next="v$((${last:-0} + 1))"
           git tag "$next"
-          git push origin "$next"
+          git push origin "$next" HEAD:refs/heads/latest
           echo "Tagged $next." >> "$GITHUB_STEP_SUMMARY"

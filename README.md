@@ -7,7 +7,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 |---|---|---|
 | `vc8/` | games built with Visual C++ 2005 | tools that look at one function and change it |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
-| `notes/` | the same games | what is known about that compiler, and the catalogue `idiomscan` reads |
+| `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
 | `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files |
 
 | `vc8/` tool | says |
@@ -61,7 +61,8 @@ Needs Python 3.10 with `capstone` and `libclang`. `c2trace` also needs `gdb` and
 [wibo](https://github.com/decompals/wibo). The compiler and the original game are not part of this repository.
 
 A game pins a tag, and moves to the newest one soon after it is out. The Tag workflow (Actions, Run workflow) tests
-main and makes the next tag.
+main, makes the next tag and moves the branch `latest` to it. A game's `.gitmodules` names that branch, so Dependabot
+opens a pull request there for each new tag.
 
 ## Test
 
