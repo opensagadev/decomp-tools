@@ -7,7 +7,7 @@ import unittest
 
 from compare import recorded
 from vc8 import coff
-from vc8.placed import Addresses, Piece, thunk
+from vc8.placed import Addresses, Piece, is_constant, is_published, thunk
 
 F = coff.Symbol("_f", 4, 1, 32, coff.EXTERNAL)
 LABEL = coff.Symbol("$L1", 6, 1, 0, coff.STATIC)
@@ -66,6 +66,15 @@ class PlacedTests(unittest.TestCase):
     def test_the_compilers_second_name_of_a_destructor(self):
         destructor = coff.Symbol("??_EThing@@UAEPAXI@Z", 0, 0, 32, coff.EXTERNAL)
         self.assertEqual(Addresses(rows((0x2000, "??_GThing@@UAEPAXI@Z"))).find("a.cpp", destructor), 0x2000)
+
+    def test_a_literal_without_pooling_belongs_to_its_file(self):
+        text = coff.Symbol("$SG12345678.0", 0, 2, 0, coff.STATIC)
+        known = Addresses(rows((0x2000, "a.cpp:$SG12345678.0"), (0x3000, "b.cpp:$SG12345678.0")))
+        self.assertEqual(known.find("a.cpp", text), 0x2000)
+        for name in ("$SG12345678.0", "a.cpp:$SG12345678.0", "??_C@_02@ab?$AA@", "__real@3f800000"):
+            self.assertTrue(is_constant(name) and is_published(name))
+        self.assertTrue(is_published("@ILT+5(_f)"))
+        self.assertFalse(is_published("a.cpp:_own") or is_constant("__imp__f"))
 
     def test_the_lengths_of_both_files(self):
         with tempfile.TemporaryDirectory() as folder:

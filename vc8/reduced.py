@@ -40,7 +40,7 @@ IDENT = re.compile(r"[A-Za-z_]\w*")
 MARK = re.compile(r"\bTRYMARK_([a-z]+)_(\d+)\b")
 EXTRA = {"i8", "u8", "i16", "u16", "i32", "u32"}  # type names tools/decomp-tools/vc8/mutate.py brings in
 BEFORE = (0, 10, 1 << 30)  # Unit.fit(): definitions kept in front of the target
-NUMBERED = re.compile(r"^\$(SG|LN|L|T)\d+")  # names the compiler numbers by position in the file
+NUMBERED = re.compile(r"^\$(SG[0-9a-f]{8}\.|(LN|L|T))\d+")  # names the compiler numbers by position in the file
 
 
 def code_chars(text, start=0, end=None):

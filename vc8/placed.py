@@ -7,10 +7,21 @@ from . import coff
 
 THUNK = "@ILT+"  # `@ILT+N(NAME)`: the incremental-link thunk through which the original calls a function
 CONSTANT = ("??_C@", "__real@")  # a string literal, a float constant
+UNPOOLED = "$SG"  # a string literal without /GF: each file has its own copies (coff.literal_names)
 IMPORT = "__imp_"
 EXCEPTION_LIST = "__except_list"  # the offset 0 of `fs:[0]`, for which Visual C++ 2003 writes a relocation
 LITERAL = (*CONSTANT, IMPORT)
 PUBLISHED = (THUNK, *LITERAL)  # the rows of a symbol file that annotated/retail.py writes
+
+
+def is_constant(name):
+    """Whether a name of an object or of the symbol file is that of a string literal or a float constant."""
+    return name.startswith((*CONSTANT, UNPOOLED)) or f":{UNPOOLED}" in name
+
+
+def is_published(name):
+    """Whether annotated/retail.py writes the row of the name."""
+    return name.startswith(PUBLISHED) or is_constant(name)
 
 
 def thunk(address, target):

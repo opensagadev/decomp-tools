@@ -12,7 +12,7 @@ compare/recorded.py has the file's form: address, size and hash. It has a row fo
     - each literal, import and thunk that the symbol file has a row for. An import's hash is that of its name
 
 An address comes from the symbol file only. There the names that have no annotation have rows too: string literals and
-float constants (??_C@, __real@), import slots (__imp_), and the incremental-link thunks, as `@ILT+N(NAME)`: a function
+float constants (??_C@, __real@; UNIT:$SG... for a literal of a file that is compiled without /GF), import slots (__imp_), and the incremental-link thunks, as `@ILT+N(NAME)`: a function
 that has one is called through it. A literal gets its row only where the original has the same bytes, an import only where it has the
 same name, and `verify` compares each with its hash. A function that uses a name without an address is not exact.
 
@@ -28,7 +28,7 @@ import progress
 import reloccheck
 from annotated import symbols
 from compare import recorded
-from vc8.placed import CONSTANT, IMPORT, PUBLISHED, THUNK, Addresses, Piece, thunk
+from vc8.placed import IMPORT, THUNK, UNPOOLED, Addresses, Piece, is_constant, is_published, key_of, thunk
 
 
 def functions(tus):
@@ -61,9 +61,15 @@ def constants(tus):
     """{name: Piece without an address} of the string literals and float constants that src/ uses."""
     out = {}
     for tu in tus:
+        unit, ends = symbols.unit_of(tu.src), defaultdict(set)
         for s in tu.obj.symbols:
-            if s.section_idx > 0 and s.name.startswith(CONSTANT) and s.name not in out:
-                out[s.name] = Piece(tu, symbols.unit_of(tu.src), s, None, len(tu.secs[s.section_idx - 1].content) - s.value)
+            ends[s.section_idx].add(s.value)
+        for s in tu.obj.symbols:
+            if s.section_idx > 0 and is_constant(s.name) and (key := key_of(unit, s)) not in out:
+                end = len(tu.secs[s.section_idx - 1].content)
+                if s.name.startswith(UNPOOLED):  # its section has the file's other literals too
+                    end = min((v for v in ends[s.section_idx] if v > s.value), default=end)
+                out[key] = Piece(tu, unit, s, None, end - s.value)
     return out
 
 
@@ -94,7 +100,7 @@ class Judge:
         rows = symbols.in_use().rows
         self.addresses = Addresses(rows)
         self.rows = rows
-        self.strings = {row["address"] for row in rows if row["symbol"].startswith("??_C@")}
+        self.strings = {row["address"] for row in rows if is_constant(row["symbol"]) and not row["symbol"].startswith("__real@")}
 
     def string_at(self, value):
         return "a string" if value in self.strings else None
@@ -152,7 +158,7 @@ def published(rows, pieces, exe, ours):
 def write():
     import manifest
     tus, exe = symbols.objects(), Original()
-    rows = [r for r in symbols.load(progress.SYMBOL_FILE, units=True) if not r["symbol"].startswith(PUBLISHED)]
+    rows = [r for r in symbols.load(progress.SYMBOL_FILE, units=True) if not is_published(r["symbol"])]
     data = list(variables(tus, rows))
     ours = constants(tus)
     rows += (found := published(rows, [*functions(tus), *data], exe, ours))

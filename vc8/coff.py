@@ -4,7 +4,8 @@ Stands in for lief.COFF, whose import alone took most of a tools/match.py run.
 """
 import re
 import struct
-from collections import namedtuple
+import zlib
+from collections import defaultdict, namedtuple
 from pathlib import Path
 
 DIR32, REL32 = 0x06, 0x14  # IMAGE_REL_I386_*
@@ -27,6 +28,23 @@ def steady(name):
     """A linker name without the hash of the source file's path, which VC8 puts into the name of an anonymous namespace:
     another checkout has another one."""
     return re.sub(r"\?A0x[0-9a-f]{8}", "?A0x", name)
+
+
+def literal_names(symbols, contents):
+    """{symbol: name} of the string literals that the compiler numbers through the file ($SG1234), as it does without
+    /GF: `$SG` with a hash of what it holds, and which of the file's literals with that content it is. The number would
+    be another one after any change further up in the file."""
+    at, out, seen = defaultdict(set), {}, defaultdict(int)
+    for s in symbols:
+        if s.section_idx > 0:
+            at[s.section_idx].add(s.value)
+    for s in symbols:
+        if s.section_idx > 0 and re.fullmatch(r"\$SG\d+", s.name):
+            end = min((v for v in at[s.section_idx] if v > s.value), default=None)
+            text = contents[s.section_idx - 1][s.value:end].rstrip(b"\0")
+            out[s] = f"$SG{zlib.crc32(text):08x}.{seen[text]}"
+            seen[text] += 1
+    return out
 
 
 def parse(path):
@@ -55,17 +73,26 @@ def parse(path):
             lines[functions[section]] = file, struct.unpack_from("<H", data, extra + 4)[0]
         i += 1 + aux
 
+    contents = []
+    for k in range(nsecs):
+        size, ptr = struct.unpack_from("<II", data, 20 + optsize + 40 * k + 16)
+        contents.append(data[ptr:ptr + size] if ptr else bytes(size))
+    if names := literal_names(symbols, contents):
+        named = {s: s._replace(name=name) for s, name in names.items()}
+        symbols = [named.get(s, s) for s in symbols]
+        by_index = {i: named.get(s, s) for i, s in by_index.items()}
+
     sections = []
     for k in range(nsecs):
         head = 20 + optsize + 40 * k
-        size, ptr, rptr, _, nrel, _, flags = struct.unpack_from("<IIIIHHI", data, head + 16)
+        _, _, rptr, _, nrel, _, flags = struct.unpack_from("<IIIIHHI", data, head + 16)
         if flags & NRELOC_OVFL and nrel == 0xffff:  # the first entry holds the real count
             nrel = struct.unpack_from("<I", data, rptr)[0] - 1
             rptr += 10
         relocs = [Reloc(at, by_index.get(s), t)
                   for at, s, t in struct.iter_unpack("<IIH", data[rptr:rptr + 10 * nrel])]
         sections.append(Section(data[head:head + 8].rstrip(b"\0").decode("utf-8", "replace"),
-                                data[ptr:ptr + size] if ptr else bytes(size), relocs, flags, selection.get(k + 1, 0)))
+                                contents[k], relocs, flags, selection.get(k + 1, 0)))
     return Object(sections, symbols, lines)
 
 

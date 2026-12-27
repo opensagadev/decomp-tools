@@ -38,6 +38,16 @@ class CoffTests(unittest.TestCase):
         parsed = self.parse(struct.pack("<HHIIIHH", 0x14c, 0, 0, 20, len(table) // 18, 0, 0) + table + struct.pack("<I", 4))
         self.assertEqual({s.name: at for s, at in coff.source_lines(parsed).items()}, {"_f": ("a.cpp", 7)})
 
+    def test_unpooled_literals_are_named_by_what_they_hold(self):
+        symbols = [coff.Symbol(f"$SG{number}", at, 1, 0, coff.STATIC) for number, at in ((90, 8), (89, 4), (88, 0))]
+        names = coff.literal_names(symbols, [b"ab\0\0cd\0\0ab\0"])
+        first, second, third = (names[s] for s in symbols)
+        self.assertEqual((first[:3], first[-2:], third[-2:]), ("$SG", ".0", ".1"))
+        self.assertEqual(first[:-2], third[:-2])
+        self.assertNotEqual(first[:-2], second[:-2])
+        renumbered = [s._replace(name="$SG7" + s.name[3:]) for s in symbols]
+        self.assertEqual(list(coff.literal_names(renumbered, [b"ab\0\0cd\0\0ab\0"]).values()), [first, second, third])
+
     def test_symbol_records_without_a_length_fill_the_section(self):
         glob = coff.Symbol("_glob", 0, 1, 0, coff.EXTERNAL)
         record = struct.pack("<HHIIH", 17, 0x110D, 0x40, 0, 0) + b"glob\0"

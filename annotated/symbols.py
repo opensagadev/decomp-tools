@@ -30,7 +30,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from vc8.coff import steady
-from vc8.placed import PUBLISHED
+from vc8.placed import is_published
 from mapped.symbols import Map, differences, load, problems, unit_of as unit_of_row, write
 
 STATIC, EXTERNAL, FUNCTION = 3, 2, 32  # as an object file has them
@@ -122,7 +122,7 @@ def variables():
     import reloccheck
     ours = {address for found in _owned().values() for address, _ in found}
     rows = [(*row["symbol"].rpartition(":")[::2], row["address"]) for row in in_use().rows
-            if row["address"] not in ours and not row["symbol"].startswith(PUBLISHED)]
+            if row["address"] not in ours and not is_published(row["symbol"])]
     shown = match.demangle({name for _, name, _ in rows})
     return [(unit or None, reloccheck.data_key(shown.get(name, name), name), address) for unit, name, address in rows]
 
@@ -231,8 +231,8 @@ def updated(rows, drop=False):
             uses[key_of(tu, s)].append((tu, s))
             if s.section_idx > 0 or s.type != FUNCTION and s.value:
                 defined[key_of(tu, s)].append((tu, s))
-    published = [r for r in rows if r["symbol"].startswith(PUBLISHED)]
-    rows = [r for r in rows if not r["symbol"].startswith(PUBLISHED)]
+    published = [r for r in rows if is_published(r["symbol"])]
+    rows = [r for r in rows if not is_published(r["symbol"])]
     old = Map(rows)
     where = {key: set(addresses) for key, addresses in old.at.items() if key in uses}
     foreign = [r for r in rows if r["symbol"] not in uses and r["size"] and not unit_of_row(r)]  # the libraries'
@@ -531,7 +531,7 @@ def main(argv):
         rows, places, unclear, lost, notes = updated(renamed(before, dict(zip(wanted, args.set[::2]))), args.drop)
     else:
         rows, places, unclear = from_comments()
-    found = problems([r for r in rows if not r["symbol"].startswith(PUBLISHED)])
+    found = problems([r for r in rows if not is_published(r["symbol"])])
     if args.problems:
         for kind, text in found:
             print(f"{kind}: {text}")
