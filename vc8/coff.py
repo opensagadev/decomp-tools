@@ -47,6 +47,20 @@ def literal_names(symbols, contents):
     return out
 
 
+def funclet_names(symbols):
+    """{symbol: name} of the pieces of code that destroy a function's objects when an exception passes through it.
+    Visual C++ 2003 numbers them through the file ($L1234); here they get the name that VC8 gives them,
+    `__unwindfunclet$` with the function's name and which of its pieces it is. They stand in front of the function's
+    `__ehhandler$`, in one section with it."""
+    owner = {s.section_idx: s.name.removeprefix("__ehhandler$") for s in symbols if s.name.startswith("__ehhandler$")}
+    out, count = {}, defaultdict(int)
+    for s in sorted((s for s in symbols if s.section_idx in owner), key=lambda s: s.value):
+        if s.type == FUNCTION and re.fullmatch(r"\$L\d+", s.name):
+            out[s] = f"__unwindfunclet${owner[s.section_idx]}${count[s.section_idx]}"
+            count[s.section_idx] += 1
+    return out
+
+
 def parse(path):
     data = Path(path).read_bytes()
     _, nsecs, _, symoff, nsyms, optsize, _ = struct.unpack_from("<HHIIIHH", data)
@@ -77,7 +91,7 @@ def parse(path):
     for k in range(nsecs):
         size, ptr = struct.unpack_from("<II", data, 20 + optsize + 40 * k + 16)
         contents.append(data[ptr:ptr + size] if ptr else bytes(size))
-    if names := literal_names(symbols, contents):
+    if names := literal_names(symbols, contents) | funclet_names(symbols):
         named = {s: s._replace(name=name) for s, name in names.items()}
         symbols = [named.get(s, s) for s in symbols]
         by_index = {i: named.get(s, s) for i, s in by_index.items()}
