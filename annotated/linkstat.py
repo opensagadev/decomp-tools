@@ -2,9 +2,10 @@
 
     linkstat       needs the exe and VC8 (make refresh)
 
-Writes link.tsv (what tools/progress.py counts for the whole exe) and data.tsv (every global whose address in the
-original is known). Of a build other than the game's first_build it writes link-BUILD.tsv: src/ compiled for that build
-against its exe, at its addresses, with the areas cut by that file's own sections; no "sym" rows.
+Writes link.tsv (what tools/progress.py counts for the whole exe), data.tsv (every global whose address in the
+original is known) and exe-map.tsv (where each run of bytes of the file is, what it holds and whether our objects
+produce it: the site's map). Of a build other than the game's first_build it writes link-BUILD.tsv: src/ compiled for
+that build against its exe, at its addresses, with the areas cut by that file's own sections; no "sym" rows.
 
 The file is cut into areas: PE headers, the parts of .text, .rdata and .data by what they hold, .idata, .shr, CONST, the
 resources by type and the linker's padding. An area's "done" bytes are those our objects produce identically at the
@@ -92,8 +93,9 @@ def areas(img, game_bytes, at):
     # translated: its end may be in no run of the table of a second build)
     libs = at(progress.GAME[1][0]) - at(progress.GAME[0][1]) + start + size - (at(progress.GAME[1][1] - 1) + 1)
     out.append((".text", "game", game_bytes, []))
-    out.append((".text", "libraries", libs, []))
-    out.append((".text", "thunks", thunks, []))
+    out.append((".text", "libraries", libs, [[at(progress.GAME[0][1]), at(progress.GAME[1][0])],
+                                             [at(progress.GAME[1][1] - 1) + 1, start + size]]))
+    out.append((".text", "thunks", thunks, [[reloccheck.ILT_LO, reloccheck.ILT_LO + thunks]]))
     out.append((".text", "padding", rsize - game_bytes - libs - thunks, []))
 
     d = pe.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_DEBUG"]]
@@ -317,6 +319,36 @@ def merged(spans):
     return out
 
 
+def exe_map(img, parts, done):
+    """exe-map.tsv's lines: the file's sections, then each run of bytes that
+    holds one thing and that our objects either do or don't produce. The game's
+    functions are not in it: functions.tsv has those."""
+    lines = ["# the whole exe, by address: its sections, then what each run of bytes holds "
+             "(tools/decomp.py linkstat, make refresh)",
+             "# section\tname\taddr\toffset in the file\tbytes in the file",
+             f"section\theaders\t{img.base:x}\t0\t{img.pe.OPTIONAL_HEADER.SizeOfHeaders}"]
+    lines += [f"section\t{s.Name.rstrip(bytes(1)).decode()}\t{img.base + s.VirtualAddress:x}\t{s.PointerToRawData}"
+              f"\t{s.SizeOfRawData}" for s in img.pe.sections]
+    lines.append("# run\taddr\tsize\tarea\t1: our objects produce it")
+    runs = []
+    for section, area, _, spans in parts:
+        if section == ".bss":
+            continue
+        for s, e in spans:
+            for a, b in done[max(bisect.bisect_right(done, [s]) - 1, 0):]:
+                if a >= e:
+                    break
+                if b <= s:
+                    continue
+                if a > s:
+                    runs.append((s, a, area, ""))
+                runs.append((max(a, s), min(b, e), area, "1"))
+                s = min(b, e)
+            if s < e:
+                runs.append((s, e, area, ""))
+    return lines + [f"run\t{s:x}\t{e - s}\t{area}\t{ours}".rstrip("\t") for s, e, area, ours in sorted(runs)]
+
+
 # --- what a link would lack ---------------------------------------------------
 def library_symbols():
     """Every symbol the toolchain's .lib files define: the first member of each
@@ -406,7 +438,8 @@ def main(argv):
     rows = ["# how far src/ is from linking into the whole original file (tools/decomp.py linkstat, make refresh)",
             "# bytes\tsection\tarea\tsize\tdone  (done: bytes our objects produce at the original's address)"]
     total = 0
-    for section, area, size, spans in areas(img, game_bytes, data.img.placed):
+    parts = areas(img, game_bytes, data.img.placed)
+    for section, area, size, spans in parts:
         n = overlap(spans, done)
         total += n if section != ".bss" else 0
         rows.append(f"bytes\t{section}\t{area}\t{size}\t{n}")
@@ -418,6 +451,7 @@ def main(argv):
     counts = symbols(objs, ck, data)
     rows += [f"sym\t{k}\t{s}\t{n}" for (k, s), n in sorted(counts.items())]
     (SYMBOLS / "link.tsv").write_text("\n".join(rows) + "\n")
+    (SYMBOLS / "exe-map.tsv").write_text("\n".join(exe_map(img, parts, done)) + "\n")
 
     known = {}
     for name, vas in data.where.items():
