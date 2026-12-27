@@ -328,7 +328,7 @@ def library_symbols():
             head = f.read(68)
             if head[:8] != b"!<arch>\n" or head[8:10] != b"/ ":
                 continue
-            body = f.read(int(head[56:66]))
+            body = f.read(int(head[56:66].strip(b" \0")))
         n = struct.unpack_from(">I", body)[0]
         out.update(s.decode("latin-1") for s in body[4 + 4 * n:].split(b"\0") if s)
     if not out:

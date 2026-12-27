@@ -14,7 +14,7 @@ def archive_members(path):
     while offset + 60 <= len(data):
         header = data[offset:offset + 60]
         name = header[:16].decode("latin-1").strip()
-        size = int(header[48:58])
+        size = int(header[48:58].strip(b" \0"))
         body = data[offset + 60:offset + 60 + size]
         if name == "//":
             longnames = body
