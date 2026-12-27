@@ -47,11 +47,9 @@ def done(funcs, lib, state):
 def manifest():
     """{addr: (len, {target}, {value})} from each address's longest entry, and
     {thunk: function}: one row may run on over several incremental-link thunks."""
+    from annotated import hashes
     out, thunks = {}, {}
-    for line in open(progress.SYMBOLS / "manifest.tsv"):
-        if line.startswith("#"):
-            continue
-        a, n, _, r, v = line.rstrip("\n").split("\t")
+    for a, n, _, r, v in hashes.functions():
         a, n = int(a, 16), int(n)
         if ILT[0] <= a < ILT[1]:
             thunks.update((a + int(o, 16) - 1, int(t, 16)) for o, t in (x.split(":") for x in r.split(",") if x))

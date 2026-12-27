@@ -29,6 +29,8 @@ from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from vc8.coff import steady
+from vc8.placed import PUBLISHED
 from mapped.symbols import Map, differences, load, problems, unit_of as unit_of_row, write
 
 STATIC, EXTERNAL, FUNCTION = 3, 2, 32  # as an object file has them
@@ -119,7 +121,8 @@ def variables():
     import match
     import reloccheck
     ours = {address for found in _owned().values() for address, _ in found}
-    rows = [(*row["symbol"].rpartition(":")[::2], row["address"]) for row in in_use().rows if row["address"] not in ours]
+    rows = [(*row["symbol"].rpartition(":")[::2], row["address"]) for row in in_use().rows
+            if row["address"] not in ours and not row["symbol"].startswith(PUBLISHED)]
     shown = match.demangle({name for _, name, _ in rows})
     return [(unit or None, reloccheck.data_key(shown.get(name, name), name), address) for unit, name, address in rows]
 
@@ -139,6 +142,9 @@ def original():
     """The original as far as the repository records it."""
     import manifest
     import match
+    if getattr(manifest, "HASHES", None):
+        from annotated.retail import Original
+        return Original()
     from annotated.hashes import Recorded
     return Recorded(manifest.load(match.VERSION), match.VERSION)
 
@@ -152,7 +158,8 @@ def named(tu):
 
 
 def key_of(tu, symbol):
-    return f"{unit_of(tu.src)}:{symbol.name}" if symbol.storage_class == STATIC else symbol.name
+    name = steady(symbol.name)
+    return f"{unit_of(tu.src)}:{name}" if symbol.storage_class == STATIC else name
 
 
 def data_size(tu, symbol):
@@ -224,6 +231,8 @@ def updated(rows, drop=False):
             uses[key_of(tu, s)].append((tu, s))
             if s.section_idx > 0 or s.type != FUNCTION and s.value:
                 defined[key_of(tu, s)].append((tu, s))
+    published = [r for r in rows if r["symbol"].startswith(PUBLISHED)]
+    rows = [r for r in rows if not r["symbol"].startswith(PUBLISHED)]
     old = Map(rows)
     where = {key: set(addresses) for key, addresses in old.at.items() if key in uses}
     foreign = [r for r in rows if r["symbol"] not in uses and r["size"] and not unit_of_row(r)]  # the libraries'
@@ -351,7 +360,7 @@ def updated(rows, drop=False):
                 out.append(r)
         else:
             notes.append(f"{address:#010x} {r['symbol']} is gone")
-    out += foreign
+    out += foreign + published
     unclear = {(unit_of(tu.src), s.name) for key, found in uses.items() if key not in where for tu, s in found[:1]}
     return sorted(out, key=lambda r: (r["address"], r["symbol"])), places, unclear, lost, notes
 
@@ -518,7 +527,7 @@ def main(argv):
         rows, places, unclear, lost, notes = updated(renamed(before, dict(zip(args.set[1::2], args.set[::2]))), args.drop)
     else:
         rows, places, unclear = from_comments()
-    found = problems(rows)
+    found = problems([r for r in rows if not r["symbol"].startswith(PUBLISHED)])
     if args.problems:
         for kind, text in found:
             print(f"{kind}: {text}")

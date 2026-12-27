@@ -46,6 +46,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `statics` | tries the globals of a file as `static` |
 | `symbols` | writes the game's symbol file from the address comments in its source; in a game without such comments it brings the file up to date after a rename, a new signature or a move. Says which rows are out of date and which names a link would refuse |
 | `results` | writes `matching.json` for a game with a symbol file: which functions are exact, which are written but differ, and which are not written. Refuses when a function that was exact no longer is |
+| `retail` | writes `retail-hashes.csv` for a game with a symbol file: the hash of each function and variable of the original. With it `make check` needs no original, and a function is exact only if every address in it is right too |
 | `like`, `siblings` | our matched functions that have the same instructions at a differing spot, or are the most similar |
 | `twindiff` | where saga-pc's compiled version of a function differs from this game's original |
 | `committed` | how close the committed text of a function comes |

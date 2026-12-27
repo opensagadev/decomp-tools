@@ -8,6 +8,7 @@ A row only depends on the original, so a change that alters one instead of addin
 import csv
 import hashlib
 from pathlib import Path
+import re
 
 FIELDS = ["address", "size", "sha256"]
 
@@ -16,10 +17,13 @@ def digest(data):
     return hashlib.sha256(bytes(data)).hexdigest()[:32]
 
 
-def record(path, pe, extents):
-    """Write the hashes of the (address, size) pairs in `extents` from the original's image."""
+def record(path, pe, extents, named=None):
+    """Write the hashes of the (address, size) pairs in `extents` from the original's image. named: {(address, size): bytes}
+    of what the original has under another form than its bytes there, such as the name of an import."""
     lines = [",".join(FIELDS)]
-    lines += [f"0x{address:08x},{size},{digest(pe.read_data(address, size))}" for address, size in sorted(set(extents))]
+    named = named or {}
+    lines += [f"0x{address:08x},{size},{digest(named.get((address, size)) or pe.read_data(address, size))}"
+              for address, size in sorted({*extents, *named})]
     text = "\n".join(lines) + "\n"
     path = Path(path)
     if not path.is_file() or path.read_text() != text:
@@ -33,6 +37,17 @@ def load(path):
         if reader.fieldnames != FIELDS:
             raise ValueError(f"{path}: expected the columns {', '.join(FIELDS)}")
         return {(int(row["address"], 16), int(row["size"])): row["sha256"] for row in reader}
+
+
+def lengths(path):
+    """{address: [each size it has a row for]} of a recorded file, or of a manifest.tsv (annotated/hashes.py)."""
+    out = {}
+    with open(path) as stream:
+        for line in stream:
+            if line[0].isalnum() and not line.startswith(FIELDS[0]):
+                address, size, _ = re.split(r"[,\t]", line, maxsplit=2)
+                out.setdefault(int(address, 16), []).append(int(size))
+    return out
 
 
 def altered(old, new):

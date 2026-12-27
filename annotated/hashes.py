@@ -5,11 +5,14 @@ The game's docs/manifest.md says what the files hold and what they prove; its
 tools/manifest.py has the settings (annotated/verifying.py lists them).
 """
 import bisect
+import contextlib
 import hashlib
+import os
 import re
 import struct
 from collections import namedtuple
 from functools import lru_cache
+from pathlib import Path
 
 import manifest
 import match
@@ -18,6 +21,7 @@ from capstone import CS_ARCH_X86, CS_MODE_32, Cs
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 
 from annotated.relocations import digest8
+from compare import recorded
 
 PAD = (0xCC, 0x90)
 STRMAX = 0x1000       # longest string or constant run hashed in consts.tsv
@@ -270,6 +274,15 @@ def header(what):
     return f"# {what}   what this is: docs/manifest.md; regenerate: tools/manifest.py generate\n"
 
 
+@contextlib.contextmanager
+def written(path):
+    """A file to write, that takes the path's place when it is complete: tools may run side by side."""
+    part = path.with_name(f"{path.name}.{os.getpid()}")
+    with open(part, "w") as out:
+        yield out
+    os.replace(part, path)
+
+
 def generate_manifest():
     pe = match.open_exe()
     base = pe.OPTIONAL_HEADER.ImageBase
@@ -279,7 +292,7 @@ def generate_manifest():
     every = set().union(*sig.values())
     rows = found = 0
     targets = set()  # addresses operands point at, for consts.tsv
-    with open(manifest.MANIFEST, "w") as out:
+    with written(manifest.MANIFEST) as out:
         out.write(header("addr\tlen\thash\trelocs (off:target)\tvalues (off:value)"))
         for a in sorted(every):
             k = bisect.bisect_right(cut, a)
@@ -298,7 +311,7 @@ def generate_manifest():
                 rows += 1
     print(f"manifest: {rows} entries for {found} of {len(every)} possible function starts -> {manifest.MANIFEST.relative_to(match.ROOT)}")
     consts = constants(pe, base, targets)
-    with open(manifest.CONSTS, "w") as out:
+    with written(manifest.CONSTS) as out:
         out.write(header("addr\tkind\thash"))
         out.writelines(f"{a:x}\t{kind}\t{h}\n" for (a, kind), h in consts.items())
     print(f"manifest: {len(consts)} constants -> {manifest.CONSTS.relative_to(match.ROOT)}")
@@ -345,11 +358,22 @@ def rows(path):
                 yield line.rstrip("\n").split("\t")
 
 
+def functions():
+    """The rows of MANIFEST. A game that publishes retail-hashes.csv (annotated/retail.py) has that file only in build/:
+    it is written from the exe when it is missing or older than what it comes from."""
+    if getattr(manifest, "HASHES", None):
+        made = manifest.MANIFEST.stat().st_mtime if manifest.MANIFEST.exists() and manifest.CONSTS.exists() else 0
+        if any(path.exists() and path.stat().st_mtime > made for path in (match.FUNCTIONS, manifest.STARTS, match.EXE, Path(__file__))):
+            manifest.MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+            generate_manifest()
+    return rows(manifest.MANIFEST)
+
+
 def load(version=None):
     """{address: {length: (hash, relocs, values)}}. version: which of
     manifest.DATA's builds; a game with a second one brings its own load."""
     man = {}
-    for a, n, h, r, v in rows(manifest.MANIFEST):
+    for a, n, h, r, v in functions():
         man.setdefault(int(a, 16), {})[int(n)] = (h, parse_pairs(r), parse_pairs(v))
     return man
 
@@ -365,6 +389,8 @@ def built(version):
 
 @lru_cache(None)
 def known_starts():
+    if path := getattr(manifest, "HASHES", None):
+        return frozenset(recorded.lengths(path))
     return frozenset(manifest.load())
 
 

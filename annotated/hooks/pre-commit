@@ -52,11 +52,11 @@ if [ -n "$code" ] && [ -f "$VC8/bin/cl.exe" ]; then
   echo "pre-commit: $(tail -1 build/pre-commit-match.log)"
   # same judge as CI, so a commit that passes here passes there
   if ! NO_COLOR=1 tools/manifest.py verify -s $srcs > build/pre-commit-manifest.log 2>&1; then
-    grep -E '^(DIFF|LINT|DUP)' build/pre-commit-manifest.log || tail -20 build/pre-commit-manifest.log
-    echo "pre-commit: the manifest (make check, what CI runs) rejects the above; fix them or $unfinished" >&2
+    grep -E '^(DIFF|DATA|LINT|DUP)' build/pre-commit-manifest.log || tail -20 build/pre-commit-manifest.log
+    echo "pre-commit: make check (what CI runs) rejects the above; fix them or $unfinished" >&2
     exit 1
   fi
-  echo "pre-commit: $(grep -E 'match the manifest' build/pre-commit-manifest.log)"
+  echo "pre-commit: $(grep -E 'match the (manifest|hashes)' build/pre-commit-manifest.log)"
 elif [ -n "$code" ]; then
   echo "pre-commit: no VC8 toolchain (make vc8); skipping the match check" >&2
 fi

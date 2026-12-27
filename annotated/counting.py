@@ -4,7 +4,8 @@ repository.
 A game's tools/progress.py is the command. It sets the values that annotated/__init__.py lists and these, says in its
 docstring which arguments it takes, and takes the rest from here with `from annotated.counting import *`, its last import:
 
-    MANIFEST            the hashes of the original's functions (annotated/hashes.py): the least length each can have
+    MANIFEST            the hashes of the original's functions (annotated/hashes.py or annotated/retail.py): the least
+                        length each can have
     SIZES, FUZZY        what `--refresh` measures: the sizes Ghidra lacks or has wrong, and how close each stub is
     LIBRARY             addresses in GAME of library functions that Ghidra has no name for; may be empty
     read_names()        {address: name} from the game's own lists. It fills METHOD
@@ -254,14 +255,8 @@ def manifest_sizes():
     address. A function's real size is always one of its address's manifest
     lengths, and nearly always the shortest; otherwise this undercounts,
     never inflates."""
-    out = {}
-    for line in open(progress.MANIFEST):
-        if line.startswith("#"):
-            continue
-        a, n = line.split("\t", 2)[:2]
-        a, n = int(a, 16), int(n)
-        out[a] = min(n, out.get(a, n))
-    return out
+    from compare import recorded
+    return {address: min(sizes) for address, sizes in recorded.lengths(progress.MANIFEST).items()}
 
 
 def msvc_short(sym):

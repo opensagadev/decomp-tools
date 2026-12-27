@@ -24,7 +24,7 @@ from collections import Counter, defaultdict
 import match
 import pefile
 import progress
-from annotated import symbols
+from annotated.symbols import kept_file
 import reloccheck
 from vc8 import coff, project
 
@@ -436,7 +436,7 @@ def main(argv):
             section = ".bss"
         where = src.relative_to(match.ROOT).as_posix() if src else "-"
         lines.append(f"{va:08x}\t{size or '-'}\t{name}\t{section}\t{where}")
-    if not symbols.kept_file():  # that has them
+    if not kept_file():  # that has them
         (SYMBOLS / "data.tsv").write_text("\n".join(lines) + "\n")
     print(f"linkstat: {total:,} bytes of data produced; {len(lines) - 2} globals with an address; "
           + ", ".join(f"{n} {k} symbols {s}" for (k, s), n in sorted(counts.items())))

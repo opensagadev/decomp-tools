@@ -45,9 +45,9 @@ def sort_out(missing, rows, defined, calls, data_starts, libraries=()):
         names[at].append(name)
     same, functions, variables = {}, [], {}
     for name in missing:
-        at = address.get(name)
+        at = address.get(coff.steady(name))
         ours = next((other for other in names.get(at, ()) if other in defined), None)
-        if at is None and (m := STDCALL.match(name)):
+        if not ours and (m := STDCALL.match(name)):
             ours = system.get(f"{m[1] or ''}_{m[2]}")
         if ours:
             same[name] = ours

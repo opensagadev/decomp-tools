@@ -246,6 +246,8 @@ class Image:
                 return name
         return None
 
+    read_data = lambda self, va, n: self.read(va, n)  # noqa: E731  (compare/recorded.py's name for it)
+
     def pointer(self, content, off):
         """The address the pointer at content[off:off + 4], read here, holds."""
         return self.annotated(struct.unpack_from("<I", content, off)[0])
@@ -792,6 +794,12 @@ class Checker:
                 if size == 4 and start + o in hits:
                     out.append((start + o, hits[start + o]))
         return out
+
+    def numbers(self, tu, addr, name):
+        """[(offset, what)] of the function's numbers that should be symbols (literals())."""
+        s = tu.symbol(addr, name)
+        section = tu.secs[s.section_idx - 1]
+        return self.literals(addr, section.content[s.value:], {r.address - s.value for r in section.relocations if r.address >= s.value})
 
     def check(self, tu, addr, name, verbose):
         bad = []

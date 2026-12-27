@@ -3,6 +3,8 @@
 A game's tools/manifest.py is the command, and says in its docstring how to call it. It sets what is its own and takes
 the rest from here with `from annotated.verifying import *`, its last import:
 
+    HASHES              may be missing: retail-hashes.csv, which then judges alone (annotated/retail.py). In such a game
+                        MANIFEST and CONSTS are files in build/, and DATA names no file
     MANIFEST, CONSTS    the functions and constants of the exe as hashes (annotated/hashes.py)
     DATA                {match.VERSION: its recorded.tsv}: one file for each build of the game, the annotations' first
     STARTS              function starts the generator can't find, and false ones (`-address`)
@@ -28,9 +30,10 @@ from pathlib import Path
 
 import manifest
 import match
+import progress
 import reloccheck
 
-from annotated import surface, symbols
+from annotated import retail, surface, symbols
 from annotated.hashes import *  # noqa: F403
 from annotated.hashes import Recorded, Recording, check, generate_manifest, known_starts
 
@@ -251,8 +254,9 @@ def verify(argv, orig=None, found=None):
     stubs = "-s" in argv
     files = {Path(a).resolve() for a in argv if a.endswith((".c", ".cpp"))}
     version = match.VERSION
-    man = manifest.load(version)
-    orig = orig or Recorded(man, version)
+    judge = orig is None and getattr(manifest, "HASHES", None) and retail.Judge(manifest.HASHES)
+    man = {} if judge else manifest.load(version)
+    orig = judge or orig or Recorded(man, version)
     pins = surface.pins()
     good = bad = other = stub_good = stub_bad = 0  # bad: functions; other: LINT, DUP, LAYOUT
     fails = []
@@ -322,7 +326,7 @@ def verify(argv, orig=None, found=None):
         for addr, name, is_stub in ann:
             try:
                 (code, relocs), key = match.find(objf, name, match.SIG.get((src, addr)))
-                why = check(man.get(addr), code, relocs)
+                why = judge.why_not(retail.Piece(tu, symbols.unit_of(src), tu.funcs[key], addr, len(code))) if judge else check(man.get(addr), code, relocs)
             except LookupError as e:
                 why = str(e)
             if is_stub:
@@ -354,9 +358,21 @@ def verify(argv, orig=None, found=None):
             fails.append((0, "-", "layout", why))
             print(f"LAYOUT  {why}")
         ck = reloccheck.Checker([tu for tu, _ in built], orig)
+        if judge:
+            for piece in retail.variables([tu for tu, _ in built], judge.rows):
+                if why := judge.why_not(piece):
+                    other += 1
+                    rel = piece.tu.src.relative_to(match.ROOT)
+                    fails.append((piece.address, piece.symbol.name, rel, why))
+                    print(f"DATA  {piece.address:08x} {piece.symbol.name}: {why}   [{rel}]")
+                ck.compared.add((piece.tu.path, piece.symbol.name))
+            for address, name, why in judge.misplaced([tu for tu, _ in built]):
+                other += 1
+                fails.append((address, name, progress.SYMBOL_FILE, why))
+                print(f"DATA  {address:08x} {name}: {why}   [{Path(progress.SYMBOL_FILE).relative_to(match.ROOT)}]")
         for tu, ok in built:
             for addr, name in ok:
-                for off, msg in ck.check(tu, addr, name, False):
+                for off, msg in ck.numbers(tu, addr, name) if judge else ck.check(tu, addr, name, False):
                     good -= 1
                     bad += 1
                     rel = tu.src.relative_to(match.ROOT)
@@ -378,7 +394,7 @@ def verify(argv, orig=None, found=None):
                 bad += 1
                 fails.append((addr, name, rel, why))
                 print(f"DIFF  {addr:08x} {name}: {why}   [{reloccheck.location(tu.src, addr)}]")
-        for tu, va, name, _, msg in ck.vtables():
+        for tu, va, name, _, msg in ck.vtables() if not judge else ():
             other += 1
             fails.append((va, name, tu.src.relative_to(match.ROOT), msg))
             print(f"VTABLE  {msg}   [{tu.src.relative_to(match.ROOT).as_posix()}]")
@@ -457,9 +473,10 @@ def verify(argv, orig=None, found=None):
                 fails.append((0, "-", rel, w))
                 print(f"LINT  {w}")
         s = ck.stats
-        print(f"relocation targets: {s['checked']} symbol, {s['const']} constant, {s['string']} string checked; "
-              f"{s['unverified']} unverified, {s['ambiguous']} ambiguous, {s['file']} __FILE__ skipped")
-    line = f"{good} functions match the manifest, {bad} differ"
+        if not judge:
+            print(f"relocation targets: {s['checked']} symbol, {s['const']} constant, {s['string']} string checked; "
+                  f"{s['unverified']} unverified, {s['ambiguous']} ambiguous, {s['file']} __FILE__ skipped")
+    line = f"{good} functions match the {'hashes' if judge else 'manifest'}, {bad} differ"
     if other:
         line += f", {other} lint/layout/duplicate problem(s)"
     if stubs:
@@ -509,6 +526,9 @@ def record(version):
 
 
 def generate():
+    if getattr(manifest, "HASHES", None):
+        retail.write()
+        return
     generate_manifest()
     for version in manifest.versions():
         record(version)
