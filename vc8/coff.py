@@ -51,13 +51,15 @@ def funclet_names(symbols):
     """{symbol: name} of the pieces of code that destroy a function's objects when an exception passes through it.
     Visual C++ 2003 numbers them through the file ($L1234); here they get the name that VC8 gives them,
     `__unwindfunclet$` with the function's name and which of its pieces it is. They stand in front of the function's
-    `__ehhandler$`, in one section with it."""
-    owner = {s.section_idx: s.name.removeprefix("__ehhandler$") for s in symbols if s.name.startswith("__ehhandler$")}
-    out, count = {}, defaultdict(int)
-    for s in sorted((s for s in symbols if s.section_idx in owner), key=lambda s: s.value):
-        if s.type == FUNCTION and re.fullmatch(r"\$L\d+", s.name):
-            out[s] = f"__unwindfunclet${owner[s.section_idx]}${count[s.section_idx]}"
-            count[s.section_idx] += 1
+    `__ehhandler$`, in one section with it, which has other functions' too without /Gy."""
+    out, waiting = {}, defaultdict(list)
+    for s in sorted((s for s in symbols if s.type == FUNCTION and s.section_idx > 0), key=lambda s: s.value):
+        if re.fullmatch(r"\$L\d+", s.name):
+            waiting[s.section_idx].append(s)
+        elif s.name.startswith("__ehhandler$"):
+            function = s.name.removeprefix("__ehhandler$")
+            for n, piece in enumerate(waiting.pop(s.section_idx, ())):
+                out[piece] = f"__unwindfunclet${function}${n}"
     return out
 
 

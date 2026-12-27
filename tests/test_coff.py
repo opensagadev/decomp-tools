@@ -49,10 +49,12 @@ class CoffTests(unittest.TestCase):
         self.assertEqual(list(coff.literal_names(renumbered, [b"ab\0\0cd\0\0ab\0"]).values()), [first, second, third])
 
     def test_unwind_code_of_visual_cpp_2003_is_named_after_its_function(self):
-        rows = (("$L90", 8, 1), ("$L88", 0, 1), ("__ehhandler$_f", 16, 1), ("$L70", 0, 2))
+        rows = (("$L90", 8, 1), ("$L88", 0, 1), ("__ehhandler$_f", 16, 1), ("$L70", 0, 2),
+                ("$L95", 24, 1), ("__ehhandler$_g", 32, 1))
         symbols = [coff.Symbol(name, at, section, coff.FUNCTION, coff.STATIC) for name, at, section in rows]
         named = {s.name: name for s, name in coff.funclet_names(symbols).items()}
-        self.assertEqual(named, {"$L88": "__unwindfunclet$_f$0", "$L90": "__unwindfunclet$_f$1"})
+        self.assertEqual(named, {"$L88": "__unwindfunclet$_f$0", "$L90": "__unwindfunclet$_f$1",
+                                 "$L95": "__unwindfunclet$_g$0"})
 
     def test_symbol_records_without_a_length_fill_the_section(self):
         glob = coff.Symbol("_glob", 0, 1, 0, coff.EXTERNAL)
