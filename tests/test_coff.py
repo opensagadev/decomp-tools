@@ -26,6 +26,26 @@ class CoffTests(unittest.TestCase):
         pointer = struct.pack("<HII", 0x1002, 0x74, 0)
         self.assertEqual(coff._type(0x1000, {0x1000: pointer}, {}), (4, None))
 
+    def test_visual_cpp_2003_keeps_the_lines_among_the_symbols(self):
+        def symbol(name, section, kind, storage, *more):
+            return struct.pack("<8sIhHBB", name, 0, section, kind, storage, len(more)) + b"".join(more)
+        table = b"".join((
+            symbol(b".file", -2, 0, coff.FILE, b"a.cpp".ljust(18, b"\0")),
+            symbol(b"_f", 1, coff.FUNCTION, coff.EXTERNAL),
+            symbol(b"$L1", 1, coff.FUNCTION, coff.STATIC),
+            symbol(b"_handler", 2, coff.FUNCTION, coff.STATIC),
+            symbol(b".bf", 1, 0, coff.BLOCK, struct.pack("<IH12x", 0, 7))))
+        parsed = self.parse(struct.pack("<HHIIIHH", 0x14c, 0, 0, 20, len(table) // 18, 0, 0) + table + struct.pack("<I", 4))
+        self.assertEqual({s.name: at for s, at in coff.source_lines(parsed).items()}, {"_f": ("a.cpp", 7)})
+
+    def test_symbol_records_without_a_length_fill_the_section(self):
+        glob = coff.Symbol("_glob", 0, 1, 0, coff.EXTERNAL)
+        record = struct.pack("<HHIIH", 17, 0x110D, 0x40, 0, 0) + b"glob\0"
+        for length in (0, len(record)):
+            data = struct.pack("<III", 4, 0xF1, length) + record
+            section = coff.Section(".debug$S", data, [coff.Reloc(4 + 8 + 8, glob, coff.SECREL)], 0, 0)
+            self.assertEqual(coff.data_types(coff.Object([section], [glob])), {glob: (4, coff.REAL32)})
+
 
 if __name__ == "__main__":
     unittest.main()

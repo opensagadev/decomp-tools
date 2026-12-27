@@ -5,9 +5,9 @@ own symbol map in its own repository; only what does the same job everywhere liv
 
 | folder | for | what |
 |---|---|---|
-| `vc8/` | games built with Visual C++ 2005 | tools that look at one function and change it |
-| `annotated/` | games built with Visual C++ 2005 whose source marks each function with its address | tools that show the original's code, say how close ours is, and search for a source text that matches |
-| `mapped/` | games built with Visual C++ 2005 that keep their addresses in one file, `config/symbols.csv` | tools that look at the whole program: its data, its link, and the bytes nobody has named |
+| `vc8/` | games built with Visual C++ 2005 or 2003 | tools that look at one function and change it |
+| `annotated/` | games built with one of them whose source marks each function with its address | tools that show the original's code, say how close ours is, and search for a source text that matches |
+| `mapped/` | games built with one of them that keep their addresses in one file, `config/symbols.csv` | tools that look at the whole program: its data, its link, and the bytes nobody has named |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
 | `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `libmatch.py`: finds the functions of static libraries in the original; `archive.py` reads those libraries. `recorded.py`: hashes of the original, so that matches can be checked where it is missing, as in CI. `units.py`: where the original's source files start in its code. `layout.py`: how much of a linked program stands where the original has it. `resources.py`: the icons and other resources, read, and written as the original's build did. `elf.py`: which functions of an i386 Android library are byte for byte the original's, and for one that only uses the wrong variable, string or call, what each side uses. `samples.py`: small synthetic objects and programs for tests |
@@ -115,7 +115,13 @@ colours what is matched. The game's Makefile includes `annotated/ghidra/ghidra.m
 that `annotated/hashes.py` wrote from it, and refuses source that nothing would compare (`annotated/surface.py`). The
 game's `tools/manifest.py` has its settings.
 
-A game that VC8 did not build uses `source.run` with a `source.project.Project`.
+A game names the compiler that built the original once: `compiler_name` in its class, or `COMPILER` in the
+`tools/progress.py` of a game with annotations. `vc8/compilers.py` has the names and what differs; without one it is
+`vc8-sp1`. For another one, `make setup` has to install that compiler's part of `vc8/toolchain.json`, and
+`tools/match.py` has to point `VC8` and `WINSDK6` at its folders. `c2trace` works with Visual C++ 2005 SP1 only, and
+`notes/` was measured on it.
+
+A game that none of these compilers built uses `source.run` with a `source.project.Project`.
 
 After that every game runs a tool the same way:
 

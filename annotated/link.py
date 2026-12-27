@@ -57,7 +57,8 @@ def run(objects, out):
                  *(f"/libpath:{windows(folder)}" for folder in folders), *map(windows, objects),
                  *(f"{name}.lib" for name in (*SYSTEM, *project.game.link_libraries))]
     response = work / f"link-{os.getpid()}.rsp"
-    response.write_text(subprocess.list2cmdline(arguments), encoding="utf-16")  # longer than a command line may be
+    # Longer than a command line may be. Visual C++ 2003 does not read UTF-16, and a line has a limit too.
+    response.write_text("\n".join(subprocess.list2cmdline([word]) for word in arguments), encoding="latin-1")
     try:
         done = subprocess.run(["wibo", str(match.VC8 / "bin/link.exe"), f"@{windows(response)}"], capture_output=True, text=True,
                               errors="replace", env={**os.environ, "TMPDIR": str(work)})

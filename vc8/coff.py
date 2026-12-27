@@ -11,13 +11,16 @@ DIR32, REL32 = 0x06, 0x14  # IMAGE_REL_I386_*
 SECREL = 0x0B              # IMAGE_REL_I386_SECREL
 EXTERNAL = 2               # IMAGE_SYM_CLASS_EXTERNAL
 STATIC = 3                 # IMAGE_SYM_CLASS_STATIC
+BLOCK, FILE = 101, 103     # IMAGE_SYM_CLASS_FUNCTION (.bf, .lf and .ef), IMAGE_SYM_CLASS_FILE
+FUNCTION = 0x20            # the type of a function
 NRELOC_OVFL = 0x01000000
 
 Symbol = namedtuple("Symbol", "name value section_idx type storage_class")
 Reloc = namedtuple("Reloc", "address symbol type")
 # selection: how the linker treats a second copy of a COMDAT section (1 refuses it, 2 takes any); 0 otherwise
 Section = namedtuple("Section", "name content relocations flags selection")
-Object = namedtuple("Object", "sections symbols")
+# lines: {function symbol: (file as cl read it, line where its body starts)}, which only Visual C++ 2003 keeps among the symbols
+Object = namedtuple("Object", "sections symbols lines", defaults=({},))
 
 
 def steady(name):
@@ -32,6 +35,7 @@ def parse(path):
     strtab = symoff + 18 * nsyms
 
     symbols, by_index, selection, i = [], {}, {}, 0
+    lines, file, functions = {}, "", {}
     while i < nsyms:
         raw, value, section, type_, cls, aux = struct.unpack_from("<8sIhHBB", data, symoff + 18 * i)
         if raw[:4] == b"\0\0\0\0":
@@ -42,6 +46,13 @@ def parse(path):
         by_index[i] = sym
         if aux and cls == STATIC and not value and not type_:  # a section's own symbol
             selection.setdefault(section, data[symoff + 18 * (i + 1) + 14])
+        extra = symoff + 18 * (i + 1)
+        if type_ == FUNCTION and section > 0 and not sym.name.startswith("$"):  # $L123: a catch block
+            functions[section] = sym
+        elif cls == FILE:
+            file = data[extra:extra + 18 * aux].rstrip(b"\0").decode("utf-8", "replace")
+        elif cls == BLOCK and sym.name == ".bf" and aux and section in functions:
+            lines[functions[section]] = file, struct.unpack_from("<H", data, extra + 4)[0]
         i += 1 + aux
 
     sections = []
@@ -55,7 +66,7 @@ def parse(path):
                   for at, s, t in struct.iter_unpack("<IIH", data[rptr:rptr + 10 * nrel])]
         sections.append(Section(data[head:head + 8].rstrip(b"\0").decode("utf-8", "replace"),
                                 data[ptr:ptr + size] if ptr else bytes(size), relocs, flags, selection.get(k + 1, 0)))
-    return Object(sections, symbols)
+    return Object(sections, symbols, lines)
 
 
 # --- the CodeView debug info (/Z7) --------------------------------------------
@@ -134,7 +145,8 @@ def data_types(obj):
         data, at = s.content, 4
         while at + 8 <= len(data):
             kind, length = struct.unpack_from("<II", data, at)
-            at, end = at + 8, at + 8 + length
+            # Visual C++ 2003 leaves the length 0 when the symbol records fill the rest of the section
+            at, end = at + 8, at + 8 + length if length or kind != 0xF1 else len(data)
             while kind == 0xF1 and at + 4 <= end:  # the symbol records
                 n, record = struct.unpack_from("<HH", data, at)
                 if record in DATA_RECORDS and at + 8 in targets:
@@ -152,12 +164,16 @@ def _debug_parts(obj):
         at = 4
         while s.name == ".debug$S" and at + 8 <= len(s.content):
             kind, length = struct.unpack_from("<II", s.content, at)
+            if kind == 0xF1 and not length:  # Visual C++ 2003: symbol records up to the end of the section
+                break
             yield s, kind, at + 8, at + 8 + length
             at = (at + 8 + length + 3) & ~3
 
 
 def source_lines(obj):
     """{function symbol: (file as cl read it, line where its code starts)}."""
+    if obj.lines:
+        return dict(obj.lines)
     names, files, found = b"", {}, []
     parts = list(_debug_parts(obj))
     for s, kind, start, end in parts:

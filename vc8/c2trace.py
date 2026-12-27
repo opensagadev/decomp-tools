@@ -95,14 +95,14 @@ import subprocess
 import sys
 import time
 
-from . import diffclass, project, whyline
+from . import compilers, diffclass, project, whyline
 
 GDB_SCRIPT = Path(__file__).with_name("c2trace_gdb.py")
 # Entry of dop2_GetInitialTuples in c2.dll (file offset = RVA): `push ecx`, replaced by int3.
 PATCH_OFFSET, PATCH_OLD, PATCH_NEW = 0x106670, b"\x51", b"\xcc"
 KINDS = {3: "temporary", 4: "local", 5: "parameter", 7: "global", 8: "static", 13: "constant"}
-# c2.dll 14.00.50727.762: Visual C++ 2005 SP1. PATCH_OFFSET and the addresses in c2trace_gdb.py are this build's.
-C2_SHA256 = "497d1ffe57f75db8b458167bdea475f3962829e139b355a2672a4ef51c716413"
+# PATCH_OFFSET and the addresses in c2trace_gdb.py are those of c2.dll 14.00.50727.762.
+TRACED = compilers.get("vc8-sp1")
 WINE_LOADERS = ("/usr/lib/wine/wine", "/usr/lib/i386-linux-gnu/wine/wine", "/opt/wine-stable/bin/wine",
                 "/usr/lib/wine/i386-unix/wine")
 ALL_INTEGER = {"eax", "ecx", "edx", "ebx", "ebp", "esi", "edi"}
@@ -135,8 +135,8 @@ def loader(command):
 def scratch_compiler(compiler):
     """A copy of the folder `compiler` under build/c2trace/ with the patched c2.dll."""
     data = bytearray((compiler / "c2.dll").read_bytes())
-    if hashlib.sha256(data).hexdigest() != C2_SHA256:
-        raise TraceError(f"{compiler / 'c2.dll'} is not the c2.dll of Visual C++ 2005 SP1, the only one that can be traced")
+    if hashlib.sha256(data).hexdigest() != TRACED.c2_sha256:
+        raise TraceError(f"{compiler / 'c2.dll'} is not the c2.dll of {TRACED.title}, the only one that can be traced")
     data[PATCH_OFFSET:PATCH_OFFSET + len(PATCH_OLD)] = PATCH_NEW
     target = folder() / "bin"
     if not target.is_dir():  # landed by rename: traces may run side by side

@@ -53,7 +53,7 @@ from pathlib import Path
 import re
 import sys
 
-from . import diffclass, project, whyline
+from . import compilers, diffclass, project, whyline
 
 CARD = Path(__file__).resolve().parents[1] / "notes/idioms.md"
 UNKNOWN = "?"
@@ -528,6 +528,9 @@ def main(argv=None):
     found = project.game.functions(argv)
     if argv and not found:
         sys.exit("no function matches " + " ".join(argv))
+    if project.game.compiler_name != compilers.DEFAULT:
+        print(f"The entries were measured on {compilers.get(compilers.DEFAULT).title}; "
+              f"{project.game.built_with.title} may differ.")
     if len(argv) == len(found) == 1:
         try:
             explain(found[0])

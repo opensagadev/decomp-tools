@@ -387,7 +387,7 @@ class SetupTests(unittest.TestCase):
         with mock.patch.object(project, "game", game):
             with self.assertRaisesRegex(c2trace.TraceError, "not the c2.dll of Visual C"):
                 c2trace.scratch_compiler(compiler)
-            with mock.patch.object(c2trace, "C2_SHA256", hashlib.sha256(dll).hexdigest()):
+            with mock.patch.object(c2trace, "TRACED", c2trace.TRACED._replace(c2_sha256=hashlib.sha256(dll).hexdigest())):
                 target = c2trace.scratch_compiler(compiler)
         self.assertEqual((target / "c2.dll").read_bytes()[c2trace.PATCH_OFFSET], 0xCC)
         self.assertEqual((target / "cl.exe").read_bytes(), b"cl")

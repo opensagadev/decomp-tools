@@ -22,6 +22,7 @@ address. counting.py does the counting, and the tools here read from it:
     HEADER                      may be missing: the header in src/ that a new source file includes, else nu2api/nucore/common.h
     AFTERWARDS                  what is left to do when every function matches; may be empty
     REFERENCE                   may be missing: the folder with the checkouts of saga-pc and saga (reference.py), else ref/
+    COMPILER                    may be missing: what the original was built with, a name in vc8/compilers.py, else vc8-sp1
     TOOLCHAIN                   may be missing: the folder with the compiler, from the checkout, else toolchain
     METHOD, FOUND_BY, WEAK      {address: how its name was found}, {how: that in words}, and the ways that only hint
 """

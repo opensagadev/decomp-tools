@@ -1,4 +1,4 @@
-"""Download Visual C++ 2005 and what belongs to it, each part checked against vc8/toolchain.json.
+"""Download the compiler of a game and what belongs to it, each part checked against vc8/toolchain.json.
 
     python3 vc8/setup.py FOLDER [PART...]
 
@@ -6,6 +6,8 @@ FOLDER gets one directory per part. A part that is already there and unchanged i
 
     msvc8          the compiler, linker and headers of Visual C++ 2005 SP1, with its Platform SDK
     msvc8-rtm      the compiler of the first release, for libraries that were built with it
+    msvc71         the compiler, linker and headers of Visual C++ 2003, with its Platform SDK
+    msvc71-sp1     the same of its service pack 1
     msvc8-runtime  libcmt.lib and libcpmt.lib of the security update KB971090 (needs 7-Zip)
     dxsdk          headers and x86 libraries of the DirectX SDK of August 2007
     wibo           bin/wibo, which runs the compiler on Linux

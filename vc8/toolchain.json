@@ -130,6 +130,142 @@
       }
     }
   },
+  "msvc71": {
+    "name": "Visual C++ 2003 (13.10.3077)",
+    "version": "13.10.3077",
+    "git": {
+      "url": "https://github.com/archaic-msvc/msvc710",
+      "commit": "2932d76fe417b0bc49010b26d4be2e5b743cc4be"
+    },
+    "files": {
+      "bin/cl.exe": {
+        "from": "Vc7/bin/cl.exe",
+        "sha256": "2ecf86a3edfd3deae498e08298e210e984537ce9e11759930561e43f40bd2515"
+      },
+      "bin/c1.dll": {
+        "from": "Vc7/bin/c1.dll",
+        "sha256": "11f452af93f8e686b36b348763b33d32ae2766f1b0c360a447053bf44ec50fcc"
+      },
+      "bin/c1xx.dll": {
+        "from": "Vc7/bin/c1xx.dll",
+        "sha256": "353f3d5dcd050b876e1c044b99c4bf47958d255f395a4919f406a19921be4dfa"
+      },
+      "bin/c2.dll": {
+        "from": "Vc7/bin/c2.dll",
+        "sha256": "bcd28f39b1798b07989c30a1df471cf87fc20e3802d130901a08f83800e6b81e"
+      },
+      "bin/mspdb71.dll": {
+        "from": "Vc7/bin/mspdb71.dll",
+        "sha256": "85ebd7dcbe1b9fa756f23e5f811d7dfeccdac0de14271f2c18affbf918d8cb79"
+      },
+      "bin/msobj71.dll": {
+        "from": "Vc7/bin/msobj71.dll",
+        "sha256": "19ce191c44e783e70c762ef13c1e918fc07745c8f64fcfc7b217e73ef667c168"
+      },
+      "bin/link.exe": {
+        "from": "Vc7/bin/link.exe",
+        "sha256": "0d5f9712d0da843d787bf4ce4e678abc6b737940996706b2c86101eac9df3e3c"
+      },
+      "bin/rc.exe": {
+        "from": "Vc7/bin/rc.exe",
+        "sha256": "139597123a5daa11148da6704c779152dc6b693bde65222e6855639164aaf9bb"
+      },
+      "bin/rcdll.dll": {
+        "from": "Vc7/bin/rcdll.dll",
+        "sha256": "f0c29d72e249614ab801efc35de4fe939b3e7edd6d6f45c3df63f580c459f47c"
+      },
+      "bin/cvtres.exe": {
+        "from": "Vc7/bin/cvtres.exe",
+        "sha256": "c08ec0a3053434a0ba017d50cf1fcd8a3bcc32cb67e43a2aefe3c01a41eedbf7"
+      }
+    },
+    "trees": {
+      "include": {
+        "from": "Vc7/include",
+        "sha256": "236771d20563049e446f57f42404b4b82ed88e92b0079435a270e8a2c2a3a75c"
+      },
+      "lib": {
+        "from": "Vc7/lib",
+        "sha256": "3179d8da96eec984d1f83117b7f824ad9559b7f642129d6424646dd549c094c2"
+      },
+      "PlatformSDK/Include": {
+        "from": "Vc7/PlatformSDK/Include",
+        "sha256": "688db8d8f61db4ede409ef905b8863d4fb395cf8c5417d07746a2e0d69ce9dfb"
+      },
+      "PlatformSDK/Lib": {
+        "from": "Vc7/PlatformSDK/Lib",
+        "sha256": "5844bc44ab155cbd6af2919d9c61514f590064dc3fa8bf0360a4fc84f5c9e7a3"
+      }
+    }
+  },
+  "msvc71-sp1": {
+    "name": "Visual C++ 2003 SP1 (13.10.6030)",
+    "version": "13.10.6030",
+    "git": {
+      "url": "https://github.com/archaic-msvc/msvc710_sp1",
+      "commit": "cf62606064633dd8441aa2feffe34792099cc366"
+    },
+    "files": {
+      "bin/cl.exe": {
+        "from": "Vc7/bin/cl.exe",
+        "sha256": "333254d73ee602f6ec14b00e9bf40f533a1b181429943e3634971642af00c9f7"
+      },
+      "bin/c1.dll": {
+        "from": "Vc7/bin/c1.dll",
+        "sha256": "a47ff094f591ac85777f568c44f2d0c9e94295184faa1fb785bbc6f89d887f07"
+      },
+      "bin/c1xx.dll": {
+        "from": "Vc7/bin/c1xx.dll",
+        "sha256": "42fd57f25e0b536b0b7a817f4ab3ec0aa23fcc5f8e52104ad6f12de167ad2cfa"
+      },
+      "bin/c2.dll": {
+        "from": "Vc7/bin/c2.dll",
+        "sha256": "7a6f6d8e4da7b518384ff78f2c41028805d3a1d1a40dc2cc857c391ec81763f5"
+      },
+      "bin/mspdb71.dll": {
+        "from": "Vc7/bin/mspdb71.dll",
+        "sha256": "e952861ef44831b5cfaf44cc33dcfadcb77b550a3d1e27337e4727c07d332051"
+      },
+      "bin/msobj71.dll": {
+        "from": "Vc7/bin/msobj71.dll",
+        "sha256": "0ab2538c9a2cb03e5642c0bc744c193d79bab2bf22f906a6ee5ba9e7a0fb525b"
+      },
+      "bin/link.exe": {
+        "from": "Vc7/bin/link.exe",
+        "sha256": "3e6526234cce5ce962d22f267f84f01d3c540b8ee9129c53f127c5e124fa2b20"
+      },
+      "bin/rc.exe": {
+        "from": "Vc7/bin/rc.exe",
+        "sha256": "139597123a5daa11148da6704c779152dc6b693bde65222e6855639164aaf9bb"
+      },
+      "bin/rcdll.dll": {
+        "from": "Vc7/bin/rcdll.dll",
+        "sha256": "f0c29d72e249614ab801efc35de4fe939b3e7edd6d6f45c3df63f580c459f47c"
+      },
+      "bin/cvtres.exe": {
+        "from": "Vc7/bin/cvtres.exe",
+        "sha256": "c08ec0a3053434a0ba017d50cf1fcd8a3bcc32cb67e43a2aefe3c01a41eedbf7"
+      }
+    },
+    "trees": {
+      "include": {
+        "from": "Vc7/include",
+        "sha256": "d00b33038b0a7cca0f5d54f29d5073b1fb5f7a57c69038c3ddf71c71ba85b304"
+      },
+      "lib": {
+        "from": "Vc7/lib",
+        "sha256": "7eeb23076454ea05e0c9b4fbc939ebe532face7708f75a346ec1bf5533a37b83"
+      },
+      "PlatformSDK/Include": {
+        "from": "Vc7/PlatformSDK/Include",
+        "sha256": "37d411bc1ff6618e417b01f9932136ac01322e95b658d72408635a0f303d7cb8"
+      },
+      "PlatformSDK/Lib": {
+        "from": "Vc7/PlatformSDK/Lib",
+        "sha256": "5844bc44ab155cbd6af2919d9c61514f590064dc3fa8bf0360a4fc84f5c9e7a3"
+      }
+    }
+  },
   "msvc8-runtime": {
     "name": "Visual C++ 2005 SP1 runtime libraries of KB971090 (8.0.50727.4053)",
     "package": {

@@ -11,6 +11,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from vc8 import compilers
+
 INC = re.compile(rb'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
 
 
@@ -18,7 +21,8 @@ def main(argv):
     if len(argv) != 2 or argv[0].startswith("-"):
         sys.exit(__doc__)
     toolchain, source = map(Path, argv)
-    dirs = [d for name in ("msvc8/include", "dxsdk/Include", "msvc8/PlatformSDK/Include") if (d := toolchain / name).is_dir()]
+    names = [name for c in compilers.COMPILERS.values() for name in (f"{c.folder}/include", f"{c.sdk}/Include")]
+    dirs = [d for name in ("dxsdk/Include", *names) if (d := toolchain / name).is_dir()]
     wanted = set()
     for d in dirs + [source]:
         for f in d.rglob("*"):

@@ -14,6 +14,8 @@ from typing import NamedTuple
 
 import source.project
 
+from . import compilers
+
 
 class Function(NamedTuple):
     unit: Path      # the source file, absolute
@@ -50,6 +52,12 @@ class Facts(NamedTuple):
 
 class Game(source.project.Project):
     source_folders = ("src",)       # what a listing's file names are looked up in
+    compiler_name = compilers.DEFAULT   # what the original was built with, one of compilers.COMPILERS
+
+    @property
+    def built_with(self):
+        """The compilers.Compiler of the original."""
+        return compilers.get(self.compiler_name)
 
     def analysis_args(self, unit):
         """The libclang arguments for `unit`."""

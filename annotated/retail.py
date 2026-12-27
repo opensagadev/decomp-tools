@@ -32,9 +32,10 @@ from vc8.placed import CONSTANT, IMPORT, PUBLISHED, THUNK, Addresses, Piece, thu
 
 
 def functions(tus):
-    """[Piece] of the functions that the symbol file gives an address and a size."""
+    """[Piece] of the functions that the symbol file gives an address and a size. Those that matching.json calls different
+    are among them: one that matches by now needs the rows of its literals before `results` can call it exact."""
     for tu in tus:
-        for address, name in tu.ann:
+        for address, name in [*tu.ann, *match.annotations(tu.src, stubs=True)]:
             try:
                 symbol = tu.symbol(address, name)
             except LookupError:

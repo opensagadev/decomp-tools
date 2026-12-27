@@ -8,6 +8,7 @@ from . import coff
 THUNK = "@ILT+"  # `@ILT+N(NAME)`: the incremental-link thunk through which the original calls a function
 CONSTANT = ("??_C@", "__real@")  # a string literal, a float constant
 IMPORT = "__imp_"
+EXCEPTION_LIST = "__except_list"  # the offset 0 of `fs:[0]`, for which Visual C++ 2003 writes a relocation
 LITERAL = (*CONSTANT, IMPORT)
 PUBLISHED = (THUNK, *LITERAL)  # the rows of a symbol file that annotated/retail.py writes
 
@@ -36,6 +37,8 @@ class Addresses:
 
     def find(self, unit, symbol):
         """The address that `unit` means by the symbol. LookupError if the file doesn't tell."""
+        if symbol.name == EXCEPTION_LIST:
+            return 0
         key = key_of(unit, symbol)
         if key in self.thunks:
             return self.thunks[key]

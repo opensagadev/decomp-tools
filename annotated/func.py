@@ -35,6 +35,7 @@ from pathlib import Path
 
 import progress
 from annotated import reference
+from vc8 import compilers
 
 ROOT = progress.ROOT
 NAME = Path(sys.argv[0]).name
@@ -47,7 +48,8 @@ def env(exe):
     """A worktree has no toolchain and no exe of its own: use the main checkout's."""
     out = dict(os.environ, NO_COLOR="1", SAGA_PC=str(SAGA_PC))
     tools = getattr(progress, "TOOLCHAIN", "toolchain")
-    for name, own in (("EXE", exe), ("VC8", f"{tools}/msvc8"), ("WINSDK6", f"{tools}/msvc8/PlatformSDK"),
+    compiler = compilers.get(getattr(progress, "COMPILER", compilers.DEFAULT))
+    for name, own in (("EXE", exe), ("VC8", f"{tools}/{compiler.folder}"), ("WINSDK6", f"{tools}/{compiler.sdk}"),
                       ("DXSDK", f"{tools}/dxsdk")):
         if not Path(out.get(name) or ROOT / own).exists() and (MAIN / own).exists():
             out[name] = str(MAIN / own)

@@ -47,6 +47,9 @@ class PlacedTests(unittest.TestCase):
             called = coff.Symbol(f"?f@?A0x{path}@@YAXXZ", 0, 0, 32, coff.EXTERNAL)
             self.assertEqual(known.find("a.cpp", called), 0x2000)
 
+    def test_the_exception_list_stands_at_zero(self):
+        self.assertEqual(self.MAP.find("a.cpp", coff.Symbol("__except_list", 0, 0, 0, coff.EXTERNAL)), 0)
+
     def test_a_call_goes_through_the_thunk(self):
         thunk = Addresses(rows((0x2000, "_called"), (0x100a, "@ILT+5(_called)")))
         self.assertEqual(self.operands(piece((CALLED, coff.DIR32, 0)).filled(thunk.find)), [0x100a])

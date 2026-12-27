@@ -14,11 +14,14 @@ from pathlib import Path
 
 import manifest
 import match
+import progress
 import reloccheck
-from vc8 import coff, diffclass, project
+from vc8 import coff, compilers, diffclass, project
 
 # the environment variables that say where a part of the toolchain is, and its folder in a compile_flags.txt
-KITS = {"WINSDK6": "toolchain/msvc8/PlatformSDK", "VC8": "toolchain/msvc8", "DXSDK": "toolchain/dxsdk"}
+COMPILER_NAME = getattr(progress, "COMPILER", compilers.DEFAULT)
+COMPILER = compilers.get(COMPILER_NAME)
+KITS = {"WINSDK6": f"toolchain/{COMPILER.sdk}", "VC8": f"toolchain/{COMPILER.folder}", "DXSDK": "toolchain/dxsdk"}
 
 PAD = b"\xcc\x90"
 
@@ -159,6 +162,7 @@ def hints(target, addr, code, relocs, names):
 
 class Game(project.Game):
     """A game's own class gives the attributes without a value. Its tools/ folder is on the path."""
+    compiler_name = COMPILER_NAME
     helpers = {}            # {address: symbol} of the functions of the C library the compiler calls on its own
     notes = None            # the folder with a note per function, named ADDRESS.md
     listings = ()           # tables of functions for listed(), the best first: the first that exists is read
@@ -193,7 +197,7 @@ class Game(project.Game):
 
         The toolchain is the one tools/match.py uses: without its headers clang leaves every
         statement with an unknown name (`NULL`) out of the tree, and a rewrite then deletes it.
-        For the same reason clang is told to accept what VC8 accepts where a flag can do that."""
+        For the same reason clang is told to accept what the compiler accepts where a flag can do that."""
         out = []
         for f in (self.root / "compile_flags.txt").read_text().split():
             for name, folder in KITS.items():
@@ -202,7 +206,7 @@ class Game(project.Game):
                     break
             if f != "/TP":
                 out.append(f)
-        return out + [f"/I{self.root / 'src'}"]
+        return [*out, *self.built_with.analysis_flags, f"/I{self.root / 'src'}"]
 
     def analysis_language(self, unit):
         """The language by suffix, the file's directory on the include path."""
