@@ -53,6 +53,7 @@ from pathlib import Path
 
 import match
 import reloccheck
+from annotated import symbols
 from vc8 import coff
 
 GLOBAL = re.compile(r"//\s*GLOBAL:\s*" + match.MODULE + r"\s+0x([0-9a-fA-F]+)")
@@ -118,8 +119,16 @@ _GLOBALS, _MANGLED = match.Memo("globals"), match.Memo("mangled")
 
 
 def globals_by_name():
-    """({name: {addr}} over all files, {(file, name): {addr}}) from // GLOBAL."""
+    """({name: {addr}} over all files, {(file, name): {addr}}) from // GLOBAL, or the symbol
+    file in use."""
     glob, local = defaultdict(set), defaultdict(set)
+    if symbols.in_use():
+        for unit, name, address in symbols.variables():
+            if unit:
+                local[((match.SRC / unit).resolve(), name)].add(address)
+            else:
+                glob[name].add(address)
+        return glob, local
     for src in sources() + sorted(match.SRC.rglob("*.h")):
         raw = src.read_bytes()
         found = _GLOBALS.get(hashlib.sha1(raw).digest(), lambda: parse_globals(raw.decode(errors="ignore")))
@@ -189,6 +198,8 @@ class TU:
 
     def mangled(self):
         """[(addr, name, mangled name)] of the annotated functions the object has."""
+        if symbols.in_use():
+            return [(addr, name, raw) for addr, name, raw, _ in symbols.functions(self.src)]
         def look():
             out = []
             for addr, name in self.ann:
@@ -539,6 +550,8 @@ class Checker:
     def candidates(self, tu, sym):
         """The addresses sym may stand for: none if nothing tracked says."""
         raw, d = sym.name, tu.dem.get(sym.name, sym.name)
+        if names := symbols.in_use():
+            return names.candidates(symbols.unit_of(tu.src), raw, sym.storage_class == coff.STATIC, sym.type == 32)
         if raw in reloccheck.CRT:
             return {reloccheck.CRT[raw]}
         if raw in self.mangled:

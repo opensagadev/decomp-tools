@@ -101,7 +101,7 @@ def lint(src, pins, found=None):
     loose = sorted(int(a, 16) for _, a in LOOSE.findall(text))
     if loose and src.suffix not in (".c", ".cpp"):
         return f"{rel}: annotations go in the .c/.cpp that defines the function"
-    if loose and loose != sorted(a for a, _ in match.annotations(src) + match.annotations(src, stubs=True)):
+    if loose and loose != sorted(a for a, _ in match.commented(src) + match.commented(src, stubs=True)):
         return f"{rel}: an annotation isn't attached to a function (or a // SYNTHETIC: has no name)"
     # an address the manifest has no entry for is no function start it knows:
     # a // FUNCTION: there can't be verified, a // STUB: can never be promoted,

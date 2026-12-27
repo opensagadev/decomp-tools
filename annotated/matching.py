@@ -39,6 +39,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 
 import match
+from annotated import symbols
 from vc8 import coff
 from vc8.project import on_disk
 
@@ -116,7 +117,18 @@ def asked_for(path, line):
         or int(ANNOT.search(line)[1], 16) in addrs
 
 def annotations(path, stubs=False):
-    """[(addr, 'Class::name' or 'name')] in file order (STUBs instead, if asked)."""
+    """[(addr, 'Class::name' or 'name')] in file order (STUBs instead, if asked): from the symbol file if one is in use
+    (annotated/symbols.py), else from the comments."""
+    if stubs or not symbols.in_use():
+        return commented(path, stubs)
+    out = []
+    for addr, name, _, shown in symbols.functions(path):
+        out.append((addr, name))
+        SIG[(path, addr)] = symbols.Exact(shown)
+    return out
+
+def commented(path, stubs=False):
+    """annotations() by the comments in the file."""
     raw = path.read_bytes()
     out, sigs, lost = _ANNOTATIONS.get((hashlib.sha1(raw).digest(), stubs), lambda: parse_annotations(raw.decode(), stubs))
     for n in lost:
@@ -393,6 +405,10 @@ def named(funcs, name):
 
 def find(funcs, name, sig=None):
     """(funcs[symbol], symbol) of our function `name`; sig picks among overloads."""
+    if isinstance(sig, symbols.Exact):
+        if sig not in funcs:
+            raise LookupError(f"{name}: not in the .obj")
+        return funcs[sig], str(sig)
     plain = named(funcs, name)
     hits = list(plain)
     if len(hits) > 1 and sig is not None:  # overloads: compare parameter lists

@@ -43,6 +43,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `spell` | scores many spellings of a function in one call |
 | `permute` | the same as in `vc8/`, plus searches for one kind of change (`--each`, `--shift`, `--params`, ...) |
 | `statics` | tries the globals of a file as `static` |
+| `symbols` | writes the game's symbol file from the address comments in its source, says which rows are out of date and which names a link would refuse |
 | `like`, `siblings` | our matched functions that have the same instructions at a differing spot, or are the most similar |
 | `twindiff` | where saga-pc's compiled version of a function differs from this game's original |
 | `committed` | how close the committed text of a function comes |
@@ -93,9 +94,11 @@ keeps and what it has to say about the original's link.
 
 The `make match` of a game with annotations is `annotated/matching.py`, which compiles the source and compares each function, and
 `annotated/relocations.py`, which checks every address, constant and initial value that a byte comparison has to leave
-out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them. `annotated/func.py` puts the
-steps of matching one function behind one command, and the game's `tools/progress.py` holds what the tools need to know
-about its files (`annotated/__init__.py` lists it). `annotated/counting.py` does its counting.
+out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them. With the
+variable `SYMBOLS` set to a symbol file, they and the check below take names and addresses from it instead of from the
+comments. `annotated/func.py` puts the steps of matching one function behind one command, and the game's
+`tools/progress.py` holds what the tools need to know about its files (`annotated/__init__.py` lists it).
+`annotated/counting.py` does its counting.
 
 `annotated/hooks/` has the git hooks such a game runs from its own: they format the staged source, refuse a commit that
 loses a match, and write the message of a commit that adds functions.

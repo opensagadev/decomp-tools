@@ -3,7 +3,9 @@
 A name is the linker's. `UNIT:NAME` is the copy of a file-local name that the source file UNIT has.
 """
 import bisect
+from collections import defaultdict
 import csv
+import os
 from pathlib import Path
 import re
 
@@ -379,3 +381,114 @@ def section_mapping_progress(records, target, sections, member_ranges=(), paddin
             result[f"mapping_{kind}_with_padding_bytes"] = count
             result[f"mapping_{kind}_with_padding_percent"] = 100 * count / totals[kind] if totals[kind] else 0.0
     return result
+
+
+class Map:
+    """The rows of a symbol file by name. A unit is a source file's path under src/."""
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.at, self.copies = defaultdict(set), defaultdict(set)
+        self.sized = {(row["address"], row["symbol"]) for row in rows if row["size"]}
+        for row in rows:
+            unit, _, name = row["symbol"].rpartition(":")
+            self.at[row["symbol"]].add(row["address"])
+            if unit:
+                self.copies[name].add(row["address"])
+
+    def addresses(self, unit, name, static):
+        """The addresses of a name as `unit` uses it."""
+        return self.at.get(f"{unit}:{name}" if static else name, set())
+
+    def candidates(self, unit, name, static, function):
+        """The addresses that `unit` may mean by a name. A call to a file-local function may go to any copy of it: a file
+        of ours can hold the code of several original ones, each with its own."""
+        copies = self.copies.get(name, set()) if function else set()
+        return copies if static and copies else self.addresses(unit, name, static) or copies
+
+    def code(self, unit, name, static):
+        """The addresses where the original has the function that `unit` defines by this name. A row without a size is
+        no such place: the file only calls the function there, by a declaration or a body of its own."""
+        return {a for a in self.addresses(unit, name, static) if (a, f"{unit}:{name}" if static else name) in self.sized}
+
+    def owners(self, units):
+        """{external function: the unit it counts for}, from units: {unit: [(name, static)]} of the functions each defines.
+        A header's function is compiled into every unit that uses it, and the linker keeps one. The unit it came from has
+        the code beside it."""
+        where, alone = defaultdict(set), []
+        for unit, functions in units.items():
+            for name, static in functions:
+                if static:
+                    alone += ((address, unit) for address in self.code(unit, name, True))
+                elif self.code(unit, name, False):
+                    where[name].add(unit)
+        alone = sorted(alone + [(a, next(iter(u))) for name, u in where.items() if len(u) == 1 for a in self.at[name]])
+        out = {}
+        for name, candidates in where.items():
+            if len(candidates) == 1:
+                out[name] = next(iter(candidates))
+                continue
+            address = min(self.at[name])
+            near = [(abs(a - address), unit) for a, unit in _around(alone, address, candidates)]
+            out[name] = min(near)[1] if near else min(candidates)
+        return out
+
+
+def _around(placed, address, units):
+    """The nearest entry of placed, [(address, unit)] sorted, on each side of address that is one of units."""
+    at = bisect.bisect_left(placed, (address, ""))
+    for side in (reversed(placed[:at]), placed[at:]):
+        if (found := next((p for p in side if p[1] in units), None)) is not None:
+            yield found
+
+
+def problems(rows):
+    """What keeps the rows from being one layout: [(kind, text)]."""
+    names, places, out = defaultdict(set), defaultdict(set), []
+    for row in rows:
+        names[row["address"]].add(row["symbol"])
+        places[row["symbol"]].add(row["address"])
+    out += [("two names", f"{address:#010x} is {' and '.join(sorted(found))}")
+            for address, found in sorted(names.items()) if len(found) > 1]
+    out += [("two addresses", f"{name} is at {' and '.join(f'{a:#010x}' for a in sorted(found))}")
+            for name, found in sorted(places.items()) if len(found) > 1]
+    sizes = defaultdict(int)
+    for row in rows:
+        sizes[row["address"]] = max(sizes[row["address"]], row["size"] or 0)
+    order = sorted(sizes)
+    for i, address in enumerate(order):
+        inside = order[i + 1:bisect.bisect_left(order, address + sizes[address])]
+        if inside:
+            more = f" and {len(inside) - 1} more" if len(inside) > 1 else ""
+            out.append(("overlap", f"{address:#010x} {min(names[address])} has {sizes[address]} bytes, so it runs into "
+                                   f"{inside[0]:#010x} {min(names[inside[0]])}{more}"))
+    return out
+
+
+def differences(rows, wanted):
+    """[(address, symbol, what is wrong)] in rows, where wanted is what they should be."""
+    have, want = ({(r["address"], r["symbol"]): r["size"] for r in some} for some in (rows, wanted))
+    moved = defaultdict(set)
+    for address, symbol in have:
+        moved[symbol].add(address)
+    out = []
+    for key in sorted(have.keys() | want.keys()):
+        address, symbol = key
+        if key not in have:
+            old = ", ".join(f"{a:#010x}" for a in sorted(moved[symbol]))
+            out.append((*key, f"the file has it at {old}" if old else "the file has no row for it"))
+        elif key not in want:
+            out.append((*key, "src/ does not give this name to this address"))
+        elif have[key] != want[key]:
+            out.append((*key, f"has {want[key] or 'no known'} bytes, the file says {have[key] or 'none'}"))
+    return out
+
+
+def write(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f"{path.name}.{os.getpid()}")
+    with part.open("w", newline="") as stream:
+        out = csv.writer(stream, lineterminator="\n")
+        out.writerow(FIELDS)
+        out.writerows((f"{r['address']:#010x}", r["symbol"], r["size"] or "", r["ctype"]) for r in rows)
+    os.replace(part, path)
