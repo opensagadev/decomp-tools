@@ -9,7 +9,7 @@
 # and which gives `make ghidra-import`, `ghidra-sync`, `ghidra` and `fid`.
 
 # Manual installs: set GHIDRA_INSTALL_DIR to the dir containing ghidraRun and
-# support/. nix develop exports ANALYZE_HEADLESS and GHIDRA_RUN directly.
+# support/. A devshell may export ANALYZE_HEADLESS and GHIDRA_RUN directly.
 GHIDRA_PROJ      ?= ghidra
 GHIDRA_NAME      ?= $(shell echo $(GAME_NAME) | tr A-Z a-z)
 ANALYZE_HEADLESS ?= $(GHIDRA_INSTALL_DIR)/support/analyzeHeadless
@@ -86,7 +86,7 @@ $(PLUGIN_STAMP): ghidra-inputs
 $(PLUGIN)/lib/DecompMatch.jar: $(PLUGIN_SRC) $(PLUGIN_THEME) $(PLUGIN_STAMP)
 	@case "$(CURDIR)" in *" "*) echo "ghidra: the repo's path must not contain spaces" >&2; exit 1;; esac
 	@[ -d "$(GHIDRA_INSTALL_DIR)/Ghidra" ] && command -v "$(JAVAC)" >/dev/null \
-		|| { echo "ghidra: GHIDRA_INSTALL_DIR or javac is missing: enter nix develop again, or see docs/setup.md" >&2; exit 1; }
+		|| { echo "ghidra: GHIDRA_INSTALL_DIR or javac is missing: see docs/setup.md" >&2; exit 1; }
 	rm -rf $(PLUGIN)
 	mkdir -p $(PLUGIN)/lib $(PLUGIN)/data $(PLUGIN)/classes
 	touch $(PLUGIN)/Module.manifest

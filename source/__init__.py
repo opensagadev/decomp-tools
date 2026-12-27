@@ -2,8 +2,8 @@
 import importlib
 import sys
 
-TOOLS = ("budget", "castscan", "declscan", "duplicates", "floatlit", "hints", "layoutcheck", "literalscan",
-         "magicnames", "oddscan", "rename", "sizeofnames", "standalone", "tidy")
+TOOLS = ("budget", "castscan", "declscan", "duplicates", "editor", "floatlit", "hints", "layoutcheck",
+         "literalscan", "magicnames", "oddscan", "rename", "sizeofnames", "standalone", "tidy")
 
 
 def start(package, tool, argv):

@@ -1,4 +1,4 @@
-"""One call per step of matching a function; works from any directory, in or out of `nix develop`. The game's own script
+"""One call per step of matching a function; works from any directory, in or out of the devshell. The game's own script
 (tools/func.py, or tools/lb.py) runs it:
 
     row 0xADDR [0x...]     all there is to know before writing: brief, note, twin, disassembly
@@ -919,11 +919,11 @@ def end(files):
 
 
 def shell():
-    """Start again inside the devshell when the compiler or a Python package is missing, as a plain shell has neither."""
+    """Start again inside the devshell (a game with a flake.nix) when the compiler or a Python package is missing, as a plain shell has neither."""
     if shutil.which("wibo") and importlib.util.find_spec("pefile"):
         return
-    if "DECOMP_SHELL" in os.environ or not shutil.which("nix"):
-        sys.exit(f"{NAME}: wibo or pefile missing: run it inside `nix develop` (docs/setup.md)")
+    if "DECOMP_SHELL" in os.environ or not (ROOT / "flake.nix").is_file() or not shutil.which("nix"):
+        sys.exit(f"{NAME}: wibo or pefile missing: see docs/setup.md")
     os.execvpe("nix", ["nix", "develop", str(ROOT), "--command", "python3", str(Path(sys.argv[0]).resolve()), *sys.argv[1:]],
                dict(ENV, DECOMP_SHELL="1"))
 

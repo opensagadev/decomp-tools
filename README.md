@@ -68,6 +68,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `standalone` | headers that do not compile on their own |
 | `literalscan`, `floatlit` | constants that only name their literal; floats with more digits than they need |
 | `magicnames`, `rename` | writes named constants at their literals; renames identifiers from a list |
+| `editor` | writes `build/compile_commands.json`, so that clangd and other editors read each file as these tools do |
 | `tidy` | clang-tidy over the game's own source, with the checks in its `.clang-tidy` |
 | `budget` | the counts and limits of the last checks |
 
