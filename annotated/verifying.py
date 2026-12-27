@@ -201,8 +201,8 @@ def layout_violations(placed):
 
 
 # The linker collects these from every file and puts them behind the rest of the code: the initializers of variables,
-# and what runs for them at exit. There each file's functions are together again.
-APART = (".text$yc", ".text$yd")
+# what runs for them at exit, and what an exception runs. There each file's functions are together again.
+APART = (".text$x", ".text$yc", ".text$yd")
 
 
 def verify_layout(placed, complete):
