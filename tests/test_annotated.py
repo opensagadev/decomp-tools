@@ -1,5 +1,6 @@
 """The parts of annotated/ that need neither a compiler nor an original. Its modules import the game's own."""
 import hashlib
+import importlib
 from pathlib import Path
 import sys
 import tempfile
@@ -30,6 +31,40 @@ class AnnotatedTests(unittest.TestCase):
         modules.start()
         self.addCleanup(modules.stop)
         self.assertFalse(before, "a module of annotated/ was imported without the stand-ins")
+
+    def test_counting_takes_the_longest_proof_of_a_size_and_counts_no_byte_twice(self):
+        progress = sys.modules["progress"]
+        root = progress.ROOT
+        (root / "src").mkdir()
+        (root / "src/a.cpp").write_text("// FUNCTION: GAME 0x00401000\n// STUB: GAME 0x00401020\n"
+                                        "// FUNCTION: OTHER 0x00401040\n")
+        progress.FUNCS, progress.SIZES, progress.FUZZY = root / "functions.tsv", root / "sizes.tsv", root / "fuzzy.tsv"
+        progress.MANIFEST, progress.LINKMAP, progress.LIBRARY = root / "manifest.tsv", root / "linkmap.md", {0x401060}
+        progress.GAME, progress.METHOD, progress.WEAK = ((0x401000, 0x402000),), {}, ()
+        progress.read_names = lambda: {0x401040: "NuStrLen"}
+        # the first stops early, a start lies inside it, and the stub runs into the function behind it
+        progress.FUNCS.write_text("# addr\tsize\tname\n00401000\t4\tFUN_00401000\n00401008\t8\tFUN_00401008\n"
+                                  "00401020\t64\tFUN_00401020\n00401040\t16\tFUN_00401040\n00401050\t16\tFUN_00401050\n"
+                                  "00401060\t16\tFUN_00401060\n00401070\t16\t_memset\n")
+        progress.MANIFEST.write_text("# addr\tsize\n00401000\t16\thash\n00401000\t24\thash\n")
+        counting = importlib.import_module("annotated.counting")
+        funcs, library, names, state = counting.load()
+        self.assertEqual({a: size for a, (size, _) in funcs.items()},
+                         {0x401000: 16, 0x401020: 32, 0x401040: 16, 0x401050: 16, 0x401060: 16, 0x401070: 16})
+        self.assertEqual(library, {0x401060, 0x401070})
+        total, by, percent = counting.summary(funcs, library, state)
+        self.assertEqual((total, by["matched"], by["stub"], by["named"], by["unknown"], percent),
+                         (80, [1, 16], [1, 32], [1, 16], [1, 16], 20.0))
+        self.assertEqual(counting.unmatched(state), [0x401008, 0x401020, 0x401040, 0x401050])
+        self.assertEqual({group: [name for _, _, name, _, _ in items]
+                          for group, items in counting.todo(funcs, state, names, {}).items()},
+                         {"start of .text": ["FUN_00401020"], "NuStr": ["NuStrLen"]})
+
+    def test_counting_says_100_only_when_nothing_is_left(self):
+        counting = importlib.import_module("annotated.counting")
+        almost = {1: (999999, ""), 2: (1, "")}
+        self.assertEqual(counting.summary(almost, set(), {1: "matched", 2: "unknown"})[2], 99.99)
+        self.assertEqual(counting.summary(almost, set(), {1: "matched", 2: "matched"})[2], 100)
 
     def test_unknown_tool_lists_the_tools_of_all_packages(self):
         with self.assertRaises(SystemExit) as stop:
@@ -119,7 +154,8 @@ class AnnotatedTests(unittest.TestCase):
     def test_masked_bytes_are_the_only_ones_ignored(self):
         from annotated import matching
         call = b"\xe8\x01\x02\x03\x04\xc3"
-        original = types.SimpleNamespace(get_data=lambda at, size: (b"\xe8\x09\x09\x09\x09\xc3\xcc\xcc" + b"\x90" * 9)[:size])
+        original = types.SimpleNamespace(
+            get_data=lambda at, size: (b"\xe8\x09\x09\x09\x09\xc3\xcc\xcc" + b"\x90" * 9)[:size])
         self.assertTrue(matching.verdict(original, 0, 0, call, {1: "f"}, 8)[2])
         self.assertFalse(matching.verdict(original, 0, 0, call, {}, 8)[2])
 

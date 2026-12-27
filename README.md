@@ -77,7 +77,10 @@ Its `make match` is `annotated/matching.py`, which compiles the source and compa
 `annotated/relocations.py`, which checks every address, constant and initial value that a byte comparison has to leave
 out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them. `annotated/func.py` puts the
 steps of matching one function behind one command, and the game's `tools/progress.py` holds what the tools need to know
-about its files (`annotated/__init__.py` lists it).
+about its files (`annotated/__init__.py` lists it). `annotated/counting.py` does its counting.
+
+`annotated/hooks/` has the git hooks such a game runs from its own: they format the staged source, refuse a commit that
+loses a match, and write the message of a commit that adds functions.
 
 `annotated/ghidra/` has the scripts that build a game's Ghidra project from what the source knows, and a plugin that
 colours what is matched. The game's Makefile includes `annotated/ghidra/ghidra.mk`.
