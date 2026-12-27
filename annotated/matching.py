@@ -409,6 +409,11 @@ def find(funcs, name, sig=None):
         if sig not in funcs:
             raise LookupError(f"{name}: not in the .obj")
         return funcs[sig], str(sig)
+    if "<" in name or "(" in name:  # a SYNTHETIC that spells out template arguments or parameters
+        full = re.compile(r"(?:^|[\s:*&])" + re.escape(name) + r"(?:\(|$|(?<=\))\s*const$)")
+        spelled = [k for k in funcs if full.search(k)]
+        if len(spelled) == 1:
+            return funcs[spelled[0]], spelled[0]
     plain = named(funcs, name)
     hits = list(plain)
     if len(hits) > 1 and sig is not None:  # overloads: compare parameter lists

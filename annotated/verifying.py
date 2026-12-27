@@ -186,6 +186,11 @@ def layout_violations(placed):
     return out
 
 
+# The linker collects these from every file and puts them behind the rest of the code: the initializers of variables,
+# and what runs for them at exit. There each file's functions are together again.
+APART = (".text$yc", ".text$yd")
+
+
 def verify_layout(placed, complete):
     """Problems with where the matched functions of each file sit. complete:
     every // FUNCTION is in placed, so a missing overlap means there is none."""
@@ -261,6 +266,7 @@ def verify(argv, orig=None, found=None):
     complete = not other  # every file in src/ gets compiled
     srcs = [] if other else [p for p in every if p.suffix in (".c", ".cpp")]  # never compile a refused tree
     placed = {}  # file -> [(start, end, name)] of the matched functions
+    apart = {section: {} for section in APART}  # the same for those the linker puts elsewhere
     built = []   # (TU, [(addr, name)] that matched): relocation targets are checked once every TU exists
     todo = []
     for src in srcs:
@@ -300,7 +306,7 @@ def verify(argv, orig=None, found=None):
         ok = []
         for addr, name, is_stub in ann:
             try:
-                (code, relocs), _ = match.find(objf, name, match.SIG.get((src, addr)))
+                (code, relocs), key = match.find(objf, name, match.SIG.get((src, addr)))
                 why = check(man.get(addr), code, relocs)
             except LookupError as e:
                 why = str(e)
@@ -313,7 +319,9 @@ def verify(argv, orig=None, found=None):
             if why is None:
                 good += 1
                 ok.append((addr, name))
-                placed.setdefault(rel.as_posix(), []).append((addr, addr + len(code), name))
+                section = tu.secs[tu.funcs[key].section_idx - 1].name
+                where = apart[section] if section in APART else placed
+                where.setdefault(rel.as_posix(), []).append((addr, addr + len(code), name))
             else:
                 bad += 1
                 fails.append((addr, name, rel, why))
@@ -326,7 +334,7 @@ def verify(argv, orig=None, found=None):
             other += 1
             fails.append((0, "-", "duplicate", why))
             print(f"DUP  {why}")
-        for why in verify_layout(placed, not bad):
+        for why in [w for group in (placed, *apart.values()) for w in verify_layout(group, group is placed and not bad)]:
             other += 1
             fails.append((0, "-", "layout", why))
             print(f"LAYOUT  {why}")
@@ -359,7 +367,8 @@ def verify(argv, orig=None, found=None):
             other += 1
             fails.append((va, name, tu.src.relative_to(match.ROOT), msg))
             print(f"VTABLE  {msg}   [{tu.src.relative_to(match.ROOT).as_posix()}]")
-        for a, n in orig.gaps([(start, end) for fs in placed.values() for start, end, _ in fs]) if match.COMPLETE else ():
+        for a, n in orig.gaps([(start, end) for group in (placed, *apart.values()) for fs in group.values()
+                               for start, end, _ in fs]) if match.COMPLETE else ():
             other += 1
             fails.append((a, "-", "gap", f"{n} B of game code that no matched function has"))
             print(f"GAP   {a:08x} {n:5d} B  no matched function has this code")

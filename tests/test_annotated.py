@@ -151,6 +151,13 @@ class AnnotatedTests(unittest.TestCase):
         with self.assertRaises(LookupError):
             matching.find(functions, "Get")
 
+    def test_find_takes_a_name_that_spells_out_its_template_or_parameters(self):
+        from annotated import matching
+        functions = {"void __cdecl Free<char>(char *)": 1, "void __cdecl Free<int>(int *)": 2,
+                     "public: __thiscall A::A(int)": 3, "public: __thiscall A::A(char const *)": 4}
+        self.assertEqual(matching.find(functions, "Free<int>")[0], 2)
+        self.assertEqual(matching.find(functions, "A::A(char const *)")[0], 4)
+
     def test_masked_bytes_are_the_only_ones_ignored(self):
         from annotated import matching
         call = b"\xe8\x01\x02\x03\x04\xc3"
