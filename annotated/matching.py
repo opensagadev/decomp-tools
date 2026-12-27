@@ -40,6 +40,7 @@ from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 
 import match
 from vc8 import coff
+from vc8.project import on_disk
 
 ANNOT = re.compile(r"//\s*FUNCTION:\s*" + match.MODULE + r"\s+0x([0-9a-fA-F]+)")
 IDENT = re.compile(r"((?:[A-Za-z_~][\w~]*(?:<[^()]*>)?::)*"
@@ -182,30 +183,6 @@ def cl_command(src, *args, compiler=None):
     if not cl_exe.exists():
         die(f"{cl_exe} is missing: run make vc8")
     return ["wibo", str(cl_exe), *match.cflags(src), *args, f"Z:{src}"]
-
-_DISK = {}
-
-def on_disk(path):
-    """Where a path cl reports really is: cl lowercases some paths and wibo
-    opens them case-insensitively, so match each component that way and
-    resolve symlinks as we go. None if it can't be found."""
-    if path in _DISK:
-        return _DISK[path]
-    cur = "/"
-    for c in Path(path).parts[1:]:
-        nxt = os.path.join(cur, c)
-        if c not in (".", "..") and not os.path.lexists(nxt):
-            try:
-                hits = [e for e in os.listdir(cur) if e.lower() == c.lower()]
-            except OSError:
-                hits = []
-            if len(hits) != 1:
-                cur = None
-                break
-            nxt = os.path.join(cur, hits[0])
-        cur = os.path.realpath(nxt)
-    _DISK[path] = cur if cur and os.path.exists(cur) else None
-    return _DISK[path]
 
 _SHA, _names = {}, None
 

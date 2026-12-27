@@ -41,7 +41,7 @@ unit and keeps a rewrite only when the function improves and no function of the 
 rules for I3 (swap `==`/`!=` operands), I10, I17 (guard against wrapped body, swap guard and final
 return), I20 (ternary or boolean return to if/return), I23, I25, I31 and I43. I17 and I23 paid most; I20
 and I25 rarely. Results that read unnaturally are dropped by hand before committing.
-`mutate` holds the same rewrites as random mutations for saga-pc's `permute2`.
+`mutate` holds the same rewrites as random mutations for `permute`.
 
 ## Explained idioms
 
@@ -1194,7 +1194,7 @@ Shapes where no natural source change was found, or only an unnatural one. Entri
   `PcInputSetDeadzone`, `Grapple_GetOutput`.
 - U19 the `else` block of a float `||` test placed first: closed for the memory card menus by I46;
   `MenuUpdateExtras` not tried.
-- U20 exact only with a change found by saga-pc's `permute2`. A parameter copied into a local
+- U20 exact only with a change found by `permute`. A parameter copied into a local
   (`Customiser_FindPieceByName`, `NuRndrLine2di`, `EduiExpanderOverButton`, `StatusPacketReset`,
   `DisplayListCreateSkinTransformPS`, `GetBladeJoints`), a cast repeated at each use (`DestroyRippleMtls`)
   and a temporary for one operand of an x87 pair are allowed source ([source rules](https://github.com/opensagadev/saga-pc/blob/main/docs/source-rules.md));

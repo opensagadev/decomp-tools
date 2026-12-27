@@ -19,7 +19,9 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `whyline` | each differing spot with the source line behind it |
 | `idiomscan` | the entries of `notes/idioms.md` that may explain each spot |
 | `c2trace` | how the compiler chose registers, stack slots and operand order |
+| `permute` | random source variations of a function, scored against the original; prints a patch, changes nothing in the source |
 | `mutate`, `rewrite` | source variants of one function; other tools import them |
+| `reduced` | compiles one function of a file without the rest, for tools that try many texts |
 | `coff` | reads object files and the types in their debug info; quick, for tools that open every object of a game |
 | `casefold` | lets an editor find the Windows headers in any spelling |
 | `setup` | downloads the compiler, its SDKs, wibo and objdiff-cli, each checked against `vc8/toolchain.json` |
@@ -35,7 +37,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `targets` | calls, globals and constants of an unfinished function that are not the original's |
 | `fuzzy` | how close each unfinished function is, in percent |
 | `spell` | scores many spellings of a function in one call |
-| `permute` | random source variations of a function; prints a patch and leaves `src/` alone |
+| `permute` | the same as in `vc8/`, plus searches for one kind of change (`--each`, `--shift`, `--params`, ...) |
 | `statics` | tries the globals of a file as `static` |
 | `like`, `siblings` | our matched functions that have the same instructions at a differing spot, or are the most similar |
 | `twindiff` | where saga-pc's compiled version of a function differs from this game's original |

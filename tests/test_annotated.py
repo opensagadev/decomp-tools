@@ -160,9 +160,9 @@ class AnnotatedTests(unittest.TestCase):
         self.assertFalse(matching.verdict(original, 0, 0, call, {}, 8)[2])
 
     def test_code_chars_skips_comments_and_literals(self):
-        from annotated import attempt
+        from vc8 import reduced
         text = 'a /* { */ "}" b // {\n;'
-        self.assertEqual("".join(c for _, c in attempt.code_chars(text)).split(), ["a", "b", ";"])
+        self.assertEqual("".join(c for _, c in reduced.code_chars(text)).split(), ["a", "b", ";"])
 
 
 if __name__ == "__main__":

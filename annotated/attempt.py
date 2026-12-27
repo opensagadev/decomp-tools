@@ -13,64 +13,15 @@ at the end (tools/match.py) and the manifest entry satisfied
 (tools/manifest.py check). Otherwise the score is fuzzy's.
 """
 import io
-import os
 import re
-import shutil
-import struct
-import subprocess
 
 import manifest
 import match
 from . import fuzzy, game
 from vc8 import diffclass, whyline
+from vc8.reduced import body, cl, read_function
 
 TU = match.BUILD / "loop" / "tu"
-WIBO = shutil.which("wibo")
-NUMBERED = re.compile(r"^\$(SG|LN|L|T)\d+")  # names the compiler numbers by position in the file
-
-
-def code_chars(text, start=0, end=None):
-    """(index, char) of every character outside comments and string/char literals."""
-    i, end = start, len(text) if end is None else end
-    while i < end:
-        c = text[i]
-        if text.startswith("//", i):
-            i = text.find("\n", i)
-            i = end if i < 0 else i
-        elif text.startswith("/*", i):
-            i = text.find("*/", i + 2)
-            i = end if i < 0 else i + 2
-        elif c in "\"'":
-            j = i + 1
-            while j < end and text[j] != c:
-                j += 2 if text[j] == "\\" else 1
-            i = j + 1
-        else:
-            yield i, c
-            i += 1
-
-
-def body(text, start):
-    """(index of the opening brace, index past the closing one) of the definition at `start`."""
-    paren = depth = 0
-    opened = None
-    for i, c in code_chars(text, start):
-        if opened is None:
-            if c == "(":
-                paren += 1
-            elif c == ")":
-                paren -= 1
-            elif c == ";" and not paren:
-                raise LookupError("a declaration, not a definition")
-            elif c == "{" and not paren:
-                opened, depth = i, 1
-        elif c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if not depth:
-                return opened, i + 1
-    raise LookupError("no complete function body")
 
 
 def span(text, addr):
@@ -86,43 +37,6 @@ def span(text, addr):
         start += len(line)
     opened, end = body(text, start)
     return start, opened, end
-
-
-def cl(src, copy, *args):
-    """match.cl for a copy of `src` somewhere else: src's flags, src's directory searched for includes."""
-    cmd = match.cl_command(src, f"/IZ:{src.parent}", *args)[:-1] + [f"Z:{copy}"]
-    return subprocess.run(cmd, capture_output=True, text=True, env=bare_env(copy.parent))
-
-
-def bare_env(tmp):
-    """All cl needs. wibo reads every directory on PATH when it starts, and the one temporary files
-    go to for each file it opens there: a full PATH or a crowded /tmp costs more than the compile."""
-    return {"PATH": os.path.dirname(WIBO), "TMPDIR": str(tmp)}
-
-
-def read_function(obj, symbol):
-    """(bytes, {offset: name the relocation there refers to}) of a function in an object file."""
-    data = obj.read_bytes()
-    _, sections, _, table, count = struct.unpack_from("<HHIII", data)
-    strings = table + 18 * count
-
-    def name(i):
-        raw = data[table + 18 * i:table + 18 * i + 8]
-        if raw[:4] == b"\0\0\0\0":
-            at = strings + int.from_bytes(raw[4:], "little")
-            raw = data[at:data.index(b"\0", at)]
-        return raw.rstrip(b"\0").decode("latin-1")
-
-    i = 0
-    while i < count:
-        value, section, kind, _, aux = struct.unpack_from("<IhHBB", data, table + 18 * i + 8)
-        if kind == 0x20 and 0 < section <= sections and name(i) == symbol:
-            size, at, rel, _, n = struct.unpack_from("<IIIIH", data, 20 + 40 * (section - 1) + 16)
-            relocs = (struct.unpack_from("<II", data, rel + 10 * k) for k in range(n))
-            return (data[at + value:at + size],
-                    {a - value: NUMBERED.sub(r"$\1", name(s)) for a, s in relocs if a >= value})
-        i += 1 + aux
-    raise LookupError(f"{symbol}: not in the object")
 
 
 class Judge:

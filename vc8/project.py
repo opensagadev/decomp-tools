@@ -6,6 +6,8 @@
 A game subclasses `Game`. Its methods are the only place that knows how the game names its functions, where
 it keeps its objects and how it starts the compiler. source/project.py has the part that the source tools need.
 """
+import functools
+import os
 from pathlib import Path
 import subprocess
 from typing import NamedTuple
@@ -128,6 +130,26 @@ def one_function(selector, unit=None):
         return found[0]
     raise LookupError(f"{selector}: " + ("no such function" if not found else "several functions, give the address: "
                                          + ", ".join(f"0x{f.address:08x} {f.name}" for f in found)))
+
+
+@functools.lru_cache(maxsize=None)
+def on_disk(path):
+    """Where a path cl reports really is: cl lowercases some paths and wibo
+    opens them case-insensitively, so match each component that way and
+    resolve symlinks as we go. None if it can't be found."""
+    cur = "/"
+    for c in Path(path).parts[1:]:
+        nxt = os.path.join(cur, c)
+        if c not in (".", "..") and not os.path.lexists(nxt):
+            try:
+                hits = [e for e in os.listdir(cur) if e.lower() == c.lower()]
+            except OSError:
+                hits = []
+            if len(hits) != 1:
+                return None
+            nxt = os.path.join(cur, hits[0])
+        cur = os.path.realpath(nxt)
+    return cur if os.path.exists(cur) else None
 
 
 def shown(path):

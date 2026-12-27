@@ -45,8 +45,8 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import match
 import reloccheck
-from . import attempt, game, reduced, targets
-from vc8 import coff, diffclass, mutate, project, whyline
+from . import attempt, game, targets
+from vc8 import coff, diffclass, mutate, project, reduced, whyline
 
 LIMIT, TIES, SHOWN = 400, 40, 12
 SCREEN, BATCH, FINAL = 48, 4, 24  # spellings worth a reduced unit, per cl run, compiled again in the whole file
