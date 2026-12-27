@@ -77,6 +77,8 @@ def lint(src, pins, found=None):
         return f"{rel}: file names may only use A-Z a-z 0-9 _ . / -"
     if manifest.ALLOWED.get(rel) == hashlib.sha256(src.read_bytes()).hexdigest():
         return None
+    if src.suffix == ".hlsl":  # read by the shader compiler alone, which lint_expanded() checks
+        return None
     text = as_compiled(src.read_text(errors="replace"))
     # lint_expanded() trusts the preprocessor's idea of which file a line
     # came from; #line would let source claim to be a system header
@@ -151,6 +153,8 @@ def lint_expanded(src, pins, found=None):
         if where[f] is None:
             return f"{rel}: includes {f}, which can't be located"
         f = where[f]
+        if f.endswith(".hlsl/"):
+            return f"{rel}: includes {f[:-1]}, but no check reads shaders, so only the shader compiler may"
         if f.startswith(tools) or f in allowed:
             continue
         if not f.startswith(root):
