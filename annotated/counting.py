@@ -15,14 +15,13 @@ original nor a compiler nor a package.
 import bisect
 import hashlib
 import json
-import os
 import re
 import sys
 from collections import defaultdict
 from functools import lru_cache
-from pathlib import Path
 
 import progress
+from annotated import reference
 
 MATCHED, STUB, NAMED, UNKNOWN = "matched", "stub", "named", "unknown"
 ANNOT = re.compile(r"//\s*(FUNCTION|STUB|SYNTHETIC):\s*" + progress.MODULE + r"\s+0x([0-9a-fA-F]+)")
@@ -234,7 +233,7 @@ def load(refresh=False):
 
 
 def saga_bodies():
-    root = progress.ROOT / "ref/saga/src"
+    root = reference.SAGA / "src"
     defs = {}
     if not root.is_dir():
         return defs
@@ -246,8 +245,7 @@ def saga_bodies():
         for m in pat.finditer(text):
             defs.setdefault(m.group(1), rel)
     if not defs:
-        sys.exit("progress: ref/saga/src exists but no saga definitions were found; "
-                 "check the submodule (git submodule update --init) before regenerating")
+        sys.exit(f"progress: {root} exists but no saga definitions were found: check out saga there again")
     return defs
 
 
@@ -287,7 +285,7 @@ def saga_pc():
     decomp built with our compiler (VC8 SP1, same flags): its matching.json
     lists every function with its source unit and whether it's byte-exact
     there. An exact one is VC8 source for the same engine, often a drop-in."""
-    p = Path(os.environ.get("SAGA_PC", progress.ROOT / "ref/saga-pc")) / "matching.json"
+    p = reference.SAGA_PC / "matching.json"
     if not p.exists():
         return {}
     out = {}

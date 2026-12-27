@@ -3,18 +3,19 @@
     saga NAME [NAME ...]     e.g. saga NuVecCross GizForceSFX_Configure
     saga 0xADDR              looks the name up
 
-Reads ref/saga-pc (TCS PC, our compiler) and ref/saga (TCS Android; both git submodules, opensagadev, GPL-3.0). Copy
-what you need into the right src/ file and adapt it for VC8; say where it came from in the commit message. Do not
-symlink their files: our copy has to diverge.
+Reads the checkouts of saga-pc (TCS PC, our compiler) and saga (TCS Android; both opensagadev, GPL-3.0) that
+reference.py finds. Copy what you need into the right src/ file and adapt it for VC8; say where it came from in the
+commit message. Do not symlink their files: our copy has to diverge.
 """
 import re
 import sys
 
 import progress
+from annotated import reference
 
 ROOT = progress.ROOT
-SAGA = ROOT / "ref/saga/src"
-SAGA_PC = ROOT / "ref/saga-pc/src"
+SAGA = reference.SAGA / "src"
+SAGA_PC = reference.SAGA_PC / "src"
 
 
 def body_at(text, start):
@@ -46,17 +47,17 @@ def find_in(root, name):
             if not prefix.strip() or re.search(r"[=(]|\breturn\b|\belse\b", prefix):
                 continue  # a call or expression, not a definition
             line = t.count("\n", 0, m.start()) + 1
-            hits.append((f.relative_to(ROOT), line, body_at(t, m.start())))
+            hits.append((reference.shown(f), line, body_at(t, m.start())))
     return hits
 
 
 def find(name):
-    """TCS Android (ref/saga)."""
+    """TCS Android (saga)."""
     return find_in(SAGA, name)
 
 
 def find_pc(name):
-    """TCS PC (ref/saga-pc): the same compiler as ours, so its bodies are the
+    """TCS PC (saga-pc): the same compiler as ours, so its bodies are the
     first place to look."""
     return find_in(SAGA_PC, name)
 
@@ -65,7 +66,7 @@ def main(argv):
     if not argv or argv[0].startswith("-"):
         sys.exit(__doc__)
     if not SAGA.is_dir() and not SAGA_PC.is_dir():
-        sys.exit("ref/saga and ref/saga-pc missing: git submodule update --init")
+        sys.exit(f"no checkout of saga-pc or saga in {reference.ROOT / reference.FOLDER}")
     names = progress.load()[2]
     for arg in argv:
         name = arg

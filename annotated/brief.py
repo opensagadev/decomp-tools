@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 import progress
-from annotated import symbols
+from annotated import reference, symbols
 
 ROOT = progress.ROOT
 ILT = progress.THUNKS  # incremental-link jmp thunks: calls go through these
@@ -175,10 +175,10 @@ def brief(w, a):
     if p:
         how = "exact there" if p[1] == "exact" else f"{p[1]} there"
         same = ", same size: likely a drop-in" if p[1] == "exact" and p[2] == w.size(a) else ""
-        out.append(f"  saga-pc: ref/saga-pc/{p[0]}: {how} (TCS PC, VC8, our flags; {p[2]} B vs {w.size(a)} B{same})")
+        out.append(f"  saga-pc: {reference.shown(reference.SAGA_PC / p[0])}: {how} (TCS PC, VC8, our flags; {p[2]} B vs {w.size(a)} B{same})")
     short = w.name(a).split("(")[0].lstrip("_")
     if short in w.saga:
-        out.append(f"  saga: ref/saga/src/{w.saga[short]} has a body (a starting point; TCS Android, not VC8)")
+        out.append(f"  saga: {reference.shown(reference.SAGA / 'src' / w.saga[short])} has a body (a starting point; TCS Android, not VC8)")
     calls = sorted(w.callees(a))
     if calls:
         out.append("  calls:")
