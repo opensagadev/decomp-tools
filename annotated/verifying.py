@@ -279,14 +279,13 @@ def verify(argv, orig=None, found=None):
         fails.append((0, "-", "notes", why))
         print(f"LINT  {why}")
     complete = not other  # every file in src/ gets compiled
-    srcs = [] if other else [p for p in every if p.suffix in (".c", ".cpp")]  # never compile a refused tree
+    asked = {match.unit(p) for p in every if p.suffix in (".c", ".cpp")}
+    srcs = [] if other else [p for p in match.sources() if p in asked]  # never compile a refused tree
     placed = {}  # file -> [(start, end, name)] of the matched functions
     apart = {section: {} for section in APART}  # the same for those the linker puts elsewhere
     built = []   # (TU, [(addr, name)] that matched): relocation targets are checked once every TU exists
     todo = []
     for src in srcs:
-        if files and src.resolve() not in files:
-            continue
         ann = [(a, n, False) for a, n in match.annotations(src)]
         unmatched = match.annotations(src, stubs=True)
         if unmatched and match.COMPLETE:  # tools/hybrid.py would run them, compared with nothing

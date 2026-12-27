@@ -74,7 +74,7 @@ ABSOLUTE = ("__except_list", "__tls_array", "__tls_index")
 
 
 def sources():
-    return sorted(list(match.SRC.rglob("*.cpp")) + list(match.SRC.rglob("*.c")))
+    return match.sources()
 
 
 def source_path(want):
@@ -129,10 +129,11 @@ def globals_by_name():
             else:
                 glob[name].add(address)
         return glob, local
-    for src in sources() + sorted(match.SRC.rglob("*.h")):
+    pieces = [(piece, src) for src in sources() for piece in match.pieces(src)]
+    for src, unit in pieces + [(h, h) for h in sorted(match.SRC.rglob("*.h"))]:
         raw = src.read_bytes()
         found = _GLOBALS.get(hashlib.sha1(raw).digest(), lambda: parse_globals(raw.decode(errors="ignore")))
-        path = src.resolve() if found else None
+        path = unit.resolve() if found else None
         for n, a in found:
             glob[n].add(a)
             local[(path, n)].add(a)
@@ -372,11 +373,11 @@ def undecorated(name):
 
 def location(src, addr):
     """file:line of the function at addr in src: of its annotation, or without one of its code."""
-    rel = src.relative_to(match.ROOT).as_posix()
-    for n, line in enumerate(src.read_text(errors="ignore").splitlines(), 1):
-        if re.search(rf"//\s*(FUNCTION|SYNTHETIC|STUB):\s*{match.MODULE}\s+0x0*{addr:x}\b", line, re.I):
-            return f"{rel}:{n}"
-    return symbols.source_line(src, addr) if symbols.in_use() else rel
+    for piece in match.pieces(src):
+        for n, line in enumerate(piece.read_text(errors="ignore").splitlines(), 1):
+            if re.search(rf"//\s*(FUNCTION|SYNTHETIC|STUB):\s*{match.MODULE}\s+0x0*{addr:x}\b", line, re.I):
+                return f"{piece.relative_to(match.ROOT).as_posix()}:{n}"
+    return symbols.source_line(src, addr) if symbols.in_use() else src.relative_to(match.ROOT).as_posix()
 
 
 def shown(b, kind):
@@ -873,12 +874,12 @@ def main(argv):
     only, only_names = match.parse_selectors(argv)
     files = {Path(a).resolve() for a in argv if a.endswith((".c", ".cpp"))}
     # every TU with a FUNCTION is compiled: the mangled-name map needs them all
-    srcs = [src for src in sources() if symbols.in_use() or re.search(r"//\s*(FUNCTION|SYNTHETIC):", src.read_text(errors="ignore"))]
+    srcs = [src for src in sources() if symbols.in_use() or match.annotations(src)]
     match.compile_all(srcs)
     tus = []
     for src in srcs:
         obj, err = match.build(src)
-        if err and (not files or src.resolve() in files):
+        if err and (not files or files & {p.resolve() for p in match.pieces(src)}):
             match.die(err)
         if err:  # someone is editing it; calls into it count as unverified
             print(f"reloccheck: skipping {src.relative_to(match.ROOT)}, which doesn't compile", file=sys.stderr)
@@ -888,7 +889,7 @@ def main(argv):
     ck = Checker(tus, Exe())
     nbad, funcs = 0, set()
     for tu in tus:
-        if files and tu.src.resolve() not in files:
+        if files and not files & {p.resolve() for p in match.pieces(tu.src)}:
             continue
         for addr, name in tu.ann:
             if (only or only_names) and not (addr in only or name in only_names

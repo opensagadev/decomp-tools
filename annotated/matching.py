@@ -117,11 +117,54 @@ def asked_for(path, line):
     return not (files or addrs) or Path(path).resolve() in {Path(f).resolve() for f in files} \
         or int(ANNOT.search(line)[1], 16) in addrs
 
+INCLUDED = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+\.cpp)"', re.M)
+
+@lru_cache(maxsize=None)
+def included():
+    """{file: [each .cpp it includes, in that order]}. A .cpp that another one includes is a part of that unit: it is
+    not compiled by itself, and its functions are the unit's."""
+    out = {}
+    for src in match.SRC.rglob("*.cpp"):
+        names = INCLUDED.findall(src.read_text(errors="ignore"))
+        found = [p for p in (Path(os.path.normpath(src.parent / name)) for name in names) if p.is_file()]
+        if found:
+            out[src] = found
+    return out
+
+@lru_cache(maxsize=None)
+def _unit_of():
+    return {part: src for src, found in included().items() for part in found}
+
+def including(src):
+    """The file that includes src, or None."""
+    return _unit_of().get(src)
+
+def unit(src):
+    """The file src is compiled in: src itself, or the one that includes it."""
+    while src in _unit_of():
+        src = _unit_of()[src]
+    return src
+
+def pieces(src):
+    """src and every .cpp it includes."""
+    return [src] + [p for part in included().get(src, ()) for p in pieces(part)]
+
+def sources():
+    """Every file of src/ that is compiled by itself."""
+    return [src for src in sorted([*match.SRC.rglob("*.cpp"), *match.SRC.rglob("*.c")]) if src not in _unit_of()]
+
 def annotations(path, stubs=False):
     """[(addr, 'Class::name' or 'name')] in file order (STUBs instead, if asked): from the symbol file if one is in use
-    (annotated/symbols.py), else from the comments."""
+    (annotated/symbols.py), else from the comments, those of the .cpp files it includes too."""
     if not symbols.in_use():
-        return commented(path, stubs)
+        out = []
+        for piece in pieces(path):
+            found = commented(piece, stubs)
+            out += found
+            for addr, _ in found if piece != path else ():
+                if (piece, addr) in SIG:
+                    SIG[(path, addr)] = SIG[(piece, addr)]
+        return out
     from . import results
     out = []
     for addr, name, _, shown in symbols.functions(path):
@@ -230,6 +273,7 @@ def tu_key(src, deps):
     return h.hexdigest()
 
 def obj_path(src):
+    src = unit(src)
     return match.BUILD / (src.relative_to(match.SRC).as_posix().replace("/", "__") + ".obj")
 
 def obj_deps(obj):
@@ -262,7 +306,8 @@ def build(src):
     """(object, None), or (None, the compiler's complaint). The object is
     reused while its tu_key holds: cl's /showIncludes names what it read, kept
     beside the object as <name>.d. Objects land by rename, so tools may run
-    side by side on one build/."""
+    side by side on one build/. Of a file that another one includes: that one's."""
+    src = unit(src)
     match.BUILD.mkdir(parents=True, exist_ok=True)
     obj = obj_path(src)
     dep = obj.with_suffix(".d")
@@ -576,7 +621,7 @@ def show(orig, ours, full=False):
 def load_names():
     """Original addresses -> names, for call targets and globals in the listing."""
     names = match.game_names()
-    for src in list(match.SRC.rglob("*.c")) + list(match.SRC.rglob("*.cpp")):
+    for src in sources():
         for a, n in annotations(src):
             names[a] = n
     return names
@@ -630,7 +675,7 @@ def matched_sizes():
     pe = match.open_exe()
     base = pe.OPTIONAL_HEADER.ImageBase
     sizes = orig_sizes()
-    todo = [(src, annotations(src)) for src in sorted(list(match.SRC.rglob("*.cpp")) + list(match.SRC.rglob("*.c")))]
+    todo = [(src, annotations(src)) for src in sources()]
     todo = [(src, ann) for src, ann in todo if ann]
     compile_all([src for src, _ in todo])
     out = {}
@@ -711,8 +756,8 @@ def main(argv):
     total = matched = bad = seen = 0
     failed, placed = set(), []  # addresses that differ; [(start, end)] of the matches
     todo = []
-    for src in sorted(list(match.SRC.rglob("*.cpp")) + list(match.SRC.rglob("*.c"))):
-        if files and src.resolve() not in files:
+    for src in sources():
+        if files and not files & {p.resolve() for p in pieces(src)}:
             continue
         sel = lambda a, n: a in only or n in only_names or n.split("::")[-1] in only_names
         ann = [(a, n, False) for a, n in annotations(src) if (not only and not only_names) or sel(a, n)]
