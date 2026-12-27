@@ -20,7 +20,7 @@ class Project:
 
     # the source tree
     include_folders = ("src",)          # what a quoted include is searched in, after the folder of its file
-    vendored = ()                       # folders with other people's source: read, never changed or limited
+    vendored = ()                       # folders with other people's source, in src/ or not: read, never changed or limited
     header_list = "config/headers.txt"  # the headers that must compile on their own, one per line, without src/
     scaffold_header = "src/decomp.h"    # the one header with what only a decompilation needs
 
@@ -57,6 +57,13 @@ class Project:
             raise SystemExit("clang-format 18 is required")
         return tool
 
+    def clang_tidy(self):
+        """The clang-tidy that checks the source."""
+        tool = shutil.which("clang-tidy")
+        if tool is None:
+            raise SystemExit("clang-tidy is required")
+        return tool
+
     def nm(self):
         """The nm that reads this game's objects, None when there is none."""
         return shutil.which("llvm-nm") or shutil.which("nm")
@@ -83,10 +90,16 @@ def jobs(requested=None):
     return requested or int(current.setting("CLANG_JOBS", "4"))
 
 
+def source_files(root, suffixes):
+    """Every file of the game's own source in src/ with one of the suffixes, absolute. `vendored` may be a folder in src/."""
+    others = [root / folder for folder in current.vendored]
+    return sorted(p for p in (root / "src").rglob("*") if p.suffix in suffixes and p.is_file()
+                  and not any(p.is_relative_to(folder) for folder in others))
+
+
 def units():
-    """Every unit below src/, relative to the checkout."""
-    return sorted(p.relative_to(current.root).as_posix() for p in (current.root / "src").rglob("*")
-                  if p.suffix in (".c", ".cpp"))
+    """Every unit of the game's own source in src/, relative to the checkout."""
+    return [p.relative_to(current.root).as_posix() for p in source_files(current.root, (".c", ".cpp"))]
 
 
 def page(tool):

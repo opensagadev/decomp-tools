@@ -3,7 +3,7 @@ import importlib
 import sys
 
 TOOLS = ("budget", "castscan", "declscan", "duplicates", "floatlit", "hints", "layoutcheck", "literalscan",
-         "magicnames", "oddscan", "rename", "sizeofnames", "standalone")
+         "magicnames", "oddscan", "rename", "sizeofnames", "standalone", "tidy")
 
 
 def start(package, tool, argv):

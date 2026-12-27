@@ -68,6 +68,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `standalone` | headers that do not compile on their own |
 | `literalscan`, `floatlit` | constants that only name their literal; floats with more digits than they need |
 | `magicnames`, `rename` | writes named constants at their literals; renames identifiers from a list |
+| `tidy` | clang-tidy over the game's own source, with the checks in its `.clang-tidy` |
 | `budget` | the counts and limits of the last checks |
 
 A scan with `--check` fails when a count is above the game's limit in `config/TOOL-budget.json`; the list of allowed

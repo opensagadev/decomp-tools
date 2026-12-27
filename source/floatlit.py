@@ -84,7 +84,7 @@ def rewrite(source):
 
 
 def files(root=ROOT):
-    return sorted(p for p in (root / "src").rglob("*") if p.suffix in (".c", ".cpp", ".h"))
+    return project.source_files(root, (".c", ".cpp", ".h"))
 
 
 def main(argv=None):
