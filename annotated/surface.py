@@ -52,8 +52,7 @@ def digest(*parts):
 def stable(name):
     """A symbol name without what differs from build to build: the hash of the
     path in an anonymous namespace, and the numbers of the compiler's labels."""
-    name = re.sub(r"\?A0x[0-9a-f]{8}", "?A0x", name)
-    return re.sub(r"\$(SG|LN|L|T)\d+", r"$\1", name)
+    return re.sub(r"\$(SG|LN|L|T)\d+", r"$\1", coff.steady(name))
 
 
 def pins():

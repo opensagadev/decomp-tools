@@ -97,7 +97,7 @@ def main(argv=None):
     print(f"link: {out.relative_to(match.ROOT) if out.is_relative_to(match.ROOT) else out}, {out.stat().st_size:,} bytes "
           f"from {len(units)} files")
     print(f"link: gaps: {len(functions)} functions and {len(variables)} variables that src/ lacks, "
-          f"{len({*functions, *variables} - named)} of them without an address; {len(same)} other names of what src/ or a library has; "
+          f"{len({coff.steady(name) for name in (*functions, *variables)} - named)} of them without an address; {len(same)} other names of what src/ or a library has; "
           f"{len(TWICE.findall(said))} functions defined in two files")
     return 0
 

@@ -29,6 +29,7 @@ from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from vc8.coff import steady
 from vc8.placed import PUBLISHED
 from mapped.symbols import Map, differences, load, problems, unit_of as unit_of_row, write
 
@@ -157,7 +158,8 @@ def named(tu):
 
 
 def key_of(tu, symbol):
-    return f"{unit_of(tu.src)}:{symbol.name}" if symbol.storage_class == STATIC else symbol.name
+    name = steady(symbol.name)
+    return f"{unit_of(tu.src)}:{name}" if symbol.storage_class == STATIC else name
 
 
 def data_size(tu, symbol):

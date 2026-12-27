@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 
 from compare.coverage import covered_bytes, number
+from vc8.coff import steady
 
 FIELDS = ("address", "symbol", "size", "ctype")
 WITH_UNIT = (*FIELDS, "unit")
@@ -401,18 +402,19 @@ class Map:
 
     def addresses(self, unit, name, static):
         """The addresses of a name as `unit` uses it."""
+        name = steady(name)
         return self.at.get(f"{unit}:{name}" if static else name, set())
 
     def candidates(self, unit, name, static, function):
         """The addresses that `unit` may mean by a name. A call to a file-local function may go to any copy of it: a file
         of ours can hold the code of several original ones, each with its own."""
-        copies = self.copies.get(name, set()) if function else set()
+        copies = self.copies.get(steady(name), set()) if function else set()
         return copies if static and copies else self.addresses(unit, name, static) or copies
 
     def code(self, unit, name, static):
         """The addresses where the original has the function that `unit` defines by this name. A row without a size is
         no such place: the file only calls the function there, by a declaration or a body of its own."""
-        return {a for a in self.addresses(unit, name, static) if (a, f"{unit}:{name}" if static else name) in self.sized}
+        return {a for a in self.addresses(unit, name, static) if (a, f"{unit}:{steady(name)}" if static else steady(name)) in self.sized}
 
     def owners(self, units):
         """{external function: the unit it counts for}, from units: {unit: [(name, static)]} of the functions each defines.
@@ -425,16 +427,16 @@ class Map:
                     alone += ((address, unit) for address in self.code(unit, name, True))
                 elif self.code(unit, name, False):
                     where[name].add(unit)
-        alone = sorted(alone + [(a, next(iter(u))) for name, u in where.items() if len(u) == 1 for a in self.at[name]])
+        alone = sorted(alone + [(a, next(iter(u))) for name, u in where.items() if len(u) == 1 for a in self.at[steady(name)]])
         out = {}
         for name, candidates in where.items():
             if len(candidates) == 1:
                 out[name] = next(iter(candidates))
                 continue
-            if self.unit.get(name) in candidates:
-                out[name] = self.unit[name]
+            if (unit := self.unit.get(steady(name))) in candidates:
+                out[name] = unit
                 continue
-            address = min(self.at[name])
+            address = min(self.at[steady(name)])
             near = [(abs(a - address), unit) for a, unit in _around(alone, address, candidates)]
             out[name] = min(near)[1] if near else min(candidates)
         return out

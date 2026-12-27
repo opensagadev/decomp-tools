@@ -41,6 +41,12 @@ class PlacedTests(unittest.TestCase):
         self.assertEqual(ours.named_by(filled), {"_called": 0x2000, "a.cpp:_own": 0x3000, "__real@3f800000": 0x5000})
         self.assertIsNone(ours.named_by(b"\xcc" + filled[1:]))
 
+    def test_an_anonymous_namespace_is_named_alike_in_every_checkout(self):
+        known = Addresses(rows((0x2000, "?f@?A0x@@YAXXZ")))
+        for path in ("0123abcd", "89abcdef"):
+            called = coff.Symbol(f"?f@?A0x{path}@@YAXXZ", 0, 0, 32, coff.EXTERNAL)
+            self.assertEqual(known.find("a.cpp", called), 0x2000)
+
     def test_a_call_goes_through_the_thunk(self):
         thunk = Addresses(rows((0x2000, "_called"), (0x100a, "@ILT+5(_called)")))
         self.assertEqual(self.operands(piece((CALLED, coff.DIR32, 0)).filled(thunk.find)), [0x100a])

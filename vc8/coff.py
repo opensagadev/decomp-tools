@@ -2,6 +2,7 @@
 
 Stands in for lief.COFF, whose import alone took most of a tools/match.py run.
 """
+import re
 import struct
 from collections import namedtuple
 from pathlib import Path
@@ -17,6 +18,12 @@ Reloc = namedtuple("Reloc", "address symbol type")
 # selection: how the linker treats a second copy of a COMDAT section (1 refuses it, 2 takes any); 0 otherwise
 Section = namedtuple("Section", "name content relocations flags selection")
 Object = namedtuple("Object", "sections symbols")
+
+
+def steady(name):
+    """A linker name without the hash of the source file's path, which VC8 puts into the name of an anonymous namespace:
+    another checkout has another one."""
+    return re.sub(r"\?A0x[0-9a-f]{8}", "?A0x", name)
 
 
 def parse(path):

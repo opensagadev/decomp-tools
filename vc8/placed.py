@@ -12,7 +12,8 @@ PUBLISHED = (THUNK, *LITERAL)  # the rows of a symbol file that annotated/retail
 
 def key_of(unit, symbol):
     """The name of a symbol in the symbol file. A float constant is the same in every unit."""
-    return f"{unit}:{symbol.name}" if symbol.storage_class == coff.STATIC and not symbol.name.startswith(LITERAL) else symbol.name
+    name = coff.steady(symbol.name)
+    return f"{unit}:{name}" if symbol.storage_class == coff.STATIC and not name.startswith(LITERAL) else name
 
 
 class Addresses:
