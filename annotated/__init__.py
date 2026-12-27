@@ -25,9 +25,9 @@ import sys
 import source
 import vc8
 
-TOOLS = ("brief", "committed", "disasm", "fuzzy", "ghidra_known", "ghidra_status", "like", "linkmap", "linkstat", "namecheck",
-         "new", "permute", "protos", "saga", "sagapc_match", "short", "siblings", "spell", "statics", "targets", "tiny",
-         "twindiff", "twinmap")
+TOOLS = ("brief", "committed", "disasm", "fuzzy", "ghidra_known", "ghidra_status", "libmatch", "like", "linkmap", "linkstat",
+         "namecheck", "new", "permute", "protos", "saga", "sagapc_match", "short", "siblings", "spell", "statics",
+         "targets", "tiny", "twindiff", "twinmap")
 
 
 def run(game, argv=None):

@@ -9,7 +9,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `annotated/` | games built with Visual C++ 2005 whose source marks each function with its address | tools that show the original's code, say how close ours is, and search for a source text that matches |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
-| `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `recorded.py`: hashes of the original, so that matches can be checked where it is missing, as in CI. `elf.py`: which functions of an i386 Android library are byte for byte the original's. `samples.py`: small synthetic objects and programs for tests |
+| `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `libmatch.py`: finds the functions of static libraries in the original; `archive.py` reads those libraries. `recorded.py`: hashes of the original, so that matches can be checked where it is missing, as in CI. `elf.py`: which functions of an i386 Android library are byte for byte the original's, and for one that only uses the wrong variable, string or call, what each side uses. `samples.py`: small synthetic objects and programs for tests |
 | `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files. `badges.py`: the badges of a README, in one style. `matching.py`: writes `matching.json` |
 
 | `vc8/` tool | says |
@@ -33,6 +33,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `sagapc_match`, `twinmap`, `saga` | the functions saga-pc has byte for byte, or nearly; prints saga-pc's or saga's body |
 | `linkmap`, `namecheck`, `protos` | which source file an address belongs to; names and prototypes that contradict each other |
 | `linkstat` | how much of the whole program the source produces, data included |
+| `libmatch` | which function of the C runtime or the DirectX SDK stands at which address, and the code that no library explains |
 | `disasm`, `short` | the original's code of a function, with the names, strings and constants it uses; in full, or compact |
 | `targets` | calls, globals and constants of an unfinished function that are not the original's |
 | `fuzzy` | how close each unfinished function is, in percent |
