@@ -111,9 +111,10 @@ class Listing:
         return out
 
     def lines(self, addr):
-        # up to the next known start (ghidra's or an annotation), stopping at the
+        # up to the next known start (ghidra's or an annotation) or the end of the game's code, stopping at the
         # first int3: ghidra's own size can be short (tail jumps) or merged
-        nxt = min((a for a in self.names if a > addr), default=addr + 0x4000)
+        ends = [*self.names, *(end for _, end in progress.GAME)]
+        nxt = min((a for a in ends if a > addr), default=addr + 0x4000)
         body = self.read(addr, min(nxt - addr, 0x4000))
         insns = []
         for i in match.MD.disasm(body, addr):

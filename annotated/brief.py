@@ -26,6 +26,7 @@ ROOT = progress.ROOT
 ILT = progress.THUNKS  # incremental-link jmp thunks: calls go through these
 GLOBAL = re.compile(r"//\s*GLOBAL:\s*" + progress.MODULE + r"\s+0x([0-9a-fA-F]+)\s*\n\s*([^\n;=\[]+)")
 QUICK, DEEP = 64, 400  # bytes: effort tags (how much thinking a function needs)
+WORTH = 16  # bytes: a smaller function without a name says nothing about the game
 
 
 def thunk_rule(man=None):
@@ -33,7 +34,7 @@ def thunk_rule(man=None):
     function, up to that address, so a function below it without one was `static` (a header
     inline or a library function aside)."""
     out = {t for a, (_, relocs, _) in (man or manifest()[0]).items() if ILT[0] <= a < ILT[1] for t in relocs}
-    return frozenset(out), max(out)
+    return frozenset(out), max(out, default=0)
 
 
 def done(funcs, lib, state):
@@ -220,16 +221,16 @@ def reached():
     return out
 
 
-def ranked(w, played=None):
-    """The todo and stub functions, most ready first: the named todo ones and
-    every stub, or every one in `played`."""
+def ranked(w, played=None, unnamed=False):
+    """The todo and stub functions, most ready first: the named todo ones (with
+    `unnamed`, all of them) and every stub, or every one in `played`."""
     skip = progress.SYMBOLS / "skip.txt"
     bad = set()
     if skip.exists():
         bad = {int(line.split()[0], 16) for line in skip.read_text().splitlines()
                if line.strip() and not line.startswith("#")}
     todo = [a for a in w.funcs if a not in bad and a not in w.lib and w.status(a) in ("todo", "stub")
-            and (a in played if played is not None else a in w.names or w.status(a) == "stub")]
+            and (a in played if played is not None else unnamed or a in w.names or w.status(a) == "stub")]
     fuzzy = progress.fuzzy_scores()
 
     def key(a):
@@ -257,6 +258,10 @@ def why(w, a, fuzzy):
 def next_up(w, n, played=None):
     order, fuzzy = ranked(w, played)
     what = "stubs and named todo functions" if played is None else "todo functions that play sessions reached"
+    if not order and played is None:  # a game that is just starting has no names
+        order, fuzzy = ranked(w, unnamed=True)
+        order = [a for a in order if w.size(a) >= WORTH] or order
+        what = f"todo functions of {WORTH} B or more, none with a name"
     out = [f"{len(order)} {what}; the {min(n, len(order))} most ready "
            "(make brief FUNC=0x... for one):"]
     for a in order[:n]:

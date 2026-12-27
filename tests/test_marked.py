@@ -127,5 +127,26 @@ class ResultTests(WithGame):
         self.assertFalse(self.results.FILE.exists())
 
 
+class LinkerNameTests(unittest.TestCase):
+    SRC = {"_Start", "?Greet@@YAXPBD@Z", "?Draw@Menu@Ui@@QAEXXZ", "??0Menu@Ui@@QAE@XZ", "a.cpp:_Twice", "b.cpp:_Twice", "a.cpp:?g_on@@3HA"}
+
+    def test_the_name_in_the_source_is_enough_when_it_is_the_only_one(self):
+        from annotated.symbols import linker_name
+        for name, key in (("Start", "_Start"), ("Greet", "?Greet@@YAXPBD@Z"), ("Ui::Menu::Draw", "?Draw@Menu@Ui@@QAEXXZ"),
+                          ("g_on", "a.cpp:?g_on@@3HA")):
+            self.assertEqual(linker_name(name, self.SRC), key)
+
+    def test_what_is_not_clear_is_said(self):
+        from annotated.symbols import linker_name
+        for name, message in (("Twice", "a.cpp:_Twice\n  b.cpp:_Twice"), ("Ui::Menu::Menu", r"\?\?0Menu@Ui"), ("Gone", "Write it first")):
+            with self.assertRaisesRegex(SystemExit, message):
+                linker_name(name, self.SRC)
+
+    def test_a_linker_name_is_told_from_one_of_the_source(self):
+        from annotated.symbols import from_source
+        self.assertFalse(any(map(from_source, self.SRC)))
+        self.assertTrue(all(map(from_source, ("Start", "Ui::Menu::Draw", "Ui::Menu::~Menu"))))
+
+
 if __name__ == "__main__":
     unittest.main()

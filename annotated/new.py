@@ -147,8 +147,8 @@ def insert(path, addr, block):
         text = placed(marked.read(path), addr, block)
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
-        head = [f"// {path.relative_to(SRC).as_posix()}: placed by tools/new.py; file name {'unproven' if progress.UNPROVEN else 'from saga-pc'}.",
-                "", f'#include "{rel_include(path, "nu2api/nucore/common.h")}"', "#include <stddef.h>", ""]
+        head = [f"// {path.relative_to(SRC).as_posix()}: placed by tools/new.py{'; file name unproven' if progress.UNPROVEN else ''}.",
+                "", f'#include "{rel_include(path, getattr(progress, "HEADER", "nu2api/nucore/common.h"))}"', "#include <stddef.h>", ""]
         text = "\n".join(head) + "\n" + block + "\n"
     marked.write(path, text)
     return text
@@ -332,8 +332,12 @@ def pick_random(kind):
     if message := brief.done(funcs, lib, state):
         print(message)
         sys.exit()
+    in_saga = "saga has it"
     groups = progress.todo(funcs, state, names, progress.saga_bodies())
     rows = [(a, size, name, st, body) for items in groups.values() for size, a, name, st, body in items]
+    if not rows:  # a game that is just starting has no names
+        in_saga = "no name known"
+        rows = [(a, size, name, state.get(a), True) for a, (size, name) in funcs.items() if a not in lib and state.get(a) != progress.MATCHED]
     skip = progress.SYMBOLS / "skip.txt"
     if skip.exists():
         bad = {int(l.split()[0], 16) for l in skip.read_text().splitlines() if l.strip() and not l.startswith("#")}
@@ -344,12 +348,12 @@ def pick_random(kind):
     if not rows:
         sys.exit("todo list is empty")
     a, size, name, _, _ = random.choice(rows)
-    print(f"random pick ({'any' if kind == 'any' else 'small, saga has it'}): {a:08x} {size} B {name}\n")
+    print(f"random pick ({'any' if kind == 'any' else 'small, ' + in_saga}): {a:08x} {size} B {name}\n")
     return a
 
 
 def named(addr):
-    return f"tools/decomp.py symbols --set 0x{addr:08x} LINKER_NAME"
+    return f"tools/decomp.py symbols --set 0x{addr:08x} NAME"
 
 
 def main(argv):

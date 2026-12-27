@@ -31,7 +31,7 @@ from vc8 import coff, gaps, project
 
 TWICE = re.compile(r"warning LNK4006: ", re.M)
 SYSTEM = ("kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "oleaut32", "uuid", "libcpmt", "libcmt", "winmm")
-FLAGS = ("/nologo", "/machine:x86", "/subsystem:windows", "/incremental:no", "/manifest:no", "/opt:noref", "/opt:noicf", "/force")
+FLAGS = ("/nologo", "/machine:x86", "/incremental:no", "/manifest:no", "/opt:noref", "/opt:noicf", "/force")
 
 
 def windows(path):
@@ -53,7 +53,7 @@ def run(objects, out):
     work = match.BUILD / "tmp"
     work.mkdir(parents=True, exist_ok=True)
     folders = (match.VC8 / "lib", match.WINSDK6 / "Lib", match.DXSDK / "Lib/x86")
-    arguments = [*FLAGS, f"/out:{windows(out)}", f"/map:{windows(out.with_suffix('.map'))}",
+    arguments = [*FLAGS, f"/subsystem:{project.game.link_subsystem}", f"/out:{windows(out)}", f"/map:{windows(out.with_suffix('.map'))}",
                  *(f"/libpath:{windows(folder)}" for folder in folders), *map(windows, objects),
                  *(f"{name}.lib" for name in (*SYSTEM, *project.game.link_libraries))]
     response = work / f"link-{os.getpid()}.rsp"

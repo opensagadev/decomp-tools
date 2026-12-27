@@ -165,6 +165,7 @@ class Game(project.Game):
     first_build = None      # match.VERSION of the build whose addresses src/ has; None: there is no other
     link_libraries = ()     # the libraries `link` adds to the system's, without .lib
     link_imports = ()       # .def files under the checkout, for DLLs whose import library the toolchain lacks
+    link_subsystem = "windows"  # "console" for a program that starts at main
     function_tool = None    # the script whose `row` and `end` a matcher works with
 
     @functools.cached_property

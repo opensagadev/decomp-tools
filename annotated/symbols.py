@@ -17,8 +17,8 @@ name and address from FILE instead. A // STUB: is not compiled, so it has no lin
 A game whose tools/progress.py sets SYMBOL_FILE has no such comments: that file is what counts, and it is committed.
 After a function or variable got another name, signature or file, `symbols` finds its address again: by its old name in
 another file, by what the original has where matched code refers to it, or by the function's own bytes. What it cannot
-tell it says, and leaves the row for `symbols --set 0xADDRESS NAME`, where NAME is the linker's. That is also how a new
-function gets its row, unless matched code refers to it and the functions around it are of the same file: then
+tell it says, and leaves the row for `symbols --set 0xADDRESS NAME`, where NAME is the linker's, or the one in the source
+if only one function or variable of src/ is called that. That is also how a new function gets its row, unless matched code refers to it and the functions around it are of the same file: then
 `symbols` finds it. `--drop` forgets what src/ does not have any more.
 """
 import argparse
@@ -510,7 +510,7 @@ def main(argv):
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--problems", action="store_true")
     parser.add_argument("--set", nargs="+", action="extend", default=[],
-                        metavar="0xADDRESS NAME", help="NAME, as the linker knows it (UNIT:NAME for a static), is at the address")
+                        metavar="0xADDRESS NAME", help="NAME, as the source or the linker has it (UNIT:NAME for a static), is at the address")
     parser.add_argument("--drop", action="store_true", help="forget what src/ does not have any more")
     args = parser.parse_args(argv)
     if len(args.set) % 2:
@@ -524,7 +524,11 @@ def main(argv):
             before = load(args.file, units=True)
         except (OSError, ValueError) as error:
             sys.exit(str(error))
-        rows, places, unclear, lost, notes = updated(renamed(before, dict(zip(args.set[1::2], args.set[::2]))), args.drop)
+        wanted = args.set[1::2]
+        if any(map(from_source, wanted)):
+            defined = {key_of(tu, s) for tu in objects() for s in named(tu) if s.section_idx > 0}
+            wanted = [linker_name(name, defined) if from_source(name) else name for name in wanted]
+        rows, places, unclear, lost, notes = updated(renamed(before, dict(zip(wanted, args.set[::2]))), args.drop)
     else:
         rows, places, unclear = from_comments()
     found = problems([r for r in rows if not r["symbol"].startswith(PUBLISHED)])
@@ -563,6 +567,26 @@ def main(argv):
     if unclear:
         print(f"{len(unclear)} names without a row in a file that uses them: the comments give several addresses")
     return 0
+
+
+def from_source(name):
+    """Whether a name is written as in the source: the linker's start with `?`, `_` or `@`, or with their file."""
+    return re.fullmatch(r"[A-Za-z]\w*(::~?\w+)*", name)
+
+
+def linker_name(name, defined):
+    """The linker's name of what src/ calls `name`, with its class if it has one, out of all that src/ defines."""
+    def written(key):
+        local = key.rpartition(":")[2]
+        return "::".join(reversed(local[1:].split("@@")[0].split("@"))) if re.match(r"\?\w", local) else plain(key)
+    found = sorted(key for key in defined if written(key) == name)
+    if len(found) > 1:
+        sys.exit(f"{len(found)} things in src/ are called {name}. Say which one, by its linker name:\n  " + "\n  ".join(found))
+    if not found:
+        near = sorted(key for key in defined if name.rpartition("::")[2] in key)[:20]
+        sys.exit(f"nothing in src/ is called {name}. " + ("Is it one of these linker names?\n  " + "\n  ".join(near) if near else
+                                                         "Write it first, or give its linker name"))
+    return found[0]
 
 
 def renamed(rows, wanted):
