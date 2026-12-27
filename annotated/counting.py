@@ -404,7 +404,7 @@ def refresh_fuzzy(funcs):
             sha.setdefault(f, hashlib.sha1((progress.ROOT / f).read_bytes()).hexdigest())
             rows.append(f"{a:08x}\t{scores[a]}\t{f}\t{sha[f]}\n")
     progress.FUZZY.write_text("# addr\tpct\tfile\tsha1 of file  (stub scores; make refresh writes this "
-                              "with the original at hand and VC8)\n" + "".join(rows))
+                              "with the original and VC8 at hand)\n" + "".join(rows))
 
 
 def fuzzy_scores(stale=False):
