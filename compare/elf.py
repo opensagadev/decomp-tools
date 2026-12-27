@@ -4,6 +4,8 @@
     objects = [o for path in linked for o in elf.objects(path)]     # object files and libraries in link order
     rows = elf.compare(elf.Elf(original), objects)
 
+    python3 compare/elf.py ORIGINAL LINKED ...      # lists the functions whose code is right but that use the wrong thing
+
 A function is taken from its object file, before linking. Where the object leaves an address open (a relocation), the
 original's bytes say which address stands there, and that has to be the place the object asks for: the function or
 variable of that name, or for a string, a constant or a switch table without a name, the same content. All other bytes
@@ -16,6 +18,7 @@ from functools import cached_property
 from pathlib import Path
 import re
 import struct
+import sys
 from typing import NamedTuple
 
 R_32, R_PC32, R_GOT32, R_PLT32, R_GLOB_DAT, R_RELATIVE, R_GOTOFF, R_GOTPC = 1, 2, 3, 4, 6, 8, 9, 10
@@ -138,13 +141,39 @@ def objects(path):
 
 
 def plain(name):
-    """The name without the numbers GCC gives to clones and function statics: they count per file."""
+    """The name without the numbers GCC gives to clones and function statics, as they count per file, and without the
+    mark of a static variable that only C++ makes (_ZL4mask)."""
+    static = re.fullmatch(r"_ZL(\d+)(\w+)((?:\.\d+)*)", name)
+    if static and int(static[1]) == len(static[2]):
+        name = static[2] + static[3]
     return re.sub(r"(?<=[.])\d+", "#", name)
 
 
 def anonymous(symbol):
     """Whether the symbol is only a place in a section, without a name in the source."""
     return symbol.type == SECTION or symbol.name.startswith(".L")
+
+
+class Difference(NamedTuple):
+    """`kind` as compare() lists them; for a right instruction with the wrong thing also what each side uses."""
+    kind: str
+    original: str = ""
+    ours: str = ""
+
+    def __str__(self):
+        return f"{self.kind}: original {self.original}, ours {self.ours}" if self.original or self.ours else self.kind
+
+
+def shown(data):
+    """What is in `data`: its string when it starts with one, or else its bytes."""
+    if not data:
+        return "nothing"
+    string = re.match(rb"([\t\n\r -~]*)\0", data)
+    return repr(string[1].decode()) if string and (string[1] or len(data) == 1) else data[:16].hex(" ")
+
+
+def shifted(name, offset):
+    return f"{name}{offset:+}" if offset else name
 
 
 class Original:
@@ -167,6 +196,23 @@ class Original:
                 self.slots[offset] = elf.word(offset)
         for i, (_, info) in enumerate(self.entries(".rel.plt")):
             self.names[elf.named(".plt").address + 16 * (i + 1)].add(plain(elf.dynamic[info >> 8].name))
+
+        self.known = sorted((s.value, s.size, s.name) for s in elf.symbols
+                            if s.name and s.section and not anonymous(s) and s.type in (0, OBJECT, FUNC))
+
+    def at(self, address, size=None):
+        """What to call the thing at `address`; a constant without a name has `size` bytes, or is a string (None)."""
+        i = bisect_right(self.known, (address, 1 << 32, ""))
+        covering = [k for k in self.known[max(i - 64, 0):i] if address < k[0] + max(k[1], 1)]
+        if covering:
+            value, _, name = max(covering, key=lambda k: (k[0], -k[1]))
+            return shifted(name, address - value)
+        if address in self.names:  # a call through the PLT
+            return " or ".join(sorted(self.names[address]))
+        data = self.elf.read(address, size) if size else b""
+        while not size and data[-1:] != b"\0" and (more := self.elf.read(address + len(data), 1)):
+            data += more
+        return shown(data)
 
     def entries(self, name):
         section = self.elf.named(name)
@@ -227,7 +273,7 @@ class Comparison:
         """Why the function is not the original's `target` symbol, or None when it is."""
         obj, ours = function
         if ours.size != target.size:
-            return "size"
+            return Difference("size")
         section = obj.sections[ours.section]
         code = obj.data[section.offset + ours.value:section.offset + ours.value + ours.size]
         original = self.elf.read(target.value, target.size)
@@ -237,14 +283,14 @@ class Comparison:
         fields |= self.jumps(function, code, fields)
         for place in sorted(fields):
             if place < at:
-                return "overlap"
+                return Difference("overlap")
             if code[at:place] != original[at:place]:
-                return "code"
+                return Difference("code")
             at = place + 4
             reason = self.field(fields[place], code, original, place, target.value, function)
             if reason:
                 return reason
-        return None if code[at:] == original[at:] else "code"
+        return None if code[at:] == original[at:] else Difference("code")
 
     def jumps(self, function, code, relocations):
         """The calls and jumps to another function of the same section. The assembler fills them in itself, so they
@@ -263,26 +309,35 @@ class Comparison:
     def field(self, r, code, original, place, start, function):
         value, = struct.unpack_from("<I", original, place)
         if isinstance(r, Jump):
-            called = self.original.names.get((start + place + 4 + value) & 0xffffffff, set())
-            return None if r.names & called else "call"
+            address = (start + place + 4 + value) & 0xffffffff
+            if r.names & self.original.names.get(address, set()):
+                return None
+            return Difference("call", self.original.at(address), " or ".join(sorted(r.names)))
         addend, = struct.unpack_from("<i", code, place)
         got = self.original.got
         if r.type == R_GOTPC:
-            return None if value == (got + addend - start - place) & 0xffffffff else "got"
+            return None if value == (got + addend - start - place) & 0xffffffff else Difference("got")
         if r.type == R_GOT32:
             slot = (value - addend + got) & 0xffffffff
-            return None if plain(r.symbol.name) in self.original.slot(slot) else "slot"
+            names = self.original.slot(slot)
+            return None if plain(r.symbol.name) in names else \
+                Difference("slot", " or ".join(sorted(names)) or f"{slot:#x}", r.symbol.name)
         base = {R_PC32: start + place, R_PLT32: start + place, R_GOTOFF: got, R_32: 0}.get(r.type)
         if base is None:
-            return f"relocation {r.type}"
+            return Difference(f"relocation {r.type}")
         address = (value + base - addend) & 0xffffffff
+        if r.type in (R_PC32, R_PLT32) and not anonymous(r.symbol):
+            # The -4 in such a field is only the distance to the next instruction.
+            return None if plain(r.symbol.name) in self.original.names.get(address, ()) else \
+                Difference("symbol", self.original.at(address), r.symbol.name)
         return self.points(r.symbol, addend, address, function, start)
 
     def points(self, symbol, addend, address, function, start):
         """The object asks for symbol + addend, the original has address + addend."""
         obj = function.object
         if not anonymous(symbol):
-            return None if plain(symbol.name) in self.original.names.get(address, ()) else "symbol"
+            return None if plain(symbol.name) in self.original.names.get(address, ()) else \
+                Difference("symbol", self.original.at((address + addend) & 0xffffffff), shifted(symbol.name, addend))
         offset, address = symbol.value + addend, (address + addend) & 0xffffffff
         labels = self.labels[obj].get(symbol.section, ())
         i = bisect_right(labels, offset, key=lambda label: label[0])
@@ -292,13 +347,14 @@ class Comparison:
             if (address - offset + value) & 0xffffffff in self.original.places.get(name, ()):
                 return None
         if covering:
-            return "variable"
+            value, _, name = max(covering)
+            return Difference("variable", self.original.at(address), shifted(name, offset - value))
         return self.same_content(obj, symbol.section, offset, address, function, start)
 
     def same_content(self, obj, index, offset, address, function, start):
         section = obj.sections[index]
         if section.type == NOBITS or not 0 <= offset < section.size:
-            return "place"
+            return Difference("place", self.original.at(address), f"{section.name}{offset:+}")
         data = obj.content(section)
         if section.flags & STRINGS:
             end = data.index(b"\0", offset) + 1
@@ -310,6 +366,8 @@ class Comparison:
             end = min((known[i] for known in (self.references[obj].get(index, []), named)
                        if (i := bisect_right(known, offset)) < len(known)), default=section.size)
         original = self.elf.read(address, end - offset)
+        different = Difference("content", self.original.at(address, None if section.flags & STRINGS else end - offset),
+                               shown(data[offset:end]))
         relocations = obj.relocations.get(index, {})
         at = offset
         while at < end:
@@ -317,21 +375,22 @@ class Comparison:
             if r is None:
                 # Zeros after the last item only fill up to the next one.
                 if original is None or data[at] != original[at - offset]:
-                    return "content" if any(data[at:end]) or original is None else None
+                    return different if any(data[at:end]) or original is None else None
                 at += 1
                 continue
             addend, = struct.unpack_from("<i", data, at)
             if original is None:
-                return "content"
+                return different
             value, = struct.unpack_from("<I", original, at - offset)
             base = {R_GOTOFF: self.original.got, R_32: 0}.get(r.type)
             if base is None:
-                return "content"
+                return different
             ours = function.symbol
             into = r.symbol.value + addend - ours.value
             if r.symbol.section == ours.section and anonymous(r.symbol) and 0 <= into < ours.size:
-                if (value + base - start) & 0xffffffff != into:  # a switch table
-                    return "table"
+                goes = (value + base - start) & 0xffffffff
+                if goes != into:  # a switch table
+                    return Difference("table", f"code at {goes:#x}", f"code at {into:#x}")
             else:
                 reason = self.points(r.symbol, addend, (value + base - addend) & 0xffffffff, function, start)
                 if reason:
@@ -341,9 +400,9 @@ class Comparison:
 
 
 def compare(original, objects):
-    """[(the original's function symbol, None when exact, else what differs)]
+    """[(the original's function symbol, None when exact, else its Difference)]
 
-    What differs: "size" or "code" is the code itself. "call", "symbol", "slot", "variable", "content", "table" and
+    The kinds: "size" or "code" is the code itself. "call", "symbol", "slot", "variable", "content", "table" and
     "place" are a right instruction that uses the wrong thing. "missing": the objects have no such function. "taken":
     a static function of the same name in another file is the exact one.
     """
@@ -371,5 +430,21 @@ def compare(original, objects):
         for address, same in places.items():
             exact = assign(address, set())
             for s in same:
-                rows[s] = None if exact else next(filter(None, reasons[address]), "taken") if ours else "missing"
+                rows[s] = None if exact else next(filter(None, reasons[address]), Difference("taken")) if ours else \
+                    Difference("missing")
     return list(rows.items())
+
+
+def main(argv):
+    if len(argv) < 2 or argv[0].startswith("-"):
+        raise SystemExit(__doc__)
+    rows = compare(Elf(argv[0]), [o for path in argv[1:] for o in objects(path)])
+    wrong = [(symbol, difference) for symbol, difference in rows if difference and difference.original]
+    for symbol, difference in sorted(wrong):
+        print(f"{symbol.value:#010x} {symbol.name}: {difference}")
+    print(f"{sum(d is None for _, d in rows):,} of {len(rows):,} functions are exact; {len(wrong)} have the right "
+          "code but use the wrong thing")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

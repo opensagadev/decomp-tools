@@ -54,7 +54,8 @@ class CompareTests(unittest.TestCase):
         objects = self.objects("original", *original, function("plt", f"{GOT}call outside@PLT"))
         subprocess.run(["ld", "-m", "elf_i386", "-shared", "-z", "notext", "-o", library, *objects], check=True)
         rows = elf.compare(elf.Elf(library), [elf.Elf(o) for o in self.objects("ours", *ours)])
-        return {s.name: reason for s, reason in rows if s.name != "plt"}
+        self.shown = {s.name: str(difference) for s, difference in rows}
+        return {s.name: difference and difference.kind for s, difference in rows if s.name != "plt"}
 
     def test_the_place_of_the_data_does_not_matter(self):
         code = function("f", f"{GOT}leal .LC1@GOTOFF(%ebx), %eax\nmovl count@GOTOFF(%ebx), %ecx\n"
@@ -77,6 +78,15 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(set(self.compare([source(), both], [source()]).values()), {None, "missing"})
         self.assertEqual(self.compare([source()], [source("help!", "other", "inside", "two", 6)]),
                          {"string": "content", "data": "variable", "caller": "symbol", "got": "slot", "code": "code"})
+        self.assertEqual([self.shown[name] for name in ("string", "data", "caller", "got", "code")],
+                         ["content: original 'hello', ours 'help!'", "variable: original count, ours other",
+                          "symbol: original outside, ours inside", "slot: original one, ours two", "code"])
+
+    def test_a_static_variable_of_c_is_one_of_cpp(self):
+        sources = [variable("other", 1) + variable(name, 2) + function("f", f"{GOT}movl {name}@GOTOFF(%ebx), %eax")
+                   for name in ("_ZL4mask", "mask", "_ZL5mask")]
+        self.assertEqual(self.compare(sources[:1], sources[1:2]), {"f": None})
+        self.assertEqual(self.compare(sources[:1], sources[2:]), {"f": "variable"})
 
     def test_call_inside_one_section(self):
         def source(*order, target="one"):
