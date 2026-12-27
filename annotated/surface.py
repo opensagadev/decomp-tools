@@ -40,7 +40,7 @@ PASTE = re.compile(r"##|%:%:")
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\w+|[^\s\w]')
 NO_CALL = {"if", "while", "for", "switch", "return", "sizeof", "catch", "defined"}
 STATEMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|[;{}]|[^"\';{}]+|.', re.S)
-SOURCES = (".c", ".cpp", ".h")
+SOURCES = (".c", ".cpp", ".h", ".hlsl")
 # what __DATE__, __TIME__ and __TIMESTAMP__ expand to, however they were spelled
 DATED = re.compile(r'"(?:[A-Z][a-z]{2} )?[A-Z][a-z]{2} [ \d]\d (?:\d\d:\d\d:\d\d )?\d{4}"|"\d\d:\d\d:\d\d"')
 
