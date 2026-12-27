@@ -17,10 +17,13 @@ def digest(data):
     return hashlib.sha256(bytes(data)).hexdigest()[:32]
 
 
-def record(path, pe, extents):
-    """Write the hashes of the (address, size) pairs in `extents` from the original's image."""
+def record(path, pe, extents, named=None):
+    """Write the hashes of the (address, size) pairs in `extents` from the original's image. named: {(address, size): bytes}
+    of what the original has under another form than its bytes there, such as the name of an import."""
     lines = [",".join(FIELDS)]
-    lines += [f"0x{address:08x},{size},{digest(pe.read_data(address, size))}" for address, size in sorted(set(extents))]
+    named = named or {}
+    lines += [f"0x{address:08x},{size},{digest(named.get((address, size)) or pe.read_data(address, size))}"
+              for address, size in sorted({*extents, *named})]
     text = "\n".join(lines) + "\n"
     path = Path(path)
     if not path.is_file() or path.read_text() != text:

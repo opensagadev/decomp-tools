@@ -30,6 +30,7 @@ from pathlib import Path
 
 import manifest
 import match
+import progress
 import reloccheck
 
 from annotated import retail, surface, symbols
@@ -365,6 +366,10 @@ def verify(argv, orig=None, found=None):
                     fails.append((piece.address, piece.symbol.name, rel, why))
                     print(f"DATA  {piece.address:08x} {piece.symbol.name}: {why}   [{rel}]")
                 ck.compared.add((piece.tu.path, piece.symbol.name))
+            for address, name, why in judge.misplaced([tu for tu, _ in built]):
+                other += 1
+                fails.append((address, name, progress.SYMBOL_FILE, why))
+                print(f"DATA  {address:08x} {name}: {why}   [{Path(progress.SYMBOL_FILE).relative_to(match.ROOT)}]")
         for tu, ok in built:
             for addr, name in ok:
                 for off, msg in ck.numbers(tu, addr, name) if judge else ck.check(tu, addr, name, False):

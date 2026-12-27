@@ -9,10 +9,12 @@ compare/recorded.py has the file's form: address, size and hash. It has a row fo
     - each length that a function of the game can have at each start (annotated/hashes.py), so a new match has its row
       before anybody writes it
     - each variable that src/ defines
+    - each literal, import and thunk that the symbol file has a row for. An import's hash is that of its name
 
 An address comes from the symbol file only. There the names that have no annotation have rows too: string literals and
 float constants (??_C@, __real@), import slots (__imp_), and the incremental-link thunks, as `@ILT+N(NAME)`: a function
-that has one is called through it. A function that uses a name without an address is not exact.
+that has one is called through it. A literal gets its row only where the original has the same bytes, an import only where it has the
+same name, and `verify` compares each with its hash. A function that uses a name without an address is not exact.
 
 A game's tools/manifest.py names the file as HASHES. Then `verify` judges by it (annotated/verifying.py), and what
 annotated/hashes.py writes, with an address for each operand, is only a help for the tools: it stays in build/.
@@ -26,7 +28,7 @@ import progress
 import reloccheck
 from annotated import symbols
 from compare import recorded
-from vc8.placed import LITERAL, PUBLISHED, THUNK, Addresses, Piece
+from vc8.placed import CONSTANT, IMPORT, PUBLISHED, THUNK, Addresses, Piece, thunk
 
 
 def functions(tus):
@@ -52,6 +54,20 @@ def variables(tus, rows):
             size = symbols.data_size(tu, s)
             for address in at.get(symbols.key_of(tu, s), ()) if size else ():
                 yield Piece(tu, symbols.unit_of(tu.src), s, address, size)
+
+
+def constants(tus):
+    """{name: Piece without an address} of the string literals and float constants that src/ uses."""
+    out = {}
+    for tu in tus:
+        for s in tu.obj.symbols:
+            if s.section_idx > 0 and s.name.startswith(CONSTANT) and s.name not in out:
+                out[s.name] = Piece(tu, symbols.unit_of(tu.src), s, None, len(tu.secs[s.section_idx - 1].content) - s.value)
+    return out
+
+
+def import_name(symbol):
+    return reloccheck.undecorated(symbol[len(IMPORT):]).encode()
 
 
 class Original(reloccheck.Exe):
@@ -94,16 +110,38 @@ class Judge:
             return str(error)
         return None if recorded.digest(ours) == wanted else "not the original's bytes, or an address in them is another one"
 
+    def misplaced(self, tus):
+        """[(address, name, why)] of the literals, imports and thunks whose row is wrong."""
+        out, ours = [], constants(tus)
+        for row in self.rows:
+            address, name = row["address"], row["symbol"]
+            if name in ours:
+                size, data = ours[name].size, ours[name].code
+            elif name.startswith(IMPORT):
+                size, data = 4, import_name(name)
+            elif name.startswith(THUNK):
+                size, targets = 5, self.addresses.at.get(name.partition("(")[2][:-1], ())
+                data = thunk(address, next(iter(targets))) if len(targets) == 1 else b""
+            else:
+                continue
+            if self.hashes.get((address, size)) != recorded.digest(data):
+                out.append((address, name, "the original has something else there (tools/decomp.py retail)"))
+        return out
 
-def published(rows, pieces, exe):
-    """The rows for the literals, imports and thunks that the pieces use."""
+
+def published(rows, pieces, exe, ours):
+    """The rows for the literals, imports and thunks that the pieces use. ours: constants()"""
     known, seen, out = Addresses(rows), defaultdict(set), []
     for piece in pieces:
         for key, address in (piece.named_by(exe.image.read(piece.address, piece.size)) or {}).items():
+            if key in ours and exe.image.read(address, ours[key].size) != ours[key].code:
+                continue
+            if key.startswith(IMPORT) and exe.imports.get(address, "").encode() != import_name(key):
+                continue
             seen[key].add(address)
     for key, found in seen.items():
         for address in found if len(found) == 1 else ():
-            if key.startswith(LITERAL):
+            if key in ours or key.startswith(IMPORT):
                 out.append(symbols.row_of(address, key, 0, ""))
             elif (function := exe.thunk(address)) != address and function in known.at.get(key, ()):
                 out.append(symbols.row_of(address, f"{THUNK}{address - reloccheck.ILT_LO}({key})", 5, ""))
@@ -115,11 +153,14 @@ def write():
     tus, exe = symbols.objects(), Original()
     rows = [r for r in symbols.load(progress.SYMBOL_FILE, units=True) if not r["symbol"].startswith(PUBLISHED)]
     data = list(variables(tus, rows))
-    rows += published(rows, [*functions(tus), *data], exe)
+    ours = constants(tus)
+    rows += (found := published(rows, [*functions(tus), *data], exe, ours))
     symbols.write(progress.SYMBOL_FILE, sorted(rows, key=lambda r: (r["address"], r["symbol"])))
     extents = {(address, size) for address, sizes in exe.man.items() for size in sizes} | {(p.address, p.size) for p in data}
-    recorded.record(manifest.HASHES, exe.image, extents)
-    print(f"retail: {len(extents)} hashes -> {manifest.HASHES.relative_to(match.ROOT)}")
+    extents |= {(r["address"], ours[r["symbol"]].size if r["symbol"] in ours else 5) for r in found if not r["symbol"].startswith(IMPORT)}
+    imports = {(r["address"], 4): import_name(r["symbol"]) for r in found if r["symbol"].startswith(IMPORT)}
+    recorded.record(manifest.HASHES, exe.image, extents, imports)
+    print(f"retail: {len(extents) + len(imports)} hashes -> {manifest.HASHES.relative_to(match.ROOT)}")
 
 
 def altered(base):

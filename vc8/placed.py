@@ -6,8 +6,15 @@ import struct
 from . import coff
 
 THUNK = "@ILT+"  # `@ILT+N(NAME)`: the incremental-link thunk through which the original calls a function
-LITERAL = ("??_C@", "__real@", "__imp_")
+CONSTANT = ("??_C@", "__real@")  # a string literal, a float constant
+IMPORT = "__imp_"
+LITERAL = (*CONSTANT, IMPORT)
 PUBLISHED = (THUNK, *LITERAL)  # the rows of a symbol file that annotated/retail.py writes
+
+
+def thunk(address, target):
+    """The bytes of an incremental-link thunk at the address: a jump to the target."""
+    return b"\xe9" + struct.pack("<I", (target - address - 5) & 0xffffffff)
 
 
 def key_of(unit, symbol):

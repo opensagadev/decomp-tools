@@ -7,7 +7,7 @@ import unittest
 
 from compare import recorded
 from vc8 import coff
-from vc8.placed import Addresses, Piece
+from vc8.placed import Addresses, Piece, thunk
 
 F = coff.Symbol("_f", 4, 1, 32, coff.EXTERNAL)
 LABEL = coff.Symbol("$L1", 6, 1, 0, coff.STATIC)
@@ -50,6 +50,10 @@ class PlacedTests(unittest.TestCase):
     def test_a_call_goes_through_the_thunk(self):
         thunk = Addresses(rows((0x2000, "_called"), (0x100a, "@ILT+5(_called)")))
         self.assertEqual(self.operands(piece((CALLED, coff.DIR32, 0)).filled(thunk.find)), [0x100a])
+
+    def test_a_thunk_jumps_to_its_function(self):
+        self.assertEqual(thunk(0x100a, 0x2000), b"\xe9\xf1\x0f\0\0")
+        self.assertEqual(thunk(0x2000, 0x100a), b"\xe9\x05\xf0\xff\xff")
 
     def test_a_name_needs_one_address(self):
         for at in ((), (0x2000, 0x6000)):
