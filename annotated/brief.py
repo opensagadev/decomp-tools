@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import progress
+from annotated import symbols
 
 ROOT = progress.ROOT
 ILT = progress.THUNKS  # incremental-link jmp thunks: calls go through these
@@ -68,13 +69,14 @@ class World:
         self.sagapc = progress.saga_pc()
         self.where = {}  # addr -> file, for annotated functions
         self.globals = {}
-        for f in sorted(list(ROOT.glob("src/**/*.c")) + list(ROOT.glob("src/**/*.cpp"))):
-            text = f.read_text(errors="ignore")
-            rel = f.relative_to(ROOT).as_posix()
-            for _, a in progress.ANNOT.findall(text):
-                self.where.setdefault(int(a, 16), rel)
+        for _, a, path, _ in sorted(progress.marks(), key=lambda mark: mark[2]):
+            self.where.setdefault(a, path)
+        for _, text in sorted(progress.sources()):
             for a, decl in GLOBAL.findall(text):
                 self.globals.setdefault(int(a, 16), decl.split()[-1].lstrip("*&"))
+        if symbols.kept_file():
+            for _, name, a in symbols.variables():
+                self.globals.setdefault(a, name)
         self.matched = sorted(a for a, s in self.state.items() if s == progress.MATCHED and a in self.where)
         self.callers, self.takers = {}, {}  # who calls it, who has its address as a value (callbacks)
         for a in self.man:

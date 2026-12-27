@@ -1,4 +1,5 @@
-"""Count what of a game is matched, from the annotations in src/ and tables that are in its repository.
+"""Count what of a game is matched, from the annotations in src/, or the game's symbol file, and tables that are in its
+repository.
 
 A game's tools/progress.py is the command. It sets the values that annotated/__init__.py lists and these, says in its
 docstring which arguments it takes, and takes the rest from here with `from annotated.counting import *`, its last import:
@@ -25,7 +26,7 @@ import progress
 
 MATCHED, STUB, NAMED, UNKNOWN = "matched", "stub", "named", "unknown"
 ANNOT = re.compile(r"//\s*(FUNCTION|STUB|SYNTHETIC):\s*" + progress.MODULE + r"\s+0x([0-9a-fA-F]+)")
-__all__ = ["MATCHED", "STUB", "NAMED", "UNKNOWN", "ANNOT", "in_game", "refresh_functions", "sources", "read_funcs",
+__all__ = ["MATCHED", "STUB", "NAMED", "UNKNOWN", "ANNOT", "in_game", "refresh_functions", "sources", "marks", "read_funcs",
            "read_sizes", "library", "unmatched", "load", "saga_bodies", "manifest_sizes", "saga_pc", "anchors", "summary",
            "todo", "write_todo", "stub_files", "refresh_fuzzy", "fuzzy_scores", "start"]
 
@@ -49,7 +50,7 @@ def refresh_functions(dump):
                 found.add(int(a, 16))
                 rows.append(f"{a}\t{s}\t{n}\n")
     listed = {int(line.split("\t")[0], 16) for line in open(progress.FUNCS) if not line.startswith("#")}
-    lost = (listed - found) & {int(a, 16) for _, text in sources() for _, a in ANNOT.findall(text)}
+    lost = (listed - found) & {a for _, a, *_ in marks()}
     if lost:
         sys.exit(f"progress: {dump} is stale: it lacks {len(lost)} function(s) that src/ annotates and "
                  f"{progress.FUNCS.name} lists, first 0x{min(lost):08x}. Rebuild the project: make ghidra-import")
@@ -65,8 +66,24 @@ def sources():
             for ext in ("c", "cpp") for f in progress.ROOT.glob(f"src/**/*.{ext}")]
 
 
+@lru_cache(maxsize=None)
+def marks():
+    """[(kind, address, repo path of the file, name or None)] of every function src/ has: its annotations and, in a game
+    that keeps one, the rows of its symbol file (annotated/symbols.py)."""
+    from annotated import symbols
+    out = [(kind, int(a, 16), path, None) for path, text in sources() for kind, a in ANNOT.findall(text)]
+    if symbols.kept_file():
+        out += [("FUNCTION", a, path, msvc_short(name) or name) for a, (path, name) in symbols.placed().items()]
+    return out
+
+
 def read_funcs():
-    """{addr: (size, ghidra name)} of FUNCS."""
+    """{addr: (size, ghidra name)} of FUNCS. A game without it has a symbol file: that has every function, and the
+    libraries' without a file."""
+    if not progress.FUNCS.exists():
+        from annotated import symbols
+        return {r["address"]: (r["size"], f"FUN_{r['address']:08x}" if symbols.unit_of_row(r) else r["symbol"])
+                for r in symbols.in_use().rows if r["size"] and in_game(r["address"])}
     funcs = {}
     for line in open(progress.FUNCS):
         if line.startswith("#"):
@@ -113,11 +130,9 @@ def load(refresh=False):
 
     names = progress.read_names()
     state = {}
-    for _, text in sources():
-        for kind, a in ANNOT.findall(text):
-            a = int(a, 16)
-            if state.get(a) != MATCHED:
-                state[a] = STUB if kind == "STUB" else MATCHED
+    for kind, a, *_ in marks():
+        if state.get(a) != MATCHED:
+            state[a] = STUB if kind == "STUB" else MATCHED
     # SIZES corrects FUNCS, from the exe (make refresh):
     #  - a matched function is exactly as long as it compiles to. Ghidra's
     #    size stops early for hundreds of them and is absent for the ones it
@@ -375,7 +390,7 @@ def write_todo(path, intro, funcs, state, names):
 # Computing it needs the original and VC8, so --refresh records it in FUZZY with the sha1 of the stub's source file;
 # every other run only trusts a score whose file is unchanged. FUZZY is merge=union like SIZES.
 def stub_files():
-    return {int(a, 16): f for f, text in sources() for kind, a in ANNOT.findall(text) if kind == "STUB"}
+    return {a: f for kind, a, f, _ in marks() if kind == "STUB"}
 
 
 def refresh_fuzzy(funcs):

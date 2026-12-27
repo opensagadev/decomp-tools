@@ -60,6 +60,29 @@ class AnnotatedTests(unittest.TestCase):
                           for group, items in counting.todo(funcs, state, names, {}).items()},
                          {"start of .text": ["FUN_00401020"], "NuStr": ["NuStrLen"]})
 
+    def test_a_symbol_file_counts_like_comments(self):
+        progress = sys.modules["progress"]
+        root = progress.ROOT
+        progress.GAME, progress.FUNCS = ((0x401000, 0x402000),), root / "functions.tsv"
+        progress.SYMBOL_FILE = root / "symbols.csv"
+        progress.SYMBOL_FILE.write_text("address,symbol,size,ctype,unit\n0x00401000,?Set@Box@@QAEXH@Z,16,,a.cpp\n"
+                                        "0x00401010,b.cpp:_helper,8,,\n0x00401020,_memset,32,,\n"
+                                        "0x00401040,b.cpp:_other,,,\n0x00500000,_table,4,,a.cpp\n")
+        counting = importlib.import_module("annotated.counting")
+        self.assertEqual(counting.marks(), [("FUNCTION", 0x401000, "src/a.cpp", "Box::Set"),
+                                            ("FUNCTION", 0x401010, "src/b.cpp", "helper")])
+        self.assertEqual(counting.read_funcs(), {0x401000: (16, "FUN_00401000"), 0x401010: (8, "FUN_00401010"),
+                                                 0x401020: (32, "_memset")})
+
+    def test_a_new_function_counts_only_among_those_of_its_file(self):
+        from annotated import symbols
+        home = {0x1000: "a.cpp", 0x2000: "a.cpp", 0x3000: "b.cpp"}
+        self.assertTrue(symbols.fits_between(0x1800, {"a.cpp"}, home))
+        self.assertTrue(symbols.fits_between(0x2800, {"b.cpp", "c.cpp"}, home))
+        self.assertTrue(symbols.fits_between(0x2800, {"c.cpp"}, home))
+        self.assertFalse(symbols.fits_between(0x1800, {"c.cpp"}, home))
+        self.assertFalse(symbols.fits_between(0x1800, {"b.cpp"}, home))
+
     def test_counting_says_100_only_when_nothing_is_left(self):
         counting = importlib.import_module("annotated.counting")
         almost = {1: (999999, ""), 2: (1, "")}

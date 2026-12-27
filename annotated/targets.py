@@ -15,6 +15,7 @@ import sys
 
 import match
 import reloccheck
+from annotated import symbols
 from vc8 import coff
 
 from . import game
@@ -91,7 +92,7 @@ def names(known={}):
 
 def checker(more=()):
     """(reloccheck's Checker over the whole tree, {source: its TU})."""
-    srcs = [s for s in reloccheck.sources() if re.search(r"// (FUNCTION|SYNTHETIC):", s.read_text(errors="ignore"))]
+    srcs = [s for s in reloccheck.sources() if symbols.in_use() or re.search(r"// (FUNCTION|SYNTHETIC):", s.read_text(errors="ignore"))]
     srcs += [s for s in dict.fromkeys(more) if s not in srcs]
     match.compile_all(srcs)
     tus = {}

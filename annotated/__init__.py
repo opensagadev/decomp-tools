@@ -4,7 +4,10 @@ A game's tools/ folder has match.py, reloccheck.py and manifest.py (matching.py,
 they set), decomp.py with its game.Game, and progress.py. That one counts what is matched and says what is known about each
 address. counting.py does the counting, and the tools here read from it:
 
-    ROOT, FUNCS, EXE            the checkout, Ghidra's list of the game's functions, and the original
+    ROOT, FUNCS, EXE            the checkout, Ghidra's list of the game's functions, and the original. FUNCS need not exist
+                                in a game with SYMBOL_FILE whose every function is written
+    SYMBOL_FILE                 may be missing: the committed symbol file (symbols.py) of a game that has no address
+                                comments in its source
     MODULE                      the name in `// FUNCTION: MODULE 0x...`
     GAME                        the address ranges of the game's own code
     THUNKS                      the range of the incremental-link jmp thunks

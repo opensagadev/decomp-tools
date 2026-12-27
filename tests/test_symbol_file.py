@@ -31,6 +31,9 @@ class MapTests(unittest.TestCase):
         units = {"a.cpp": [("_helper", True), ("_shared", False)], "b.cpp": [("_helper", True), ("_shared", False)],
                  "c.cpp": [("_shared", True)]}
         self.assertEqual(self.MAP.owners(units), {"_shared": "b.cpp"})
+        named = rows((0x3000, "_shared", 8), (0x1000, "a.cpp:_helper", 16), (0x2000, "b.cpp:_helper", 16))
+        named[0]["unit"] = "a.cpp"
+        self.assertEqual(symbols.Map(named).owners(units), {"_shared": "a.cpp"})
 
 
 class CheckTests(unittest.TestCase):
@@ -54,6 +57,11 @@ class CheckTests(unittest.TestCase):
             path = Path(folder) / "build/symbols.csv"
             symbols.write(path, wanted)
             self.assertEqual(symbols.differences(symbols.load(path), wanted), [])
+            wanted[1]["unit"] = "b.cpp"
+            symbols.write(path, wanted)
+            self.assertEqual(symbols.differences(symbols.load(path, units=True), wanted), [])
+            with self.assertRaisesRegex(ValueError, "required columns"):
+                symbols.load(path)
 
 
 if __name__ == "__main__":

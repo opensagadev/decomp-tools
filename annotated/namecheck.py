@@ -8,6 +8,7 @@ import re
 import sys
 
 import progress
+from annotated import symbols
 
 ROOT = progress.ROOT
 # the function after an annotation, past comments and any data declarations between them
@@ -26,6 +27,11 @@ def main(argv):
         if line.strip() and not line.startswith("#"):
             a, name = line.split()[:2]
             confirmed[int(a, 16)] = name
+    if symbols.kept_file():
+        for _, a, path, got in progress.marks():
+            want = confirmed.get(a)
+            if want and got and got.split("::")[-1] != want.split("::")[-1]:
+                print(f"name: {a:08x} is {got} in {path}, but confirmed.txt says {want}")
     for f in sorted(list(ROOT.glob("src/**/*.c")) + list(ROOT.glob("src/**/*.cpp")) + list(ROOT.glob("src/**/*.h"))):
         for m in DECL.finditer(f.read_text(errors="ignore")):
             a = int(m.group(1), 16)

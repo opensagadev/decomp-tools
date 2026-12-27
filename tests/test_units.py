@@ -50,12 +50,9 @@ class ProgramTests(unittest.TestCase):
 
     def test_the_command_says_what_we_have_on_both_sides_of_a_start(self):
         with tempfile.TemporaryDirectory() as temp:
-            functions = Path(temp) / "functions.tsv"
-            functions.write_text("".join(f"{a:08x}\t{size}\t{name}\n" for a, size, name in self.functions))
-            sources = [("src/all.cpp", "// FUNCTION: GAME 0x00401020\n// FUNCTION: GAME 0x00401070\n")]
-            import re
-            progress = SimpleNamespace(FUNCS=functions, EXE="", GAME=((0x401000, 0x402000),), BUILT_AT="c:\\game\\",
-                                       ANNOT=re.compile(r"// (FUNCTION): GAME 0x(\w+)"), sources=lambda: sources)
+            progress = SimpleNamespace(EXE="", GAME=((0x401000, 0x402000),), BUILT_AT="c:\\game\\",
+                                       read_funcs=lambda: {a: (size, name) for a, size, name in self.functions},
+                                       marks=lambda: [("FUNCTION", a, "src/all.cpp", None) for a in (0x401020, 0x401070)])
             sys.modules.pop("annotated.units", None)
             with patch.dict(sys.modules, progress=progress):
                 from annotated import units as command

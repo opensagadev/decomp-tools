@@ -16,6 +16,7 @@ from . import symbols
 
 class Game(project.Game):
     symbols = "config/symbols.csv"
+    symbols_have_units = False  # whether that file has the column `unit`
     executable = None           # our linked program, absolute; its .map file stands beside it
     provisional = "original_"   # starts the names that `unmapped` gives to what only the linker names
 
@@ -31,7 +32,7 @@ class Game(project.Game):
 
     def inventory(self):
         """Every row of the symbol map."""
-        return symbols.load(self.root / self.symbols)
+        return symbols.load(self.root / self.symbols, self.symbols_have_units)
 
     def original(self):
         """The original program, a compare.binary.PE. ValueError or OSError when it is missing or another one."""

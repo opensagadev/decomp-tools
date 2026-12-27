@@ -30,7 +30,7 @@ import manifest
 import match
 import reloccheck
 
-from annotated import surface
+from annotated import surface, symbols
 from annotated.hashes import *  # noqa: F403
 from annotated.hashes import Recorded, Recording, check, generate_manifest, known_starts
 
@@ -40,6 +40,7 @@ from annotated.hashes import Recorded, Recording, check, generate_manifest, know
 # the game's code into the repo, so it is refused here, not left to review.
 SAFE_PATH = re.compile(r"[A-Za-z0-9_./-]+")
 LOOSE = re.compile(r"//\s*(FUNCTION|STUB|SYNTHETIC):\s*" + match.MODULE + r"\s+0x([0-9a-fA-F]+)")
+IN_FILE = re.compile(r"//\s*(?:FUNCTION|SYNTHETIC|GLOBAL):\s*" + match.MODULE + r"\s+0x[0-9a-fA-F]+")
 FORBIDDEN = re.compile(r"\b(?:__asm|_asm|_emit|naked|code_seg|alloc_text|allocate)\b")
 NO_ASM = "a function C can't match stays a // STUB: in C (docs/manifest.md, \"Asm\")"
 
@@ -56,10 +57,13 @@ def as_compiled(text):
 
 
 def pinned_asm(text):
-    """The functions in text that are the asm manifest.ASM pins."""
-    return [f for va, digest in manifest.ASM.items()
-            for f in re.findall(rf"^// FUNCTION: {match.MODULE} 0x{va:08x}\n.*?^}}$", text, re.M | re.S)
-            if hashlib.sha256(f.encode()).hexdigest() == digest]
+    """The functions in text that are the asm manifest.ASM pins: from the first line of the digest to the closing brace."""
+    pins, out = set(manifest.ASM.values()), []
+    for block in re.findall(r".*?^}$", text, re.M | re.S) if pins else ():
+        if FORBIDDEN.search(block):
+            starts = [0, *(m.end() for m in re.finditer("\n", block))]
+            out += [block[n:] for n in starts if hashlib.sha256(block[n:].encode()).hexdigest() in pins]
+    return out
 
 
 def lint(src, pins, found=None):
@@ -98,6 +102,9 @@ def lint(src, pins, found=None):
                     "(unchecked.tsv)")
     # tools/progress.py counts every annotation it sees, so each one must be
     # one this check compiles and verifies
+    if symbols.kept_file() and (mark := IN_FILE.search(text)):
+        return (f"{rel}: `{mark[0]}`: {symbols.kept_file().name} has the addresses; delete the comment and run "
+                "tools/decomp.py symbols")
     loose = sorted(int(a, 16) for _, a in LOOSE.findall(text))
     if loose and src.suffix not in (".c", ".cpp"):
         return f"{rel}: annotations go in the .c/.cpp that defines the function"
@@ -283,6 +290,14 @@ def verify(argv, orig=None, found=None):
         if stubs:
             ann += [(a, n, True) for a, n in unmatched]
         todo.append((src, ann))  # one without annotations is compiled too
+    # what tools/progress.py counts by the symbol file has to be what this compares
+    checked = {a for _, ann in todo for a, _, _ in ann}
+    for address, (path, name) in sorted(symbols.placed().items()) if symbols.in_use() and not files and not other else ():
+        if address not in checked:
+            other += 1
+            why = f"{path}: the symbol file has {name} at {address:#010x} there, src/ has not: tools/decomp.py symbols"
+            fails.append((address, name, path, why))
+            print(f"LINT  {why}")
     for rel, why in stale_notes({a for _, ann in todo for a, _, is_stub in ann if not is_stub}):
         other += 1
         fails.append((0, "-", rel, why))
@@ -325,7 +340,7 @@ def verify(argv, orig=None, found=None):
             else:
                 bad += 1
                 fails.append((addr, name, rel, why))
-                print(f"DIFF  {addr:08x} {name}: {why}   [{rel}]")
+                print(f"DIFF  {addr:08x} {name}: {why}   [{reloccheck.location(src, addr)}]")
         built.append((tu, ok))
     # Whole-tree checks: they need every file built (a missing one could make a
     # callee resolve to a namesake), not every function matching.
@@ -346,7 +361,7 @@ def verify(argv, orig=None, found=None):
                     bad += 1
                     rel = tu.src.relative_to(match.ROOT)
                     fails.append((addr, name, rel, f"relocation at +{off:#x}: {msg}"))
-                    print(f"DIFF  {addr:08x} {name}: relocation at +{off:#x}: {msg}   [{rel}]")
+                    print(f"DIFF  {addr:08x} {name}: relocation at +{off:#x}: {msg}   [{reloccheck.location(tu.src, addr)}]")
                     break
         wrong = {f[0] for f in fails}
         for tu, addr, name, off, msg in ck.consistency():
@@ -362,7 +377,7 @@ def verify(argv, orig=None, found=None):
                 good -= 1
                 bad += 1
                 fails.append((addr, name, rel, why))
-                print(f"DIFF  {addr:08x} {name}: {why}   [{rel}]")
+                print(f"DIFF  {addr:08x} {name}: {why}   [{reloccheck.location(tu.src, addr)}]")
         for tu, va, name, _, msg in ck.vtables():
             other += 1
             fails.append((va, name, tu.src.relative_to(match.ROOT), msg))

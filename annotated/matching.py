@@ -578,7 +578,7 @@ def load_names():
     return names
 
 def ghidra_sizes():
-    """{addr: size} of FUNCTIONS. Ghidra counts the bytes of a
+    """{addr: size} of FUNCTIONS, or without it of the symbol file. Ghidra counts the bytes of a
     body wherever they are (a tail-jumped neighbour's too), so a size is cut at
     the next function; its unaligned starts are catch blocks, which don't count."""
     sizes = {}
@@ -587,6 +587,8 @@ def ghidra_sizes():
             if not line.startswith("#"):
                 a, s, _ = line.rstrip("\n").split("\t")
                 sizes[int(a, 16)] = int(s)
+    elif symbols.in_use():
+        sizes = {row["address"]: row["size"] for row in symbols.in_use().rows if row["size"]}
     nxt = None
     for a in sorted(sizes, reverse=True):
         if nxt:

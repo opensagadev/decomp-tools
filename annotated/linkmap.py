@@ -23,8 +23,7 @@ def main(argv):
     strs = {}
     for m in re.finditer(rb"[a-zA-Z]:\\[^\x00]{8,200}?\.(?:cpp|c|h)\x00|\.\\[^\x00]{3,60}?\.cpp\x00", rdata):
         strs[rbase + m.start()] = m.group().rstrip(b"\0").decode(errors="replace")
-    funcs = sorted((int(a, 16), int(s)) for a, s, _ in
-                   (l.rstrip("\n").split("\t") for l in open(progress.FUNCS) if not l.startswith("#")))
+    funcs = sorted((a, size) for a, (size, _) in progress.read_funcs().items())
     starts = [a for a, _ in funcs]
     def containing(va):
         i = bisect.bisect_right(starts, va) - 1

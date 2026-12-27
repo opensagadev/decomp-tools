@@ -19,8 +19,7 @@ from compare.binary import PE
 
 def functions():
     """[(address, size, name)] of the game's functions, sorted."""
-    rows = (line.split("\t") for line in progress.FUNCS.read_text().splitlines() if not line.startswith("#"))
-    return sorted((int(address, 16), int(size), name) for address, size, name, *_ in rows)
+    return sorted((address, size, name) for address, (size, name) in progress.read_funcs().items())
 
 
 def starts(pe, known):
@@ -36,7 +35,7 @@ def starts(pe, known):
 
 def ours():
     """{address: our file} of every annotated function."""
-    return {int(address, 16): name for name, text in progress.sources() for _, address in progress.ANNOT.findall(text)}
+    return {address: path for _, address, path, _ in progress.marks()}
 
 
 def shown(path):

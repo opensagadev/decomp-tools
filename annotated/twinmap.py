@@ -48,11 +48,7 @@ def best(job):
 def main(argv):
     least = int(argv[0]) if argv else 40
     funcs, lib, names, state = progress.load()
-    where = {}
-    for f in sorted(list(match.SRC.rglob("*.c")) + list(match.SRC.rglob("*.cpp"))):
-        for kind, a in progress.ANNOT.findall(f.read_text(errors="ignore")):
-            if kind != "SYNTHETIC":
-                where[int(a, 16)] = f.relative_to(ROOT).as_posix()
+    where = {a: path for kind, a, path, _ in progress.marks() if kind != "SYNTHETIC"}
     anchors = sorted(where)
 
     def file_of(a):

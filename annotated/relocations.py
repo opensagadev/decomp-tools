@@ -369,12 +369,12 @@ def undecorated(name):
 
 
 def location(src, addr):
-    """file:line of the annotation of addr in src."""
+    """file:line of the function at addr in src: of its annotation, or without one of its code."""
     rel = src.relative_to(match.ROOT).as_posix()
     for n, line in enumerate(src.read_text(errors="ignore").splitlines(), 1):
         if re.search(rf"//\s*(FUNCTION|SYNTHETIC|STUB):\s*{match.MODULE}\s+0x0*{addr:x}\b", line, re.I):
             return f"{rel}:{n}"
-    return rel
+    return symbols.source_line(src, addr) if symbols.in_use() else rel
 
 
 def shown(b, kind):
@@ -865,7 +865,7 @@ def main(argv):
     only, only_names = match.parse_selectors(argv)
     files = {Path(a).resolve() for a in argv if a.endswith((".c", ".cpp"))}
     # every TU with a FUNCTION is compiled: the mangled-name map needs them all
-    srcs = [src for src in sources() if re.search(r"//\s*(FUNCTION|SYNTHETIC):", src.read_text(errors="ignore"))]
+    srcs = [src for src in sources() if symbols.in_use() or re.search(r"//\s*(FUNCTION|SYNTHETIC):", src.read_text(errors="ignore"))]
     match.compile_all(srcs)
     tus = []
     for src in srcs:

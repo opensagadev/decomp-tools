@@ -137,3 +137,35 @@ def data_types(obj):
                 at += 2 + n
             at = (end + 3) & ~3
     return out
+
+
+def _debug_parts(obj):
+    """[(section, subsection kind, start, end)] of the CodeView data that is not types."""
+    for s in obj.sections:
+        at = 4
+        while s.name == ".debug$S" and at + 8 <= len(s.content):
+            kind, length = struct.unpack_from("<II", s.content, at)
+            yield s, kind, at + 8, at + 8 + length
+            at = (at + 8 + length + 3) & ~3
+
+
+def source_lines(obj):
+    """{function symbol: (file as cl read it, line where its code starts)}."""
+    names, files, found = b"", {}, []
+    parts = list(_debug_parts(obj))
+    for s, kind, start, end in parts:
+        if kind == 0xF3:  # the file names
+            names = s.content[start:end]
+    for s, kind, start, end in parts:
+        if kind == 0xF4:  # the files, as offsets into those names
+            at = start
+            while at + 6 <= end:
+                name, size = struct.unpack_from("<IB", s.content, at)
+                files[at - start] = names[name:names.index(b"\0", name)].decode("utf-8", "replace")
+                at = (at + 6 + size + 3) & ~3
+        elif kind == 0xF2 and start + 24 <= end + 1:  # a function's lines
+            target = next((r.symbol for r in s.relocations if r.type == SECREL and r.address == start), None)
+            file, count = struct.unpack_from("<II", s.content, start + 12)
+            if target is not None and count:
+                found.append((target, file, struct.unpack_from("<I", s.content, start + 28)[0] & 0xffffff))
+    return {target: (files.get(file, ""), line) for target, file, line in found}

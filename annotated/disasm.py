@@ -15,6 +15,8 @@ import struct
 import sys
 
 import match
+import progress
+from annotated import symbols
 from vc8 import project
 
 
@@ -68,6 +70,8 @@ class Listing:
         rdata = next(s for s in self.pe.sections if s.Name.rstrip(b"\0") == b".rdata")
         self.rdata = range(self.base + rdata.VirtualAddress, self.base + rdata.VirtualAddress + rdata.Misc_VirtualSize)
         self.sizes, self.names = project.game.known()
+        if symbols.kept_file():
+            self.names |= {a: name for _, a, _, name in progress.marks() if name}
         for f in match.SRC.glob("**/*.c*"):
             for m in re.finditer(rf"//\s*FUNCTION:\s*{match.MODULE}\s+0x([0-9a-fA-F]+)\n(?:\s*//.*\n)*\s*([^\n{{;]+)", f.read_text()):
                 self.names[int(m[1], 16)] = m[2].strip()

@@ -1,6 +1,7 @@
 """The symbol map of a game: one row per function and variable, `address,symbol,size,ctype`, sorted by address.
 
-A name is the linker's. `UNIT:NAME` is the copy of a file-local name that the source file UNIT has.
+A name is the linker's. `UNIT:NAME` is the copy of a file-local name that the source file UNIT has. A fifth column, `unit`,
+is there in a game that keeps no addresses in its source: the file a name with external linkage is defined in.
 """
 import bisect
 from collections import defaultdict
@@ -12,6 +13,7 @@ import re
 from compare.coverage import covered_bytes, number
 
 FIELDS = ("address", "symbol", "size", "ctype")
+WITH_UNIT = (*FIELDS, "unit")
 
 
 def source_name(symbol):
@@ -19,15 +21,15 @@ def source_name(symbol):
     return symbol[1:].split("@")[0] if symbol.startswith("?") else symbol.lstrip("_").split("@")[0]
 
 
-def load(path):
-    """The rows of a symbol map, checked. An address of None is a function that the original only has inlined."""
+def load(path, units=False):
+    """The rows of a symbol map, checked; units: it may have the fifth column. An address of None is a function that the original only has inlined."""
     path = Path(path)
     with path.open(newline="") as stream:
         reader = csv.DictReader((line for line in stream
                                  if line.strip() and not line.lstrip().startswith(("#", "//"))),
                                 skipinitialspace=True)
         reader.fieldnames = [name.strip() for name in (reader.fieldnames or [])]
-        if tuple(reader.fieldnames) != FIELDS:
+        if tuple(reader.fieldnames) not in ((FIELDS, WITH_UNIT) if units else (FIELDS,)):
             raise ValueError(f"{path}: required columns: {', '.join(FIELDS)}")
         records, keys = [], set()
         for line, row in enumerate(reader, 2):
@@ -389,6 +391,7 @@ class Map:
     def __init__(self, rows):
         self.rows = rows
         self.at, self.copies = defaultdict(set), defaultdict(set)
+        self.unit = {row["symbol"]: row["unit"] for row in rows if row.get("unit")}
         self.sized = {(row["address"], row["symbol"]) for row in rows if row["size"]}
         for row in rows:
             unit, _, name = row["symbol"].rpartition(":")
@@ -413,8 +416,8 @@ class Map:
 
     def owners(self, units):
         """{external function: the unit it counts for}, from units: {unit: [(name, static)]} of the functions each defines.
-        A header's function is compiled into every unit that uses it, and the linker keeps one. The unit it came from has
-        the code beside it."""
+        A header's function is compiled into every unit that uses it, and the linker keeps one. The unit it came from is
+        the one its row names, or else the one that has the code beside it."""
         where, alone = defaultdict(set), []
         for unit, functions in units.items():
             for name, static in functions:
@@ -427,6 +430,9 @@ class Map:
         for name, candidates in where.items():
             if len(candidates) == 1:
                 out[name] = next(iter(candidates))
+                continue
+            if self.unit.get(name) in candidates:
+                out[name] = self.unit[name]
                 continue
             address = min(self.at[name])
             near = [(abs(a - address), unit) for a, unit in _around(alone, address, candidates)]
@@ -465,9 +471,14 @@ def problems(rows):
     return out
 
 
+def unit_of(row):
+    """The source file of a row, or "": then no file of ours defines it."""
+    return row["symbol"].rpartition(":")[0] or row.get("unit") or ""
+
+
 def differences(rows, wanted):
     """[(address, symbol, what is wrong)] in rows, where wanted is what they should be."""
-    have, want = ({(r["address"], r["symbol"]): r["size"] for r in some} for some in (rows, wanted))
+    have, want = ({(r["address"], r["symbol"]): (r["size"], unit_of(r)) for r in some} for some in (rows, wanted))
     moved = defaultdict(set)
     for address, symbol in have:
         moved[symbol].add(address)
@@ -479,8 +490,10 @@ def differences(rows, wanted):
             out.append((*key, f"the file has it at {old}" if old else "the file has no row for it"))
         elif key not in want:
             out.append((*key, "src/ does not give this name to this address"))
-        elif have[key] != want[key]:
-            out.append((*key, f"has {want[key] or 'no known'} bytes, the file says {have[key] or 'none'}"))
+        elif have[key][0] != want[key][0]:
+            out.append((*key, f"has {want[key][0] or 'no known'} bytes, the file says {have[key][0] or 'none'}"))
+        elif have[key][1] != want[key][1]:
+            out.append((*key, f"is defined in {want[key][1] or 'no file'}, the file says {have[key][1] or 'none'}"))
     return out
 
 
@@ -489,6 +502,7 @@ def write(path, rows):
     part = path.with_name(f"{path.name}.{os.getpid()}")
     with part.open("w", newline="") as stream:
         out = csv.writer(stream, lineterminator="\n")
-        out.writerow(FIELDS)
-        out.writerows((f"{r['address']:#010x}", r["symbol"], r["size"] or "", r["ctype"]) for r in rows)
+        fields = WITH_UNIT if any("unit" in r for r in rows) else FIELDS
+        out.writerow(fields)
+        out.writerows((f"{r['address']:#010x}", r["symbol"], r["size"] or "", *(r.get(f) or "" for f in fields[3:])) for r in rows)
     os.replace(part, path)
