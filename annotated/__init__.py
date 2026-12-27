@@ -21,6 +21,7 @@ address. counting.py does the counting, and the tools here read from it:
     GAME_FOLDER                 the folder in src/ for a function that nothing places
     AFTERWARDS                  what is left to do when every function matches; may be empty
     REFERENCE                   may be missing: the folder with the checkouts of saga-pc and saga (reference.py), else ref/
+    TOOLCHAIN                   may be missing: the folder with the compiler, from the checkout, else toolchain
     METHOD, FOUND_BY, WEAK      {address: how its name was found}, {how: that in words}, and the ways that only hint
 """
 import importlib

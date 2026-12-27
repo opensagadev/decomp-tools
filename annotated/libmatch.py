@@ -1,6 +1,6 @@
 """The library functions in the original: which function of which .lib stands at which address.
 
-    libmatch [--rest]                  the C and C++ runtime and the DirectX SDK's libraries in toolchain/
+    libmatch [--rest]                  the C and C++ runtime and the DirectX SDK's libraries of the toolchain
     libmatch --library FILE.lib ...    these as well, looked up before those
 
 Prints the address, the size, the object in its library and the symbol of each, then how much of the code outside the game's

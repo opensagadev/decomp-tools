@@ -181,7 +181,7 @@ def load(refresh=False):
             if a not in funcs or funcs[a][0] != n:
                 sized[a] = n
         progress.SIZES.write_text("# addr\tsize  (annotated functions whose size ghidra lacks or has wrong; 0: a start of "
-                                  "ghidra's inside a matched function. make refresh writes this where orig/ has the exe)\n" +
+                                  "ghidra's inside a matched function. make refresh writes this with the original at hand)\n" +
                                   "".join(f"{a:08x}\t{sized[a]}\n" for a in sorted(sized)))
     else:
         sized = read_sizes()
@@ -194,7 +194,7 @@ def load(refresh=False):
         if unsized:
             sys.exit(f"progress: {len(unsized)} annotated functions have no size in "
                      f"{progress.SIZES.relative_to(progress.ROOT)} or the manifest (first {unsized[0]:08x}); "
-                     "run make refresh where orig/ has the exe and commit it")
+                     "run make refresh with the original at hand and commit it")
         sized.update((a, man[a]) for a in missing)
         # matched since the last refresh: it is at least as long as its
         # shortest manifest entry, and a start of ghidra's inside that is no
@@ -404,7 +404,7 @@ def refresh_fuzzy(funcs):
             sha.setdefault(f, hashlib.sha1((progress.ROOT / f).read_bytes()).hexdigest())
             rows.append(f"{a:08x}\t{scores[a]}\t{f}\t{sha[f]}\n")
     progress.FUZZY.write_text("# addr\tpct\tfile\tsha1 of file  (stub scores; make refresh writes this "
-                              "where orig/ has the exe and VC8)\n" + "".join(rows))
+                              "with the original at hand and VC8)\n" + "".join(rows))
 
 
 def fuzzy_scores(stale=False):
@@ -465,5 +465,5 @@ def start(argv, files):
         current = sum(1 for a in stubs if scored.get(a, (0, False))[1])
         never = sum(1 for a in stubs if a not in scored)
         print(f"stub scores: {current} current, {len(stubs) - current - never} from before their file last "
-              f"changed, {never} never scored (make refresh, where orig/ has the exe).")
+              f"changed, {never} never scored (make refresh, with the original at hand).")
     return funcs, lib, names, state, total, by, pct
