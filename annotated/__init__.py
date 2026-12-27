@@ -20,6 +20,7 @@ address. counting.py does the counting, and the tools here read from it:
     UNPROVEN                    what a source file's name ends with while nothing proves the name; may be empty
     GAME_FOLDER                 the folder in src/ for a function that nothing places
     AFTERWARDS                  what is left to do when every function matches; may be empty
+    REFERENCE                   may be missing: the folder with the checkouts of saga-pc and saga (reference.py), else ref/
     METHOD, FOUND_BY, WEAK      {address: how its name was found}, {how: that in words}, and the ways that only hint
 """
 import importlib

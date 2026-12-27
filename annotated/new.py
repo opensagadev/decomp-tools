@@ -381,7 +381,7 @@ def main(argv):
     hits_pc = saga.find_pc(name) if name else []
     hits = hits_pc or (saga.find(name) if name else [])
     tree = "saga-pc" if hits_pc else "saga"
-    saga_path = str((ROOT / hits[0][0]).relative_to(saga.SAGA_PC if hits_pc else saga.SAGA)) if hits else None
+    saga_path = str((ROOT / hits[0][0]).resolve().relative_to(saga.SAGA_PC if hits_pc else saga.SAGA)) if hits else None
 
     path, why = choose_file(addr, name or "", saga_path, done, anchors())
     rel = path.relative_to(ROOT)

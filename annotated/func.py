@@ -34,13 +34,12 @@ import time
 from pathlib import Path
 
 import progress
+from annotated import reference
 
 ROOT = progress.ROOT
 NAME = Path(sys.argv[0]).name
-MAIN = Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT,
-                           capture_output=True, text=True).stdout.strip() or ROOT / ".git").parent
-SAGA_PC = next((p for p in (Path(os.environ.get("SAGA_PC", ROOT / "ref/saga-pc")), MAIN / "ref/saga-pc") if (p / "src").exists()),
-               ROOT / "ref/saga-pc")
+MAIN = reference.MAIN
+SAGA_PC = reference.SAGA_PC
 MARK = re.compile(r"^// (FUNCTION|STUB|SYNTHETIC): " + progress.MODULE + r" 0x([0-9a-fA-F]+)")
 
 
@@ -203,9 +202,9 @@ def twin(r):
         return (f"{r['saga_pc_twin']}, ratio {r['ratio']}: VC8's own STL. Do not write the body: one explicit "
                 f'instantiation matches ("VC8\'s own STL" in {progress.COMPILER_NOTES}/inlining-and-tu.md)')
     if not m:
-        return f"{decl} in ref/saga-pc/{src}, ratio {r['ratio']}: an operator"
+        return f"{decl} in {reference.shown(SAGA_PC / src)}, ratio {r['ratio']}: an operator"
     name = m[1]
-    head = f"{name} in ref/saga-pc/{src}, ratio {r['ratio']}"
+    head = f"{name} in {reference.shown(SAGA_PC / src)}, ratio {r['ratio']}"
     if float(r["ratio"]) < 0.7:
         return head + " (too far off to print)"
     path, (owner, _, last) = SAGA_PC / src, name.rpartition("::")
@@ -220,7 +219,7 @@ def twin(r):
                 lines = text.splitlines()
                 lines[:text[:at.start()].count("\n")] = [""] * text[:at.start()].count("\n")
                 if found := list(definitions(lines, short)):
-                    head = f"{name} in ref/saga-pc/{path.relative_to(SAGA_PC)}, ratio {r['ratio']}"
+                    head = f"{name} in {reference.shown(path)}, ratio {r['ratio']}"
                     break
         else:
             return head + ": body not found, grep the file"

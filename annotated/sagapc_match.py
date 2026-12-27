@@ -2,18 +2,18 @@
 
     sagapc_match [-o hits.tsv] [--names]
 
-saga-pc (ref/saga-pc: TCS PC, same engine, VC8 SP1) names and sources nearly all of its functions. This compiles each
+saga-pc (TCS PC, same engine, VC8 SP1) names and sources nearly all of its functions. This compiles each
 of its units with its own flags (/O2 /Gy /GS /MT) into build/sagapc/, then tests every function against manifest.tsv
 with manifest.check(): the same test CI runs on src/. A hit at an address means saga-pc's source compiles to our
 original's bytes there, relocations masked: a name, a source and a free match.
 
 Masked relocations hide what a function calls, so a few-byte wrapper can hit many addresses. Each hit says how unique
 it is and whether the callees agree: every call target we already have a name for must be the same function saga-pc
-calls. Some saga-pc names are its own guesses: "in saga" means the name is also in ref/saga (TCS Android, built with
+calls. Some saga-pc names are its own guesses: "in saga" means the name is also in saga (TCS Android, built with
 symbols), so it is real. Prints counts; -o writes one line per hit.
 
 --names, in a game whose tools/progress.py has SAGAPC_NAMES, rewrites that file: for every address without a name
-checked by hand whose saga-pc hit is unique and agrees, the name, as method saga-pc (also in ref/saga: real) or
+checked by hand whose saga-pc hit is unique and agrees, the name, as method saga-pc (also in saga: real) or
 saga-pc-guess (saga-pc's own: a hint). Wrong one? List the address in rejected.txt (dropped here too) or give the right
 name in confirmed.txt (it always wins).
 """
@@ -31,11 +31,12 @@ from pathlib import Path
 import manifest
 import match
 import progress
+from annotated import reference
 
 ROOT = match.ROOT
-SAGA = Path(os.environ.get("SAGA_PC", ROOT / "ref/saga-pc"))
+SAGA = reference.SAGA_PC
 OUT = match.BUILD / "sagapc"
-FLAGS = ["/nologo", "/c", "/O2", "/Gy", "/GS", "/MT"]  # ref/saga-pc/Makefile CXXFLAGS
+FLAGS = ["/nologo", "/c", "/O2", "/Gy", "/GS", "/MT"]  # saga-pc's Makefile CXXFLAGS
 ILT = progress.THUNKS  # incremental-link thunks: calls go through these
 
 
@@ -150,7 +151,7 @@ def main(argv):
             if unique and agree and a not in ours_by_hand and a not in lib and a not in rejected:
                 out[a] = (short(name), "saga-pc" if real else "saga-pc-guess")
         with open(progress.SAGAPC_NAMES, "w") as f:
-            f.write("# written by tools/decomp.py sagapc_match --names: saga-pc (also in ref/saga) or "
+            f.write("# written by tools/decomp.py sagapc_match --names: saga-pc (also in saga) or "
                     "saga-pc-guess (a hint); a name in confirmed.txt wins\n")
             w = csv.writer(f, lineterminator="\n")  # templates and operators keep their full signature: quoted
             w.writerow(["pc_addr", "name", "method"])
