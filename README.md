@@ -7,6 +7,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 |---|---|---|
 | `vc8/` | games built with Visual C++ 2005 | tools that look at one function and change it |
 | `annotated/` | games built with Visual C++ 2005 whose source marks each function with its address | tools that show the original's code, say how close ours is, and search for a source text that matches |
+| `mapped/` | games built with Visual C++ 2005 that keep their addresses in one file, `config/symbols.csv` | tools that look at the whole program: its data, its link, and the bytes nobody has named |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
 | `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `libmatch.py`: finds the functions of static libraries in the original; `archive.py` reads those libraries. `recorded.py`: hashes of the original, so that matches can be checked where it is missing, as in CI. `units.py`: where the original's source files start in its code. `layout.py`: how much of a linked program stands where the original has it. `resources.py`: the icons and other resources, read, and written as the original's build did. `elf.py`: which functions of an i386 Android library are byte for byte the original's, and for one that only uses the wrong variable, string or call, what each side uses. `samples.py`: small synthetic objects and programs for tests |
@@ -46,6 +47,15 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `twindiff` | where saga-pc's compiled version of a function differs from this game's original |
 | `committed` | how close the committed text of a function comes |
 
+| `mapped/` tool | does |
+|---|---|
+| `datadiff` | why a table or a global differs, slot by slot: a missing callback, another pointer, a number, too few entries |
+| `unmapped` | what kind of byte each one is that the symbol map does not cover; writes the rows that the original proves; checks the names of strings and constants |
+| `unitmap` | one row per source file of the original, and how much of its code is in the right file of ours |
+| `linkorder` | our objects in the original's link order, and the members of each static library |
+
+`mapped/symbols.py` reads `config/symbols.csv` and counts what it covers.
+
 | `source/` tool | does |
 |---|---|
 | `oddscan` | counts forms a hand-written source would not have: pragmas, `goto`, casts through integers, magic numbers |
@@ -78,7 +88,10 @@ sys.exit(vc8.run(MyGame()))
 A game that writes `// FUNCTION: MODULE 0xADDRESS` above its functions derives from `annotated.game.Game` instead, which
 has all these methods, and calls `annotated.run`. `annotated/game.py` lists the modules it needs from the game.
 
-Its `make match` is `annotated/matching.py`, which compiles the source and compares each function, and
+A game with a symbol map derives from `mapped.game.Game` and calls `mapped.run`. `mapped/game.py` lists the files it
+keeps and what it has to say about the original's link.
+
+The `make match` of a game with annotations is `annotated/matching.py`, which compiles the source and compares each function, and
 `annotated/relocations.py`, which checks every address, constant and initial value that a byte comparison has to leave
 out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them. `annotated/func.py` puts the
 steps of matching one function behind one command, and the game's `tools/progress.py` holds what the tools need to know
