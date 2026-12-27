@@ -89,8 +89,13 @@ class Judge:
         workdir.mkdir(parents=True, exist_ok=True)
         copy, obj, listing = workdir / src.name, workdir / "out.obj", workdir / "out.cod"
         copy.write_text(text[:start] + code + text[end:])
+        whole, part = copy, src
+        while (including := match.including(part)) is not None:  # compiled with the files that include it
+            whole = workdir / including.name
+            whole.write_text(re.sub(rf'(#[ \t]*include[ \t]*")[^"\n]*?{re.escape(part.name)}"', rf'\g<1>{part.name}"', including.read_text()))
+            part = including
         obj.unlink(missing_ok=True)
-        r = cl(src, copy, *(() if symbol else ("/FAsc", f"/FaZ:{listing}")), f"/FoZ:{obj}")
+        r = cl(match.unit(src), whole, *(() if symbol else ("/FAsc", f"/FaZ:{listing}")), f"/FoZ:{obj}")
         if r.returncode or not obj.is_file():
             errors = [l.split(" : ", 1)[-1].strip() for l in (r.stdout + r.stderr).splitlines() if " error " in l]
             return {"error": "compile: " + "; ".join(errors[:3])[:500]}
