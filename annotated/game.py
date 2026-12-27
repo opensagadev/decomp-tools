@@ -181,6 +181,10 @@ class Game(project.Game):
         """({addr: bytes}, {addr: name}) of the original's functions, for a listing. A game adds its own names."""
         return listed(next(path for path in self.listings if path.exists()))
 
+    def vendored_units(self):
+        """Every unit below `vendored`."""
+        return sorted(p for folder in self.vendored for p in (self.root / folder).rglob("*") if p.suffix in (".c", ".cpp"))
+
     def analysis_flags(self):
         """compile_flags.txt, paths made absolute.
 

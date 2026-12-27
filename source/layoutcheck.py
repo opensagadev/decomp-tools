@@ -183,12 +183,9 @@ def record_state(record, lines):
 
 def configurations(rel):
     """Language flag lists for one source file (each also run as a Debug build)."""
-    c = ["-x", "c", "-std=c89"]
-    cxx = ["-x", "c++", "-std=c++98", "-fdelayed-template-parsing"]
-    if rel.endswith(".h"):
-        bases = [c, cxx]
-    else:
-        bases = [GAME.analysis_language(rel)]
+    # A header may be for either language: take it as each unit beside it would.
+    names = [rel[:-2] + ".c", rel[:-2] + ".cpp"] if rel.endswith(".h") else [rel]
+    bases = [GAME.analysis_language(name) for name in names]
     result = []
     for base in bases:
         result.append(base)
@@ -296,7 +293,8 @@ class Analyzer:
         for child in children:
             if child.kind == K.FIELD_DECL:
                 decl = self.record_of_type(child.type)
-                if decl is not None and decl.is_definition() and self.encloses(record, decl):
+                # Read as C, a C++ class can contain itself.
+                if decl is not None and decl.is_definition() and self.encloses(record, decl) and not self.same(record, decl):
                     inline.append(decl)
 
         def expect(line, text, what):
@@ -668,10 +666,9 @@ def check_file(rel, facts_list, lines):
 
 def candidate_files(root=ROOT):
     files = []
-    for path in sorted((root / "src").rglob("*")):
-        if path.suffix in SOURCE_SUFFIXES and path.is_file():
-            if HAS_COMMENTS.search(path.read_text(encoding="utf-8", errors="replace")):
-                files.append(path.relative_to(root).as_posix())
+    for path in project.source_files(root, SOURCE_SUFFIXES):
+        if HAS_COMMENTS.search(path.read_text(encoding="utf-8", errors="replace")):
+            files.append(path.relative_to(root).as_posix())
     return files
 
 
@@ -700,8 +697,7 @@ def run_check(files, jobs):
 
 
 def all_sources(root=ROOT):
-    return sorted(p.relative_to(root).as_posix() for p in (root / "src").rglob("*")
-                  if p.suffix in SOURCE_SUFFIXES and p.is_file())
+    return [p.relative_to(root).as_posix() for p in project.source_files(root, SOURCE_SUFFIXES)]
 
 
 def parse_target(target):

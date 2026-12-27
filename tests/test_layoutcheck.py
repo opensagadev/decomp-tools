@@ -156,6 +156,11 @@ class LayoutTest(unittest.TestCase):
     def errors(self, text):
         return layoutcheck.check_file("layout.h", [self.facts(text)], text.splitlines())
 
+    def test_a_record_that_contains_itself_ends(self):
+        # What clang makes of a C++ class read as C.
+        text = "struct A { struct A(int x); int size; struct A a; };\n"
+        self.assertTrue(layoutcheck.analyze(ROOT / "src/broken.h", FLAGS, text=text)["errors"])
+
     def test_converted_header_passes(self):
         self.assertEqual(self.errors(CONVERTED), [])
 

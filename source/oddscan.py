@@ -853,7 +853,7 @@ def multi_declaration(statement, frame_kind="file"):
 
 
 def source_paths(root=ROOT):
-    src = sorted(p for p in (root / "src").rglob("*") if p.is_file() and p.suffix in SUFFIXES)
+    src = project.source_files(root, SUFFIXES)
     vendored = sorted(p for folder in GAME.vendored for p in (root / folder).rglob("*")
                       if p.is_file() and p.suffix in SUFFIXES)
     return src, vendored

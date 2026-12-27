@@ -838,11 +838,10 @@ def src_macros():
     """Macro name -> `file:line` of its first definition in src/ (a cast in the body of any other macro
     is not a src/ cast)."""
     names = {}
-    for path in sorted((ROOT / "src").rglob("*")):
-        if path.suffix in (".c", ".cpp", ".h", ".inc"):
-            text = path.read_bytes().decode("latin-1")
-            for match in DEFINE.finditer(text):
-                names.setdefault(match.group(1), f"{relative(path)}:{text.count(chr(10), 0, match.start()) + 1}")
+    for path in project.source_files(ROOT, (".c", ".cpp", ".h", ".inc")):
+        text = path.read_bytes().decode("latin-1")
+        for match in DEFINE.finditer(text):
+            names.setdefault(match.group(1), f"{relative(path)}:{text.count(chr(10), 0, match.start()) + 1}")
     return names
 
 

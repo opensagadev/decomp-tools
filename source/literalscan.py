@@ -297,7 +297,7 @@ def load_keep(path=KEEP):
 
 
 def scan(root=ROOT, keep=None):
-    paths = sorted(p for p in (root / "src").rglob("*") if p.is_file() and p.suffix in SUFFIXES)
+    paths = project.source_files(root, SUFFIXES)
     sources = [Source(p.relative_to(root).as_posix(), p.read_text(encoding="latin-1")) for p in paths]
     keep = load_keep() if keep is None else keep
     kept = {(row["file"], row["name"]) for row in keep}
