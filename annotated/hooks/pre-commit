@@ -39,7 +39,8 @@ done
 
 # 2. match
 srcs=$(printf '%s\n' $code | grep -E '\.(c|cpp)$' || true)
-VC8=${VC8:-toolchain/msvc8}
+[ -d build/tools ] && chain=build/tools || chain=toolchain
+VC8=${VC8:-$chain/msvc8}
 if [ -n "$code" ] && [ -f "$VC8/bin/cl.exe" ]; then
   printf '%s\n' $code | grep -qE '\.h$' && srcs=""     # header changed: check every TU
   mkdir -p build

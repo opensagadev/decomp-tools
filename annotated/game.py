@@ -17,7 +17,7 @@ import match
 import reloccheck
 from vc8 import coff, diffclass, project
 
-# the environment variables that say where a part of the toolchain is, and its folder without them
+# the environment variables that say where a part of the toolchain is, and its folder in a compile_flags.txt
 KITS = {"WINSDK6": "toolchain/msvc8/PlatformSDK", "VC8": "toolchain/msvc8", "DXSDK": "toolchain/dxsdk"}
 
 PAD = b"\xcc\x90"

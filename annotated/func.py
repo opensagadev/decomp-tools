@@ -46,13 +46,13 @@ MARK = re.compile(r"^// (FUNCTION|STUB|SYNTHETIC): " + progress.MODULE + r" 0x([
 def env(exe):
     """A worktree has no toolchain and no exe of its own: use the main checkout's."""
     out = dict(os.environ, NO_COLOR="1", SAGA_PC=str(SAGA_PC))
-    chain = MAIN / "toolchain"
-    for name, own, there in (("EXE", exe, MAIN / exe),
-                             ("VC8", "toolchain/msvc8", chain / "msvc8"),
-                             ("WINSDK6", "toolchain/msvc8/PlatformSDK", chain / "msvc8/PlatformSDK"),
-                             ("DXSDK", "toolchain/dxsdk", chain / "dxsdk")):
-        if not Path(out.get(name) or ROOT / own).exists() and there.exists():
-            out[name] = str(there)
+    tools = getattr(progress, "TOOLCHAIN", "toolchain")
+    for name, own in (("EXE", exe), ("VC8", f"{tools}/msvc8"), ("WINSDK6", f"{tools}/msvc8/PlatformSDK"),
+                      ("DXSDK", f"{tools}/dxsdk")):
+        if not Path(out.get(name) or ROOT / own).exists() and (MAIN / own).exists():
+            out[name] = str(MAIN / own)
+    if (MAIN / tools / "bin").is_dir():  # wibo, in a game whose make setup installs it
+        out["PATH"] = f"{out['PATH']}{os.pathsep}{MAIN / tools / 'bin'}"
     return out
 
 
