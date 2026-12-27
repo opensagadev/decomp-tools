@@ -1,7 +1,7 @@
 """Source-shape rewrites for one function, located with libclang.
 
 Written for saga-pc (https://github.com/opensagadev/saga-pc) and extended in lb1
-(https://github.com/wasdhjklxyz/lb1), both GPL-3.0. How clang is told what to parse
+(https://github.com/opensagadev/lb1), both GPL-3.0. How clang is told what to parse
 comes from the repository that uses it (project.py).
 
 The Android sources were shaped until clang reproduced its output. Clang

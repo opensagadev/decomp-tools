@@ -1,7 +1,7 @@
 """Random source mutations of one function for a permuter, located with libclang.
 
 Written for saga-pc (https://github.com/opensagadev/saga-pc) and extended in lb1
-(https://github.com/wasdhjklxyz/lb1), both GPL-3.0. Function takes `offset`, a byte
+(https://github.com/opensagadev/lb1), both GPL-3.0. Function takes `offset`, a byte
 offset inside the wanted definition, to choose one of several same-named methods.
 
 Every mutation is a `Site`: a set of text edits on the current unit text plus

@@ -153,4 +153,4 @@ The tests need neither the compiler nor a game.
 ## Credit
 
 Written for [saga-pc](https://github.com/opensagadev/saga-pc) and extended in
-[lb1](https://github.com/wasdhjklxyz/lb1). GPL-3.0, like both.
+[lb1](https://github.com/opensagadev/lb1). GPL-3.0, like both.
