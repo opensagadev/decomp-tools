@@ -27,7 +27,7 @@ import vc8
 
 TOOLS = ("brief", "committed", "disasm", "fuzzy", "ghidra_known", "ghidra_status", "libmatch", "like", "linkmap", "linkstat",
          "namecheck", "new", "permute", "protos", "saga", "sagapc_match", "short", "siblings", "spell", "statics",
-         "targets", "tiny", "twindiff", "twinmap")
+         "targets", "tiny", "twindiff", "twinmap", "units")
 
 
 def run(game, argv=None):
