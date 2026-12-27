@@ -285,8 +285,8 @@ class Game(project.Game):
         return hints(self._bytes(function, len(code)), function.address, code, relocs, self.original.names)
 
     def variants(self, function, given):
-        from . import spell
-        _, texts, said = spell.variants(given, function.unit.read_text(encoding="latin-1"), function.address)
+        from . import marked, spell
+        _, texts, said = spell.variants(given, marked.read(function.unit, encoding="latin-1"), function.address)
 
         def score(text):
             def judge(obj):

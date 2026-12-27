@@ -13,16 +13,20 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
+import threading
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import match
-from . import brief, new
+from . import brief, marked, new
 
 ROOT = match.ROOT
 PE = match.open_exe()
 MOST = 64  # bytes
 LOG = os.environ.get("TINY_LOG")
+WRITING = threading.Lock()  # one file at a time into the symbol file
 BASE = PE.OPTIONAL_HEADER.ImageBase
 
 
@@ -243,32 +247,37 @@ def write(addr, size, text, cpp):
     return None, reason
 
 
-def verify(path):
-    """(addresses that differ, compile errors' line numbers, whether it gave a result)"""
+def verify(path, new_rows):
+    """(addresses that differ, whether all of the file is right), with these rows that the symbol file does not have
+    yet"""
     rel = str(path.relative_to(ROOT))
-    ok, errs = compiles(path)
-    if not ok:
-        if LOG:
-            with open(LOG, "a") as f:
-                f.write("".join(l + "\n" for l in errs[:20]))
-        return set(), {int(m[1]) for e in errs if (m := re.search(re.escape(path.name) + r"\((\d+)\)", e))}, False
-    r = subprocess.run([sys.executable, "tools/manifest.py", "verify", "-s", rel], cwd=ROOT, capture_output=True, text=True)
+    with tempfile.TemporaryDirectory() as folder:
+        env = dict(os.environ)
+        if new_rows:
+            marked.add(new_rows, to=Path(folder) / "symbols.csv")
+            env["SYMBOLS"] = str(Path(folder) / "symbols.csv")
+        r = subprocess.run([sys.executable, "tools/manifest.py", "verify", "-s", rel], cwd=ROOT, env=env, capture_output=True, text=True)
     out = r.stdout + r.stderr
     if LOG:
         with open(LOG, "a") as f:
             f.write("".join(l + "\n" for l in out.splitlines() if re.match(r"DIFF|BAD|LAYOUT|LINT", l)))
-    return {int(a, 16) for a in re.findall(r"^(?:DIFF|BAD|LAYOUT)\s+(?:0x)?([0-9a-f]{6,8})", out, re.M)}, set(), r.returncode == 0
+    return {int(a, 16) for a in re.findall(r"^(?:DIFF|BAD|LAYOUT)\s+(?:0x)?([0-9a-f]{6,8})", out, re.M)}, r.returncode == 0
 
 
 def compiles(path):
+    """(whether it does, the line numbers of the errors)"""
     obj = ROOT / f"build/tiny-{path.stem}-{abs(hash(str(path))):x}.obj"
     r = match.cl(path, f"/FoZ:{obj}")
     obj.unlink(missing_ok=True)
-    return r.returncode == 0, [l for l in (r.stdout + r.stderr).splitlines() if " error " in l]
+    errs = [l for l in (r.stdout + r.stderr).splitlines() if " error " in l]
+    if errs and LOG:
+        with open(LOG, "a") as f:
+            f.write("".join(l + "\n" for l in errs[:20]))
+    return r.returncode == 0, {int(m[1]) for e in errs if (m := re.search(re.escape(path.name) + r"\((\d+)\)", e))}
 
 
 def one_file(path, rows):
-    before = path.read_text()
+    before = marked.read(path)
     blocks, why = {}, Counter()
     for addr, size in rows:
         block, reason = write(addr, size, before + "\n".join(blocks.values()), path.suffix == ".cpp")
@@ -277,26 +286,31 @@ def one_file(path, rows):
         else:
             why[reason] += 1
     for _ in range(12):
-        path.write_text(before)
+        text = before
         for a in sorted(blocks):
-            new.insert(path, a, blocks[a])
+            text = new.placed(text, a, blocks[a])
+        marked.write(path, text)
         if not blocks:
             break
-        differ, errors, ok = verify(path)
-        if ok:
+        ok, errors = compiles(path)
+        new_rows, nameless = marked.rows(path, text) if ok else ([], [])
+        differ, ok = verify(path, new_rows) if ok else (set(), False)
+        if ok and not nameless:
+            with WRITING:
+                marked.add(new_rows)
             break
-        bad = {a for a in differ if a in blocks}
+        bad = {a for a in [*differ, *nameless] if a in blocks}
         if errors:  # the block an error line is in, or the last one before it
-            lines = path.read_text().splitlines()
+            lines = text.splitlines()
             for e in errors:
-                near = [int(m[1], 16) for l in lines[:e + 12] if (m := re.match(rf"// FUNCTION: {match.MODULE} (0x\w+)", l)) and int(m[1], 16) in blocks]
+                near = [int(m[1], 16) for i, l in enumerate(lines, 1) if marked.line(text, i) <= e + 12 and (m := re.match(rf"// FUNCTION: {match.MODULE} (0x\w+)", l)) and int(m[1], 16) in blocks]
                 bad |= set(near[-1:])
         if not bad:  # an old match broke, or nothing says which: halve
             bad = set(sorted(blocks)[len(blocks) // 2:])
         why["does not match"] += len(bad)
         blocks = {a: b for a, b in blocks.items() if a not in bad}
     else:
-        path.write_text(before)
+        marked.write(path, before)
         blocks = {}
     print(f"{len(blocks):4} written  {path.relative_to(ROOT)}  " + ", ".join(f"{n} {w}" for w, n in why.most_common()), flush=True)
     return len(blocks), sum(s for a, s in rows if a in blocks)
@@ -315,7 +329,7 @@ def main(args):
     if "--list" in args:
         n = Counter()
         for f in files:
-            text = (ROOT / f).read_text()
+            text = marked.read(ROOT / f)
             for a, s in by[f]:
                 block, reason = write(a, s, text, f.endswith(".cpp"))
                 n[reason or "written"] += 1

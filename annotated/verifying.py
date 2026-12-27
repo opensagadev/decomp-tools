@@ -291,7 +291,7 @@ def verify(argv, orig=None, found=None):
             ann += [(a, n, True) for a, n in unmatched]
         todo.append((src, ann))  # one without annotations is compiled too
     # what tools/progress.py counts by the symbol file has to be what this compares
-    checked = {a for _, ann in todo for a, _, _ in ann}
+    checked = {a for _, ann in todo for a, _, _ in ann} | {a for src, _ in todo for a, _ in match.annotations(src, stubs=True)}
     for address, (path, name) in sorted(symbols.placed().items()) if symbols.in_use() and not files and not other else ():
         if address not in checked:
             other += 1

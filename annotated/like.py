@@ -12,7 +12,7 @@ import pickle
 import re
 
 import match
-from . import game
+from . import game, marked
 from vc8 import whyline
 
 INDEX = match.BUILD / "like.pkl"
@@ -64,7 +64,7 @@ class Search:
         self.chars, self.code = index(self.original)
         self.where = {a: f for f in sorted(match.SRC.rglob("*")) if f.suffix in (".c", ".cpp")
                       for a in map(lambda m: int(m, 16), re.findall(rf"^// FUNCTION: {match.MODULE} 0x([0-9a-f]{{8}})",
-                                                                   f.read_text(encoding="latin-1"), re.M))}
+                                                                   marked.read(f, encoding="latin-1"), re.M))}
         self.addrs = sorted(a for a in self.where if a in self.code and a != addr)
         self.starts, text = [], []
         at = 0

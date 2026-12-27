@@ -17,7 +17,7 @@ import re
 
 import manifest
 import match
-from . import fuzzy, game
+from . import fuzzy, game, marked
 from vc8 import diffclass, whyline
 from vc8.reduced import body, cl, read_function
 
@@ -84,7 +84,7 @@ class Judge:
             match.annotations(src)
             match.annotations(src, stubs=True)
             self.sig.add(src)
-        text = text or src.read_text()
+        text = text or marked.read(src)
         start, _, end = span(text, addr)
         workdir.mkdir(parents=True, exist_ok=True)
         copy, obj, listing = workdir / src.name, workdir / "out.obj", workdir / "out.cod"

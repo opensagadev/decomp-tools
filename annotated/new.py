@@ -28,7 +28,7 @@ from pathlib import Path
 
 import match
 import progress
-from . import brief, saga
+from . import brief, marked, saga, symbols
 
 ROOT, SRC = match.ROOT, match.SRC
 NEAR = 0x4000                     # a neighbour this close is probably the same file
@@ -37,9 +37,15 @@ NEAR = 0x4000                     # a neighbour this close is probably the same 
 def annotated():
     out = {}
     for f in sorted(list(SRC.rglob("*.c")) + list(SRC.rglob("*.cpp"))):
-        for _, a in progress.ANNOT.findall(f.read_text(errors="ignore")):
+        for _, a in progress.ANNOT.findall(marked.read(f, errors="ignore")):
             out.setdefault(int(a, 16), f)
     return out
+
+
+def parked(addr):
+    """The file that holds this function's TODO, or None."""
+    todo = re.compile(rf"^[ \t]*// TODO {match.MODULE} 0x0*{addr:x}\b", re.M)
+    return next((f for f in sorted([*SRC.rglob("*.c"), *SRC.rglob("*.cpp")]) if todo.search(f.read_text(errors="ignore"))), None)
 
 
 def anchors():
@@ -136,17 +142,24 @@ COND_DEAD = re.compile(r"\s*#\s*if\s+0\b")
 
 
 def insert(path, addr, block):
-    """Insert block before the first annotated function with a higher address.
-    Never inside a preprocessor block: functions in an `#if 0` don't count
-    (they aren't compiled), and a higher one inside another conditional puts
-    the block before that conditional, so it is compiled like its neighbours."""
-    if not path.exists():
+    """Put block into the file, a new one if there is none; the file's text as marked.read() has it."""
+    if path.exists():
+        text = placed(marked.read(path), addr, block)
+    else:
         path.parent.mkdir(parents=True, exist_ok=True)
         head = [f"// {path.relative_to(SRC).as_posix()}: placed by tools/new.py; file name {'unproven' if progress.UNPROVEN else 'from saga-pc'}.",
                 "", f'#include "{rel_include(path, "nu2api/nucore/common.h")}"', "#include <stddef.h>", ""]
-        path.write_text("\n".join(head) + "\n" + block + "\n")
-        return
-    lines = path.read_text().splitlines()
+        text = "\n".join(head) + "\n" + block + "\n"
+    marked.write(path, text)
+    return text
+
+
+def placed(text, addr, block):
+    """The text with block before the first annotated function with a higher address.
+    Never inside a preprocessor block: functions in an `#if 0` don't count
+    (they aren't compiled), and a higher one inside another conditional puts
+    the block before that conditional, so it is compiled like its neighbours."""
+    lines = text.splitlines()
     at = len(lines)
     dead = []   # one entry per open conditional: is its current branch an `#if 0`?
     outer = 0   # line of the outermost open conditional
@@ -168,7 +181,7 @@ def insert(path, addr, block):
                 at -= 1
             break
     new = lines[:at] + ([""] if at and lines[at - 1].strip() else []) + block.splitlines() + [""] + lines[at:]
-    path.write_text("\n".join(new).rstrip("\n") + "\n")
+    return "\n".join(new).rstrip("\n") + "\n"
 
 
 def compiles(path):
@@ -335,6 +348,10 @@ def pick_random(kind):
     return a
 
 
+def named(addr):
+    return f"tools/decomp.py symbols --set 0x{addr:08x} LINKER_NAME"
+
+
 def main(argv):
     if any(a.startswith("-") for a in argv):
         sys.exit(__doc__)
@@ -350,6 +367,9 @@ def main(argv):
     if addr in done:
         print(f"{addr:08x} is already in {done[addr].relative_to(ROOT)}")
         print(f"  make match FUNC=0x{addr:08x}")
+        return
+    if symbols.kept_file() and (path := parked(addr)):
+        print(f"{path.relative_to(ROOT)} has a TODO for {addr:08x}. Finish it there, then: {named(addr)}")
         return
     names = dict(progress.load()[2])
     method = progress.METHOD.get(addr)
@@ -376,7 +396,7 @@ def main(argv):
         body = hits[0][2].strip()
         hint = f"// name is a pairing hint ({method}): verify\n" if weak else ""
         block = f"{hint}// from {tree} {saga_path}\n// FUNCTION: {match.MODULE} 0x{addr:08x}\n{body}"
-        insert(path, addr, block)
+        text = insert(path, addr, block)
         ok, errs = compiles(path)
         dep_list, fetched, tried = [], [], set()
         joined = lambda xs: "\n\n".join(xs)
@@ -396,29 +416,33 @@ def main(argv):
                 break
             old_text = (joined(dep_list) + "\n\n" if dep_list else "") + block
             dep_list = sorted(dep_list + add, key=rank)   # includes, then types, then the rest
-            text = path.read_text()
-            path.write_text(text.replace(old_text, joined(dep_list) + "\n\n" + block))
+            text = text.replace(old_text, joined(dep_list) + "\n\n" + block)
+            marked.write(path, text)
             ok, errs = compiles(path)
         deps = joined(dep_list)
         if fetched:
             print("pulled:  " + ", ".join(fetched))
         if not ok:
-            text = path.read_text()
             reason = (errs[0].split(" error ", 1)[-1] if errs else "compile failed")[:100]
-            parked = (f"// STUB: {match.MODULE} 0x{addr:08x}\n// does not compile yet: {reason}\n#if 0\n"
+            kind = "TODO" if symbols.kept_file() else "STUB:"  # without a linker name it has no row in a symbol file
+            aside = (f"// {kind} {match.MODULE} 0x{addr:08x}\n// does not compile yet: {reason}\n#if 0\n"
                       + (deps + "\n\n" if deps else "") + f"// from {tree} {saga_path}\n{body}\n#endif")
-            path.write_text(text.replace((deps + "\n\n" if deps else "") + block, parked))
-            print(f"{tree}:  {saga_path}  -> inserted, but it does not compile yet; parked in #if 0 as a STUB:")
+            marked.write(path, text.replace((deps + "\n\n" if deps else "") + block, aside))
+            print(f"{tree}:  {saga_path}  -> inserted, but it does not compile yet; parked in #if 0 as a {kind.rstrip(':')}:")
             for e in errs[:6]:
                 print("       " + e.split(str(SRC) + "/")[-1])
-            print("       declare the missing types/functions, remove the #if 0, set it back to // FUNCTION:")
+            print("       declare the missing types/functions, remove the #if 0, "
+                  + (f"then run {named(addr)}" if symbols.kept_file() else "set it back to // FUNCTION:"))
         else:
             print(f"{tree}:  {saga_path}  -> inserted and compiles; matching now")
+            if marked.record(path, text):
+                print(f"       the object has no such function (a static that nothing calls?). Once it has: {named(addr)}")
             matched = subprocess.run([sys.executable, str(ROOT / "tools/match.py"), "-v", f"0x{addr:08x}"]).returncode == 0
     else:
         sig = full or f"FUN_{addr:08x}"
         insert(path, addr, f"// TODO {match.MODULE} 0x{addr:08x}  {sig}\n"
-                           f"// write it here, then put // FUNCTION: {match.MODULE} 0x{addr:08x} above it")
+                           + (f"// write it here, then run {named(addr)}" if symbols.kept_file() else
+                              f"// write it here, then put // FUNCTION: {match.MODULE} 0x{addr:08x} above it"))
         print("saga:  no body in saga-pc or saga; added a TODO with the name")
     print()
     subprocess.run([sys.executable, str(ROOT / "tools/decomp.py"), "disasm", f"0x{addr:08x}"])

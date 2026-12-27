@@ -119,10 +119,13 @@ def asked_for(path, line):
 def annotations(path, stubs=False):
     """[(addr, 'Class::name' or 'name')] in file order (STUBs instead, if asked): from the symbol file if one is in use
     (annotated/symbols.py), else from the comments."""
-    if stubs or not symbols.in_use():
+    if not symbols.in_use():
         return commented(path, stubs)
+    from . import results
     out = []
     for addr, name, _, shown in symbols.functions(path):
+        if (addr in results.unfinished()) != stubs:
+            continue
         out.append((addr, name))
         SIG[(path, addr)] = symbols.Exact(shown)
     return out

@@ -69,11 +69,12 @@ def sources():
 @lru_cache(maxsize=None)
 def marks():
     """[(kind, address, repo path of the file, name or None)] of every function src/ has: its annotations and, in a game
-    that keeps one, the rows of its symbol file (annotated/symbols.py)."""
-    from annotated import symbols
+    that keeps one, the rows of its symbol file (annotated/symbols.py). Those that its matching.json has as not exact are
+    STUBs (annotated/results.py)."""
+    from annotated import results, symbols
     out = [(kind, int(a, 16), path, None) for path, text in sources() for kind, a in ANNOT.findall(text)]
     if symbols.kept_file():
-        out += [("FUNCTION", a, path, msvc_short(name) or name) for a, (path, name) in symbols.placed().items()]
+        out += [("STUB" if a in results.unfinished() else "FUNCTION", a, path, msvc_short(name) or name) for a, (path, name) in symbols.placed().items()]
     return out
 
 
@@ -411,7 +412,12 @@ def refresh_fuzzy(funcs):
 def fuzzy_scores(stale=False):
     """{addr: %} for stubs whose source file is as it was when they were
     scored. stale=True: {addr: (%, fresh)}, also the scores whose file has
-    changed since (another function in it, usually: still a fair guess)."""
+    changed since (another function in it, usually: still a fair guess).
+    Those in a matching.json are from its last writing, which every commit has."""
+    from annotated import results
+    if rows := results.rows():
+        return {int(row["address"], 16): (row["objdiff_percent"], True) if stale else row["objdiff_percent"]
+                for row in rows if row["status"] == "different"}
     if not progress.FUZZY.exists():
         return {}
     files, sha, out = stub_files(), {}, {}
@@ -452,6 +458,8 @@ def start(argv, files):
     if outside:
         print(f"NOT COUNTED: {len(outside)} annotated functions outside the game code this counts "
               f"(GAME in tools/progress.py), first {outside[0]:08x}.")
+    if (progress.ROOT / "matching.json").exists():  # that has the scores
+        return funcs, lib, names, state, total, by, pct
     if refresh:
         refresh_fuzzy(funcs)
     if stubs := [a for a, s in state.items() if s == STUB]:

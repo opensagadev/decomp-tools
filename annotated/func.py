@@ -72,6 +72,18 @@ def tool(name, *args, **kw):
     return call(sys.executable, *([own] if own.exists() else [ROOT / "tools/decomp.py", name]), *args, **kw)
 
 
+def text_of(path):
+    """The file with the address of each function above it, also when the game keeps the addresses in a symbol file."""
+    from . import marked  # needs the devshell's packages, so not at the top
+    return marked.read(path, errors="replace")
+
+
+def numbered(text, line):
+    """The line in the file of that line of text_of()'s text."""
+    from . import marked
+    return marked.line(text, line)
+
+
 FACTS, CODE = {}, {}
 
 
@@ -100,9 +112,8 @@ def tsv_row(addr):
             for r in csv.DictReader(f, delimiter="\t"):
                 if int(r["addr"], 16) == addr:
                     out = {"size": r["size"], "ratio": r["ratio"], "saga_pc_twin": f"{r['pc_func']}:{r['pc_obj']}"}
-    mark = re.compile(rf"^// (?:FUNCTION|STUB|SYNTHETIC): {progress.MODULE} 0x0*{addr:x}\b", re.M | re.I)
-    here = next((f for e in ("*.cpp", "*.c") for f in (ROOT / "src").rglob(e) if mark.search(f.read_text(errors="replace"))), None)
-    if here:
+    from . import marked
+    if here := marked.file(addr):
         out["file"] = str(here.relative_to(ROOT))
     elif m := re.search(r"^  file: (src/\S+)", facts(addr), re.M):
         out["file"] = m[1]
@@ -286,25 +297,27 @@ def place(addr, file, body):
     path = ROOT / file
     if not file or not path.exists():
         return f"{file}: no such file yet"
-    lines = path.read_text(errors="replace").splitlines()
+    text = text_of(path)
+    lines = text.splitlines()
     marks = [(int(m[2], 16), i + 1, m[1]) for i, l in enumerate(lines) if (m := MARK.match(l))]
     here = next(((n, kind) for a, n, kind in marks if a == addr), None)
-    out = f"{path} ({len(lines)} lines)"
+    at = lambda n: numbered(text, n)
+    out = f"{path} ({at(len(lines))} lines)"
     if here:
         nxt = min((n for _, n, _ in marks if n > here[0]), default=len(lines) + 1)
         if not body:
-            return f"{out}: {here[1]} at line {here[0]} to {nxt - 1} (`row --body` prints it)"
-        return f"{out}: {here[1]} at line {here[0]}\n" + "\n".join(lines[here[0] - 1:min(nxt - 1, here[0] + 150)])
+            return f"{out}: {here[1]} at line {at(here[0])} to {at(nxt - 1)} (`row --body` prints it)"
+        return f"{out}: {here[1]} at line {at(here[0])}\n" + "\n".join(lines[here[0] - 1:min(nxt - 1, here[0] + 150)])
     before = max((m for m in marks if m[0] < addr), default=None)
     after = min((m for m in marks if m[0] > addr), default=None)
-    say = lambda m: f"line {m[1]} `{lines[m[1] - 1]}`" if m else "nothing"
+    say = lambda m: f"line {at(m[1])} `{lines[m[1] - 1]}`" if m else "nothing"
     return f"{out}: unwritten; goes after {say(before)}, before {say(after)}"
 
 
 def goes(file, addr):
-    """The line a row is at, or that it goes in front of."""
+    """The line of text_of()'s text that a row is at, or that it goes in front of."""
     path = ROOT / file
-    lines = path.read_text(errors="replace").splitlines() if path.is_file() else []
+    lines = text_of(path).splitlines() if path.is_file() else []
     marks = [(int(m[2], 16), i + 1) for i, l in enumerate(lines) if (m := MARK.match(l))]
     return next((n for a, n in marks if a == addr), None) or min((m for m in marks if m[0] > addr), default=(0, 10**9))[1]
 
@@ -342,7 +355,7 @@ def declared(facts, own, addr):
     found, text, headers = {}, {}, {}
     for f in sorted(p for e in ("*.cpp", "*.c", "*.h") for p in (ROOT / "src").rglob(e)):
         here = str(f.relative_to(ROOT))
-        src = f.read_text(errors="replace")
+        src = text_of(f)
         if here == own:
             text[own] = src
         if f.suffix == ".h":
@@ -374,11 +387,11 @@ def declared(facts, own, addr):
         if header:
             line, n = header
             here = f"{n}, which your file includes" + (
-                f" at line {line} (BELOW where this row goes: move the #include up)" if line > here_at else "")
+                f" at line {numbered(text[own], line)} (BELOW where this row goes: move the #include up)" if line > here_at else "")
         elif here == own:
             at = proto.start() if proto else next(m.start() for m in mark.finditer(text[own]) if int(m[1], 16) == a)
             line = text[own].count("\n", 0, at) + 1
-            here = f"your file, line {line}" + (" (BELOW where this row goes: declare it above)" if line > here_at and not method else "")
+            here = f"your file, line {numbered(text[own], line)}" + (" (BELOW where this row goes: declare it above)" if line > here_at and not method else "")
         elif not here.endswith(".h") and not method:
             here += " (NOT declared in your file)"
         out.append(f"{a:08x} {here}: {sig}")
@@ -431,12 +444,13 @@ def siblings(addr):
         if int(name[:8], 16) == addr and best["O"][0] >= 0.8:
             ratio, who, size = best["O"]
             fn, file = who.split("|")
-            lines = (ROOT / file).read_text(errors="replace").splitlines()
+            text = text_of(ROOT / file)
+            lines = text.splitlines()
             at = next((i + 1 for i, l in enumerate(lines) if re.match(rf"\s*// FUNCTION: {progress.MODULE} 0x0*{int(fn[:8], 16):x}\b", l, re.I)), None)
             if at is None:
                 return ""
             end = next((k for k in range(at, len(lines)) if lines[k].startswith("}") or (k == at and lines[k].endswith("}"))), at)
-            return f"0x{fn}, {file}:{at + 1}, {size} B, {ratio:.2f} alike and exact: start from its source\n" + "\n".join(lines[at:end + 1])
+            return f"0x{fn}, {file}:{numbered(text, at + 1)}, {size} B, {ratio:.2f} alike and exact: start from its source\n" + "\n".join(lines[at:end + 1])
     return ""
 
 
@@ -596,7 +610,7 @@ def fine(file):
     if not (ROOT / file).is_file():
         return []
     bad = broken(file)
-    marks = map(MARK.match, (ROOT / file).read_text(errors="replace").splitlines())
+    marks = map(MARK.match, text_of(ROOT / file).splitlines())
     return sorted({f"{int(m[2], 16):08x}" for m in marks if m and m[1] == "FUNCTION"} - set(bad))
 
 
@@ -652,7 +666,7 @@ def why(addr):
         rounds.save()
         if bad := [l for l in tool("reloccheck", rounds.src.relative_to(ROOT), keep=10**6).splitlines() if l.startswith(f"BAD  {addr:08x}+")]:
             print("NOT DONE, a wrong global or callee:\n" + "\n".join(bad))
-        elif any(m and m[1] == "STUB" and int(m[2], 16) == addr for m in map(MARK.match, rounds.src.read_text(errors="replace").splitlines())):
+        elif any(m and m[1] == "STUB" and int(m[2], 16) == addr for m in map(MARK.match, text_of(rounds.src).splitlines())):
             # nor where a jump table's entries go: only the build's byte comparison does
             out = tool("manifest", "verify", "-s", rounds.src.relative_to(ROOT), keep=10**6)
             if f"STUB-MATCH {addr:08x} " not in out:
@@ -890,9 +904,12 @@ def end(files):
     out = tool("manifest", "verify", "-s", *files, keep=10**6).splitlines()
     print("\n".join([l[:300] for l in out[:-1] if l.startswith(("DIFF", "LINT", "STUB-MATCH"))] + out[-1:]))
     for f in files:
-        old = subprocess.run(["git", "show", f"HEAD:{f}"], cwd=ROOT, capture_output=True, text=True).stdout
-        known = {int(m[2], 16) for m in map(MARK.match, old.splitlines()) if m}
-        for m in map(MARK.match, (ROOT / f).read_text(errors="replace").splitlines()):
+        file = getattr(progress, "SYMBOL_FILE", None)  # with one, the addresses HEAD has are in it
+        old = subprocess.run(["git", "show", f"HEAD:{file.relative_to(ROOT).as_posix() if file else f}"], cwd=ROOT,
+                             capture_output=True, text=True).stdout
+        known = ({int(m, 16) for m in re.findall(r"^0x([0-9a-f]+),", old, re.M)} if file else
+                 {int(m[2], 16) for m in map(MARK.match, old.splitlines()) if m})
+        for m in map(MARK.match, text_of(ROOT / f).splitlines()):
             if not m or m[1] != "STUB" or int(m[2], 16) in known:
                 continue
             note = progress.NOTES / f"{int(m[2], 16):08x}.md"
