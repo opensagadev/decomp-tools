@@ -16,9 +16,11 @@ unfinished="mark them // STUB:"
 [ -f config/symbols.csv ] && unfinished="record them as not exact (tools/decomp.py results)"
 cd "$(git rev-parse --show-toplevel)"
 
-# need the devshell (lief/pefile/capstone, clang-format, wibo, VC8 env)
+# a game with a flake.nix has pefile, capstone and clang-format in its devshell
 if ! python3 -c 'import pefile, capstone' 2>/dev/null || ! command -v clang-format >/dev/null; then
-  exec nix develop --command "$0" "$@"
+  [ -f flake.nix ] && exec nix develop --command "$0" "$@"
+  echo "pre-commit: pefile, capstone or clang-format is missing: see docs/setup.md" >&2
+  exit 1
 fi
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- src/)

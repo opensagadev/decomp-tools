@@ -186,7 +186,7 @@ class Game(project.Game):
         return sorted(p for folder in self.vendored for p in (self.root / folder).rglob("*") if p.suffix in (".c", ".cpp"))
 
     def analysis_flags(self):
-        """compile_flags.txt, paths made absolute.
+        """compile_flags.txt, paths made absolute. A game without that file has its own version of this.
 
         The toolchain is the one tools/match.py uses: without its headers clang leaves every
         statement with an unknown name (`NULL`) out of the tree, and a rewrite then deletes it.
