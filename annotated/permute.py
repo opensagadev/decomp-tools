@@ -94,7 +94,7 @@ from pathlib import Path
 
 import match
 import clang.cindex as ci
-from . import attempt, brief, fuzzy, game, spell
+from . import attempt, brief, fuzzy, game, marked, spell
 from vc8 import c2trace, mutate, project, reduced
 from vc8.permute import fitted, key, walk
 
@@ -179,6 +179,7 @@ def locate(sel):
 
 def unified(src, a, b):
     rel = src.relative_to(match.ROOT).as_posix()
+    a, b = marked.strip(a), marked.strip(b)
     return "".join(difflib.unified_diff(a.splitlines(True), b.splitlines(True), "a/" + rel, "b/" + rel))
 
 
@@ -195,7 +196,7 @@ def search(addr, minutes, seed=0, workers=None, start_code=None, neutral=0.15, l
     raw = src.read_bytes()
     if not raw.isascii():
         raise ValueError(f"{src.name} is not ASCII; the permuter works on latin-1 text and would rewrite it")
-    original = raw.decode("latin-1")
+    original = marked.read(src, encoding="latin-1")
     start, opened, end = attempt.span(original, addr)
     prefix, suffix = original[:start], original[end:]
     first = start_code.strip("\n") if start_code is not None else original[start:end]
@@ -362,7 +363,7 @@ def each(job):
     work = WORK / f"each_{addr:08x}"
     try:
         src, addr, name = locate(addr)
-        text = src.read_bytes().decode("latin-1")
+        text = marked.read(src, encoding="latin-1")
         start, _, end = attempt.span(text, addr)
         prefix, suffix = text[:start], text[end:]
         shutil.rmtree(work, ignore_errors=True)
@@ -542,7 +543,7 @@ def habits(addr):
     row = lambda before, after, edit, rel="": (addr, f"{addr:#010x}\t{before}\t{after}\t{edit}\t{rel}")
     try:
         src, addr, name = locate(addr)
-        text = src.read_bytes().decode("latin-1")
+        text = marked.read(src, encoding="latin-1")
         start, opened, end = attempt.span(text, addr)
         prefix, suffix = text[:start], text[end:]
         whole_of = lambda c: prefix + c + suffix
@@ -848,7 +849,7 @@ def shift(sel, first):
         for addr in addrs:
             try:
                 src, addr, name = locate(addr)
-                text = src.read_bytes().decode("latin-1")
+                text = marked.read(src, encoding="latin-1")
                 base = shift_one((src, addr, name, text, "locals", 0))[2]
                 if not base:
                     rows = [f"{addr:#010x}\tPROBE\t-\t-\t-\t-\t-\tdoes not compile with the probe's externs"]
@@ -918,8 +919,8 @@ def params(addr):
     work = WORK / f"params_{addr:08x}"
     try:
         src, addr, name = locate(addr)
-        text = src.read_bytes().decode("latin-1")
-        data = src.read_bytes()
+        text = marked.read(src, encoding="latin-1")
+        data = text.encode("latin-1")
         judge = attempt.Judge()
         tu = mutate.Parser(src, project.game.analysis_args(src)).parse(text)
         func = mutate.Function(tu, text, src, name.split("::")[-1], offset=attempt.span(text, addr)[1])
@@ -993,7 +994,7 @@ def flag_inline(addr):
     work = WORK / f"flag_{addr:08x}"
     try:
         src, addr, name = locate(addr)
-        text = src.read_bytes().decode("latin-1")
+        text = marked.read(src, encoding="latin-1")
         judge = attempt.Judge()
         tu = mutate.Parser(src, project.game.analysis_args(src)).parse(text)
         start, opened, _ = attempt.span(text, addr)
@@ -1060,8 +1061,8 @@ def callee_inline(addr):
     work = WORK / f"inline_{addr:08x}"
     try:
         src, addr, name = locate(addr)
-        text = src.read_bytes().decode("latin-1")
-        data = src.read_bytes()
+        text = marked.read(src, encoding="latin-1")
+        data = text.encode("latin-1")
         judge = attempt.Judge()
         tu = mutate.Parser(src, project.game.analysis_args(src)).parse(text)
         func = mutate.Function(tu, text, src, name.split("::")[-1], offset=attempt.span(text, addr)[1])

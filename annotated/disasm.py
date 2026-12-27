@@ -17,6 +17,7 @@ import sys
 import match
 import progress
 from annotated import symbols
+from . import marked
 from vc8 import project
 
 
@@ -73,7 +74,7 @@ class Listing:
         if symbols.kept_file():
             self.names |= {a: name for _, a, _, name in progress.marks() if name}
         for f in match.SRC.glob("**/*.c*"):
-            for m in re.finditer(rf"//\s*FUNCTION:\s*{match.MODULE}\s+0x([0-9a-fA-F]+)\n(?:\s*//.*\n)*\s*([^\n{{;]+)", f.read_text()):
+            for m in re.finditer(rf"//\s*FUNCTION:\s*{match.MODULE}\s+0x([0-9a-fA-F]+)\n(?:\s*//.*\n)*\s*([^\n{{;]+)", marked.read(f)):
                 self.names[int(m[1], 16)] = m[2].strip()
 
     def read(self, va, size):

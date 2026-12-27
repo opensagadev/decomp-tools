@@ -41,7 +41,7 @@ import manifest
 import match
 from vc8 import project
 
-from . import fuzzy
+from . import fuzzy, marked
 
 DECL = re.compile(r'^extern[ \t\n]+(?:"C"[ \t\n]+)?(?P<type>[^;(){}"=]*?[\s*&])(?P<name>\w+)\s*(?P<dim>(?:\[[^\]]*\])*)\s*;', re.M)
 WORK = match.ROOT / "build/statics"
@@ -93,7 +93,7 @@ def rewrite(text, names, form, lits={}, starts={}):
 class File:
     def __init__(self, src, man, pe, sizes):
         self.src, self.man, self.pe, self.sizes = src, man, pe, sizes
-        self.text = src.read_text()
+        self.text = marked.read(src)
         self.ann = [(a, n, s) for s in (False, True) for a, n in match.annotations(src, stubs=s)]
         self.work = WORK / match.obj_path(src).stem
         self.work.mkdir(parents=True, exist_ok=True)
@@ -178,7 +178,7 @@ class File:
                 (project.game.notes / f"{a:08x}.md").unlink(missing_ok=True)
                 closed.add(f"{a:08x}")
         if text != self.text:
-            self.src.write_text(text)
+            marked.write(self.src, text)
             subprocess.run(["clang-format", "-i", str(self.src)])
             print(f"{self.src.relative_to(match.ROOT)}: {kept} of {len(hits)} applied, closed {sorted(closed)}", flush=True)
 

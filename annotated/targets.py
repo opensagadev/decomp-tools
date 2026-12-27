@@ -18,7 +18,7 @@ import reloccheck
 from annotated import symbols
 from vc8 import coff
 
-from . import game
+from . import game, marked
 
 
 def wrong(ck, tu, addr, name, original):
@@ -85,14 +85,14 @@ def names(known={}):
     if not known:
         for src in reloccheck.sources():
             for m in re.finditer(rf"^// (?:FUNCTION|STUB|GLOBAL): {match.MODULE} 0x(\w+)\s*\n(?://.*\n)*(.*)",
-                                 src.read_text(errors="ignore"), re.M):
+                                 marked.read(src, errors="ignore"), re.M):
                 known.setdefault(int(m[1], 16), m[2].strip()[:70])
     return known
 
 
 def checker(more=()):
     """(reloccheck's Checker over the whole tree, {source: its TU})."""
-    srcs = [s for s in reloccheck.sources() if symbols.in_use() or re.search(r"// (FUNCTION|SYNTHETIC):", s.read_text(errors="ignore"))]
+    srcs = [s for s in reloccheck.sources() if match.annotations(s)]
     srcs += [s for s in dict.fromkeys(more) if s not in srcs]
     match.compile_all(srcs)
     tus = {}

@@ -3,7 +3,7 @@
 #   1. clang-format the staged sources (re-staged; files with unstaged edits
 #      are only checked, so nothing you didn't stage sneaks in)
 #   2. re-run the match harness on them (whole tree if a header changed);
-#      refuse the commit if a // FUNCTION: no longer matches (bytes or
+#      refuse the commit if a function no longer matches (bytes or
 #      relocation targets) or if tools/manifest.py (what CI runs) disagrees:
 #      tools/match.py takes a function that is only the first bytes of the
 #      original's, and an address that is no function start; the manifest
@@ -12,6 +12,8 @@
 # It writes no generated file: they come from all of src/, and would conflict in
 # every pull request.
 set -euo pipefail
+unfinished="mark them // STUB:"
+[ -f config/symbols.csv ] && unfinished="record them as not exact (tools/decomp.py results)"
 cd "$(git rev-parse --show-toplevel)"
 
 # need the devshell (lief/pefile/capstone, clang-format, wibo, VC8 env)
@@ -41,14 +43,14 @@ if [ -n "$code" ] && [ -f "$VC8/bin/cl.exe" ]; then
   mkdir -p build
   if ! NO_COLOR=1 tools/match.py $srcs > build/pre-commit-match.log 2>&1; then
     grep -E '^(DIFF|MISS|  wrong target|  original is)' build/pre-commit-match.log || tail -20 build/pre-commit-match.log
-    echo "pre-commit: functions above no longer match; fix them or mark them // STUB:" >&2
+    echo "pre-commit: functions above no longer match; fix them or $unfinished" >&2
     exit 1
   fi
   echo "pre-commit: $(tail -1 build/pre-commit-match.log)"
   # same judge as CI, so a commit that passes here passes there
   if ! NO_COLOR=1 tools/manifest.py verify -s $srcs > build/pre-commit-manifest.log 2>&1; then
     grep -E '^(DIFF|LINT|DUP)' build/pre-commit-manifest.log || tail -20 build/pre-commit-manifest.log
-    echo "pre-commit: the manifest (make check, what CI runs) rejects the above; fix them or mark them // STUB:" >&2
+    echo "pre-commit: the manifest (make check, what CI runs) rejects the above; fix them or $unfinished" >&2
     exit 1
   fi
   echo "pre-commit: $(grep -E 'match the manifest' build/pre-commit-manifest.log)"

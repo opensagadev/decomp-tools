@@ -13,7 +13,7 @@ if ! command -v python3 >/dev/null; then
   exec nix develop --command "$0" "$@"
 fi
 python3 - "$msgfile" <<'PY'
-import re, subprocess, sys
+import json, re, subprocess, sys
 diff = subprocess.run(["git", "diff", "--cached", "-U3", "--", "src/"], capture_output=True, text=True).stdout
 names, sagas, stubs = [], [], []
 lines = diff.splitlines()
@@ -32,6 +32,16 @@ for i, l in enumerate(lines):
     m = re.match(r"\+\s*//\s*from saga (\S+)", l)
     if m and m.group(1) not in sagas:
         sagas.append(m.group(1))
+# a game with a symbol file: the functions that get a row there with a size, and what matching.json says of them
+table = subprocess.run(["git", "diff", "--cached", "-U0", "--", "config/symbols.csv"], capture_output=True, text=True).stdout
+row = r"0x([0-9a-f]{8}),(?:[^,\n]*:)?([^,\n]+),(\d+)"
+had = {m[1] for m in re.finditer(r"^-" + row, table, re.M)}
+new = {m[1]: m[2] for m in re.finditer(r"^\+" + row, table, re.M) if m[1] not in had}
+if new:
+    kept = subprocess.run(["git", "show", ":matching.json"], capture_output=True, text=True).stdout
+    known = {f["address"][2:]: f for f in json.loads(kept)["functions"]} if kept else {}
+    for address in new.keys() & known.keys():  # the others are variables, or library code
+        (names if known[address]["exact_match"] else stubs).append(known[address]["name"].split("(")[0].split(" ")[-1])
 if not names and not stubs:
     sys.exit(0)
 subject = "src: " + ", ".join(names) if names else "src: stubs " + ", ".join(stubs)

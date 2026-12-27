@@ -28,6 +28,7 @@ import match
 import pefile
 import progress
 import reloccheck
+from . import marked
 
 MAP_LINE = re.compile(r" [0-9a-f]{4}:[0-9a-f]{8} +(\S+) +([0-9a-f]{16}) +(?:f +)?(?:i +)?(\S+\.obj)$")
 EXTERN = re.compile(r'^(\s*)extern\s+(?:("C")\s+)?(?!["{])(.*;)(\s*(?://.*)?)$')
@@ -46,7 +47,7 @@ def defining_obj(src, out):
     """The object of a copy of src that defines its // GLOBAL externs, or None.
     A line cl rejects as a definition (incomplete type, no default constructor)
     goes back to what it was."""
-    lines = src.read_text(errors="surrogateescape").split("\n")
+    lines = marked.read(src, errors="surrogateescape").split("\n")
     changed = {}  # line index -> definition
     for i, line in enumerate(lines):
         if reloccheck.GLOBAL.search(line):

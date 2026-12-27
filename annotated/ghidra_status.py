@@ -13,8 +13,9 @@ Rows, tab separated:
 
 status is matched, stub, unmatched, library, linker (what the linker writes)
 or none (padding). A function is matched when src/ says // FUNCTION:, data when
-our objects hold the same bytes at that address (linkstat.py). Data of a
-file that doesn't compile is unmatched; linkstat names the file on stderr.
+our objects hold the same bytes at that address (linkstat.py). For a game
+with a symbol file, `file` is a copy in build/marked/ that has the lines the
+plugin looks for. Data of a file that doesn't compile is unmatched; linkstat names the file on stderr.
 """
 import bisect
 import hashlib
@@ -27,7 +28,7 @@ import pefile
 import match
 import progress
 import reloccheck
-from . import linkstat
+from . import linkstat, marked, symbols
 
 ROOT = match.ROOT
 
@@ -95,13 +96,24 @@ def text(img, home):
     return rows, out
 
 
+def shown(path):
+    """The file the plugin reads for a file of src/, below ROOT."""
+    if not symbols.kept_file():
+        return path.relative_to(ROOT).as_posix()
+    copy = ROOT / "build/marked" / path.relative_to(ROOT)
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(marked.read(path, errors="replace"))
+    return copy.relative_to(ROOT).as_posix()
+
+
 def main(argv):
     if len(argv) != 1 or argv[0].startswith("-"):
         sys.exit(__doc__)
     _, _, data = linkstat.walk()
     img, done = data.img, linkstat.merged(data.done)
-    sources = [(p, p.relative_to(ROOT).as_posix())
+    sources = [(p, shown(p))
                for p in reloccheck.sources() + sorted(match.SRC.rglob("*.h"))]
+    files = dict(sources)
     home = {a: (path, name) for stubs in (True, False) for p, path in sources
             for a, name in match.annotations(p, stubs)}
     rows, runs = text(img, home)
@@ -127,7 +139,7 @@ def main(argv):
     # names: where matched code has a symbol, what src/ defines, then // GLOBAL
     skip = ("$", "__ehhandler$", *linkstat.LITERAL)
     known = {va: (0, name, "-") for name, vas in data.where.items() if not name.startswith(skip) for va in vas}
-    known.update({va: (size, name, src.relative_to(ROOT).as_posix())
+    known.update({va: (size, name, files[src])
                   for (name, va), (size, src) in data.defined.items() if not name.startswith(skip)})
     pretty = match.demangle({name for _, name, _ in known.values()})
 
@@ -142,7 +154,7 @@ def main(argv):
 
     known = {va: (size, short(name), path) for va, (size, name, path) in known.items()}
     for p, path in sources:
-        for name, va in reloccheck.parse_globals(p.read_text(errors="ignore")):
+        for name, va in reloccheck.parse_globals(marked.read(p, errors="ignore")):
             known[va] = (known.get(va, (0,))[0], name, path)
     rows += [f"N\t{va:08x}\t{size}\t{name}\t{path}" for va, (size, name, path) in sorted(known.items())
              if img.section_of(va) not in (None, ".text")]

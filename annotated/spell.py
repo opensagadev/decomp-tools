@@ -45,7 +45,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import match
 import reloccheck
-from . import attempt, game, targets
+from . import attempt, game, marked, targets
 from vc8 import coff, diffclass, mutate, project, reduced, whyline
 
 LIMIT, TIES, SHOWN = 400, 40, 12
@@ -131,7 +131,7 @@ def score(job):
         return {"error": f"no function body found: {e}"}
     # does the function's own name come between its marker and the first brace?
     headed = lambda t: name.split("::")[-1] in (re.search(rf"^// (?:FUNCTION|STUB): {match.MODULE} 0x{addr:08x}\b[^{{]*", t, re.M) or [""])[0]
-    if not headed(text) and headed(src.read_text(encoding="latin-1")):
+    if not headed(text) and headed(marked.read(src, encoding="latin-1")):
         return {"error": "something stands between the // STUB: line and the function: the new text of that spot must end with the old one"}
     if (src, addr) not in match.SIG:
         match.annotations(src)
@@ -412,12 +412,11 @@ def main(argv):
         os.environ["SPELL_AT"] = args.at
     goal = lambda r: len(r.get("at", ()))
     addr = args.addr
-    src = next((f for f in sorted(match.SRC.rglob("*")) if f.suffix in (".c", ".cpp") and re.search(
-        rf"^// (FUNCTION|STUB): {match.MODULE} 0x{addr:08x}\b", f.read_text(encoding="latin-1"), re.M)), None)
+    src = marked.file(addr)
     if src is None:
         raise SystemExit(f"{addr:#010x} has no body in src/")
     name = next(n for stubs in (True, False) for a, n in match.annotations(src, stubs=stubs) if a == addr)
-    text = src.read_text(encoding="latin-1")
+    text = marked.read(src, encoding="latin-1")
     places, texts, said = variants(sys.stdin.read(), text, addr)
     spellings, picks = list(texts), list(texts.values())
     start, opened, _ = attempt.span(text, addr)
@@ -484,7 +483,7 @@ def main(argv):
     best = results[good[0]] if good else None
     better = best and any(picks[good[0]]) and beats(best) and (best["exact"] or not lost(best) and best.get("aside", 0) >= now.get("aside", 0))
     if args.keep and better:  # before the first print: `| head` kills this process
-        src.write_text(spellings[good[0]], encoding="latin-1")
+        marked.write(src, spellings[good[0]], encoding="latin-1")
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `| head` may close early
     for number in args.show or ():
         if not 0 < number <= len(rows):
@@ -509,7 +508,7 @@ def main(argv):
         print("     " + " = ".join(said(picks[n]) for n in same))
         if spot := list(diffs[same[0]].items()):
             line = in_src(text, spellings[same[0]])
-            print("     differs at " + " ".join(f"+{at:x}" + (f":L{line(n)}" if n else "") for at, n in spot[:8])
+            print("     differs at " + " ".join(f"+{at:x}" + (f":L{marked.line(text, line(n))}" if n else "") for at, n in spot[:8])
                   + (f" and {len(spot) - 8} more" if len(spot) > 8 else ""))
         for w in wrong[:4]:
             print(f"     WRONG TARGET {w}")

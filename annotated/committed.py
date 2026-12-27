@@ -4,7 +4,7 @@ import shutil
 import subprocess
 
 import match
-from . import attempt, fuzzy, game
+from . import attempt, fuzzy, game, marked
 from vc8 import fingerprint, project
 
 
@@ -19,7 +19,7 @@ def main(argv):
                          capture_output=True)
     if old.returncode:
         return 0
-    old, now = old.stdout.decode("latin-1"), src.read_text(encoding="latin-1")
+    old, now = old.stdout.decode("latin-1"), marked.read(src, encoding="latin-1")
     try:
         a, _, b = attempt.span(old, addr)
     except (ValueError, LookupError):
