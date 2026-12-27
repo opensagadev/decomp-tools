@@ -136,7 +136,7 @@ def collect():
                     unclear.add((unit_of(tu.src), s.name))
                 continue
             size = 0
-            if here:
+            if here and s.section_idx > 0:
                 size = len(tu.secs[s.section_idx - 1].content) - s.value
             elif s.section_idx > 0:
                 size = tu.types[s][0] if s in tu.types else 0
