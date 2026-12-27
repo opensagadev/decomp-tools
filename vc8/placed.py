@@ -1,0 +1,87 @@
+"""A compiled function or variable as it would be at its address in the original (annotated/retail.py)."""
+from collections import defaultdict
+from functools import cached_property
+import struct
+
+from . import coff
+
+THUNK = "@ILT+"  # `@ILT+N(NAME)`: the incremental-link thunk through which the original calls a function
+LITERAL = ("??_C@", "__real@", "__imp_")
+PUBLISHED = (THUNK, *LITERAL)  # the rows of a symbol file that annotated/retail.py writes
+
+
+def key_of(unit, symbol):
+    """The name of a symbol in the symbol file. A float constant is the same in every unit."""
+    return f"{unit}:{symbol.name}" if symbol.storage_class == coff.STATIC and not symbol.name.startswith(LITERAL) else symbol.name
+
+
+class Addresses:
+    """What the symbol file says a name of our objects is in the original."""
+
+    def __init__(self, rows):
+        self.at, self.thunks = defaultdict(set), {}
+        for row in rows:
+            if row["symbol"].startswith(THUNK):
+                self.thunks[row["symbol"].partition("(")[2][:-1]] = row["address"]
+            else:
+                self.at[row["symbol"]].add(row["address"])
+
+    def find(self, unit, symbol):
+        """The address that `unit` means by the symbol. LookupError if the file doesn't tell."""
+        key = key_of(unit, symbol)
+        if key in self.thunks:
+            return self.thunks[key]
+        found = self.at.get(key, ())
+        if not found and key.startswith("??_E"):  # the compiler's other name for it, where nothing deletes an array
+            found = self.at.get("??_G" + key[4:], ())
+        if len(found) != 1:
+            raise LookupError(f"{'no address' if not found else 'several addresses'} for {key} in the symbol file")
+        return next(iter(found))
+
+
+class Piece:
+    """A function or variable of an object, at its address in the original. tu.secs has the object's sections."""
+
+    def __init__(self, tu, unit, symbol, address, size):
+        self.tu, self.unit, self.symbol, self.address, self.size = tu, unit, symbol, address, size
+
+    @cached_property
+    def section(self):
+        return self.tu.secs[self.symbol.section_idx - 1] if self.symbol.section_idx > 0 else None
+
+    @cached_property
+    def code(self):
+        if not self.section:
+            return bytes(self.size)
+        return self.section.content[self.symbol.value:self.symbol.value + self.size]
+
+    @cached_property
+    def relocations(self):
+        """[(offset, symbol, whether it is relative, the number that is added)]"""
+        out = []
+        for r in self.section.relocations if self.section else ():
+            at = r.address - self.symbol.value
+            if 0 <= at <= self.size - 4 and r.type in (coff.DIR32, coff.REL32):
+                out.append((at, r.symbol, r.type == coff.REL32, struct.unpack_from("<i", self.code, at)[0]))
+        return out
+
+    def filled(self, find):
+        """Our bytes as they are at the address; find(unit, symbol) gives the address of another one."""
+        out = bytearray(self.code)
+        for at, symbol, relative, addend in self.relocations:
+            if symbol.section_idx > 0 and symbol.section_idx == self.symbol.section_idx:
+                target = self.address + symbol.value - self.symbol.value
+            else:
+                target = find(self.unit, symbol)
+            struct.pack_into("<I", out, at, (target + addend - (self.address + at + 4 if relative else 0)) & 0xffffffff)
+        return bytes(out)
+
+    def named_by(self, theirs):
+        """{key: address} of what the original has where this refers to something else, if the rest is the same."""
+        found, ours = {}, bytearray(self.code)
+        for at, symbol, relative, addend in self.relocations:
+            ours[at:at + 4] = theirs[at:at + 4]
+            if symbol.section_idx <= 0 or symbol.section_idx != self.symbol.section_idx:
+                there = struct.unpack_from("<I", theirs, at)[0] + (self.address + at + 4 if relative else 0)
+                found[key_of(self.unit, symbol)] = (there - addend) & 0xffffffff
+        return found if ours == theirs else None

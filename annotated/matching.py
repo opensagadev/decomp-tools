@@ -40,6 +40,7 @@ from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 
 import match
 from annotated import symbols
+from compare import recorded
 from vc8 import coff
 from vc8.project import on_disk
 
@@ -605,12 +606,7 @@ def orig_sizes():
     sizes = ghidra_sizes()
     # ghidra stops early at a jump table or a shared tail: then the next end the
     # original's code allows (ENDS) is the function's
-    ends = {}
-    for line in open(match.ENDS):
-        if not line.startswith("#"):
-            a, n, _ = line.split("\t", 2)
-            ends.setdefault(int(a, 16), []).append(int(n))
-    for a, n in ends.items():
+    for a, n in recorded.lengths(match.ENDS).items():
         if sizes.get(a) and sizes[a] not in n:
             sizes[a] = min((x for x in n if x > sizes[a]), default=sizes[a])
     match.corrected(sizes)

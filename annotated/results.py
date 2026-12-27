@@ -51,7 +51,7 @@ def differing():
     with contextlib.redirect_stdout(out):
         manifest.verify([])
     lines = out.getvalue().splitlines()
-    if other := [line for line in lines if re.match(r"(?:LINT|DUP|LAYOUT|VTABLE|GAP) ", line)]:
+    if other := [line for line in lines if re.match(r"(?:LINT|DUP|LAYOUT|VTABLE|GAP|DATA) ", line)]:
         sys.exit("\n".join(other) + "\nresults: fix these first; matching.json is as it was")
     return {int(found[1], 16) for line in lines if (found := re.match(r"DIFF\s+([0-9a-f]{8}) ", line))}
 

@@ -8,6 +8,7 @@ A row only depends on the original, so a change that alters one instead of addin
 import csv
 import hashlib
 from pathlib import Path
+import re
 
 FIELDS = ["address", "size", "sha256"]
 
@@ -33,6 +34,17 @@ def load(path):
         if reader.fieldnames != FIELDS:
             raise ValueError(f"{path}: expected the columns {', '.join(FIELDS)}")
         return {(int(row["address"], 16), int(row["size"])): row["sha256"] for row in reader}
+
+
+def lengths(path):
+    """{address: [each size it has a row for]} of a recorded file, or of a manifest.tsv (annotated/hashes.py)."""
+    out = {}
+    with open(path) as stream:
+        for line in stream:
+            if line[0].isalnum() and not line.startswith(FIELDS[0]):
+                address, size, _ = re.split(r"[,\t]", line, maxsplit=2)
+                out.setdefault(int(address, 16), []).append(int(size))
+    return out
 
 
 def altered(old, new):
