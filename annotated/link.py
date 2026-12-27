@@ -91,6 +91,7 @@ def main(argv=None):
         stand_in.write_bytes(gaps.stand_ins(same, functions, variables))
         said = run([*objects, stand_in, *imports], out)
         if left := gaps.unresolved(said):
+            out.unlink()  # /force wrote it anyway
             matching.die(f"link: {len(left)} names are still missing with gaps.obj: {' '.join(left[:10])}")
     named = {name for _, name in rows}
     print(f"link: {out.relative_to(match.ROOT) if out.is_relative_to(match.ROOT) else out}, {out.stat().st_size:,} bytes "
