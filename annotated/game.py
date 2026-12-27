@@ -163,6 +163,8 @@ class Game(project.Game):
     notes = None            # the folder with a note per function, named ADDRESS.md
     listings = ()           # tables of functions for listed(), the best first: the first that exists is read
     first_build = None      # match.VERSION of the build whose addresses src/ has; None: there is no other
+    link_libraries = ()     # the libraries `link` adds to the system's, without .lib
+    link_imports = ()       # .def files under the checkout, for DLLs whose import library the toolchain lacks
     function_tool = None    # the script whose `row` and `end` a matcher works with
 
     @functools.cached_property
