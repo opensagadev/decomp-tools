@@ -11,6 +11,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
 | `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `libmatch.py`: finds the functions of static libraries in the original; `archive.py` reads those libraries. `recorded.py`: hashes of the original, so that matches can be checked where it is missing, as in CI. `elf.py`: which functions of an i386 Android library are byte for byte the original's, and for one that only uses the wrong variable, string or call, what each side uses. `samples.py`: small synthetic objects and programs for tests |
 | `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files. `badges.py`: the badges of a README, in one style. `matching.py`: writes `matching.json` |
+| `templates/` | every game | files to copy into a game's `.github/`: the matching report on pull requests, and the updates of decomp-tools and the CI actions |
 
 | `vc8/` tool | says |
 |---|---|
@@ -105,6 +106,8 @@ After that every game runs a tool the same way:
 The modules in `compare/` have no command; a game's own compare and report scripts import them.
 
 `report/matching_diff.py` needs no such file: `python3 report/matching_diff.py OLD.json NEW.json`.
+On GitHub, `.github/workflows/matching-report.yml` runs it for every game that has a `matching.json`: copy
+`templates/matching-report.yml` to the game's `.github/workflows/`, and `templates/dependabot.yml` to its `.github/`.
 
 Needs Python 3.10 with `capstone` and `libclang`. `c2trace` also needs `gdb` and a 32-bit Wine or
 [wibo](https://github.com/decompals/wibo). The compiler and the original game are not part of this repository.
