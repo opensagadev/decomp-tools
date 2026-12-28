@@ -20,6 +20,7 @@ games were built with the same compiler, so a rule from one holds in the others;
 - [Instruction order](instruction-order.md)
 - [Stack slots and frame size](stack-frames.md)
 - [Inlining](inlining.md), with the marks an inlined helper leaves
+- [Function order](function-order.md): which function of a file comes at which address, and what that says about the source
 - [Returns, guards and loops](control-flow.md): return blocks, shrink wrap, merged tails
 - [Source idioms](idioms.md): the catalogue of I and U numbers that `idiomscan` prints
 
@@ -44,6 +45,7 @@ small test functions, one property varied at a time, and checked on real functio
 | constructors, vtables, EH frames | [classes, vtables, EH](spots/classes-vtables-eh.md) |
 | parser tables and callbacks to name | [tables and callbacks](spots/tables-and-callbacks.md) |
 | vendored code, flags of one file, code C cannot produce | [third party and flags](spots/third-party-and-flags.md) |
+| every function exact, but at other places than in the original | [function order](function-order.md) |
 | a tool or marker behaving oddly | [tooling](spots/tooling.md) |
 
 Open the one section (`##` heading) that fits your diff, not the whole page. For the last few bytes start with the list
