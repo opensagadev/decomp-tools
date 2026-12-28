@@ -34,6 +34,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `new`, `tiny` | starts a function in its file, with saga-pc's or saga's body; writes the one-line functions itself |
 | `sagapc_match`, `twinmap`, `saga` | the functions saga-pc has byte for byte, or nearly; prints saga-pc's or saga's body |
 | `linkmap`, `namecheck`, `protos` | which source file an address belongs to; names and prototypes that contradict each other |
+| `order` | which functions of a file the compiler emits out of address order, the moves in the source that repair it, and why the rest stays ([notes/function-order.md](notes/function-order.md)) |
 | `link` | links the source into a program that Windows can start, with a stand-in for each function and variable that is still missing |
 | `linkstat` | how much of the whole program the source produces, data included |
 | `units` | where each original source file starts in the code, and which of our files hold functions of more than one |

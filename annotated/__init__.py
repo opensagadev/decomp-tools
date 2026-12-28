@@ -33,7 +33,7 @@ import source
 import vc8
 
 TOOLS = ("brief", "committed", "disasm", "fuzzy", "ghidra_known", "ghidra_status", "libmatch", "like", "link", "linkmap", "linkstat",
-         "namecheck", "new", "permute", "protos", "results", "retail", "saga", "sagapc_match", "short", "siblings", "spell",
+         "namecheck", "new", "order", "permute", "protos", "results", "retail", "saga", "sagapc_match", "short", "siblings", "spell",
          "statics", "symbols", "targets", "tiny", "twindiff", "twinmap", "units")
 
 

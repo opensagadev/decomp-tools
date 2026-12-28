@@ -7,7 +7,7 @@ Read from c2.dll (`Inline`, `ShouldInlineCallTuple`, `InlCallGraphDecision`, `In
 and on the real units. The decision is made per call site from four numbers; none of them
 is the `inline` keyword, the definition order or the nesting depth.
 
-**What is not an input.** Functions are compiled callee first, whatever the order in the file: a helper
+**What is not an input.** Functions are compiled callee first ([function order](function-order.md)): a helper
 defined after its caller is costed exactly like one defined before it. `inline`, `static inline` and
 plain `static` give the same numbers; `static` only matters through the one-call-site rule below.
 C and C++ give the same numbers. `__forceinline` always wins, `__declspec(noinline)` always loses.
