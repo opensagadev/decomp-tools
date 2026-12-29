@@ -16,6 +16,7 @@ import ghidra.framework.model.*;
 import ghidra.program.database.ProgramContentHandler;
 import ghidra.program.model.lang.LanguageID;
 import java.io.File;
+import java.lang.reflect.Method;
 import java.util.*;
 
 public class BuildFid extends GhidraScript {
@@ -24,6 +25,20 @@ public class BuildFid extends GhidraScript {
       if (ProgramContentHandler.PROGRAM_CONTENT_TYPE.equals(f.getContentType())) out.add(f);
     }
     for (DomainFolder sub : folder.getFolders()) collect(sub, out);
+  }
+
+  // Ghidra 12.2 takes a FidFilter where older versions take the LanguageID, and a script is compiled by the Ghidra
+  // that runs it: reflection lets one text do for both
+  private FidPopulateResult populate(FidDB db, String[] a, List<DomainFile> programs) throws Exception {
+    for (Method m : FidService.class.getMethods()) {
+      if (!m.getName().equals("createNewLibraryFromPrograms")) continue;
+      Class<?> type = m.getParameterTypes()[6];
+      Object language = type == LanguageID.class ? new LanguageID(a[5])
+          : type.getConstructor(String.class, String.class, String.class).newInstance(a[5], "", "");
+      return (FidPopulateResult) m.invoke(new FidService(),
+          db, a[2], a[3], a[4], programs, null, language, null, null, monitor);
+    }
+    throw new NoSuchMethodException("FidService.createNewLibraryFromPrograms");
   }
 
   @Override
@@ -43,8 +58,7 @@ public class BuildFid extends GhidraScript {
 
     FidDB db = fidFile.getFidDB(true);
     try {
-      FidPopulateResult r = new FidService().createNewLibraryFromPrograms(
-          db, a[2], a[3], a[4], programs, null, new LanguageID(a[5]), null, null, monitor);
+      FidPopulateResult r = populate(db, a, programs);
       println("BuildFid: attempted=" + r.getTotalAttempted() + " added=" + r.getTotalAdded()
           + " excluded=" + r.getTotalExcluded() + " failures=" + r.getFailures());
       db.saveDatabase("BuildFid", monitor);
