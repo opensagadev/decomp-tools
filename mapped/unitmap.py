@@ -326,7 +326,7 @@ def load_functions():
 
 def markers(functions):
     """{address: helper functions} where one of the original's source files starts, read from the original."""
-    pe, (start, end) = project.game.original(), project.game.text_range()
+    pe, (start, end) = project.game.program(), project.game.text_range()
     text = pe.read_va(start, end - start)
     pieces = original_units.text_pieces(text, start, [(f["va"], f["size"], f["symbol"]) for f in functions])
     return dict(original_units.marker_clusters(text, start, pieces, original_units.helper_patterns(text, start, pieces)))

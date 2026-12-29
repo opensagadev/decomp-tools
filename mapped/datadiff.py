@@ -197,7 +197,7 @@ def library_symbols():
 class Scanner:
     def __init__(self):
         self.records = project.game.inventory()
-        self.pe = project.game.original()
+        self.pe = project.game.program()
         self.index = AddressIndex(self.records, self.pe.sections, self.pe.image_base)
         self.bindings = {}
         seen = {}

@@ -15,6 +15,9 @@ the rest from here with `from annotated.verifying import *`, its last import:
     NOTES               the folder of the notes on functions, 0x<address>.md
     ONLY_NOTES          the folder that may hold nothing but .md files
     PRAGMAS             the pragmas src/ may use beside annotated/surface.py's
+    OTHER_FILES         may be missing: suffixes of files in src/ that the compiler does not read, such as ".rc"
+    OTHER_BUILDS        may be missing: the macros that only a build of our own defines, such as a debug build. What
+                        stands in their `#ifdef` is not in the original
     SWITCH              the macro that tells a second build of the game apart, or None
 
 A game with a second build writes its own load, read_consts, built, versions and generate after that import: they are
@@ -33,7 +36,7 @@ import match
 import progress
 import reloccheck
 
-from annotated import retail, surface, symbols
+from annotated import libraries, retail, surface, symbols
 from annotated.hashes import *  # noqa: F403
 from annotated.hashes import Recorded, Recording, check, generate_manifest, known_starts
 
@@ -44,7 +47,7 @@ from annotated.hashes import Recorded, Recording, check, generate_manifest, know
 SAFE_PATH = re.compile(r"[A-Za-z0-9_./-]+")
 LOOSE = re.compile(r"//\s*(FUNCTION|STUB|SYNTHETIC):\s*" + match.MODULE + r"\s+0x([0-9a-fA-F]+)")
 IN_FILE = re.compile(r"//\s*(?:FUNCTION|SYNTHETIC|GLOBAL):\s*" + match.MODULE + r"\s+0x[0-9a-fA-F]+")
-FORBIDDEN = re.compile(r"\b(?:__asm|_asm|_emit|naked|code_seg|alloc_text|allocate)\b")
+FORBIDDEN = re.compile(r"\b(?:__asm|_asm|_emit|naked|code_seg|alloc_text)\b|\ballocate(?=\s*(?:\(|$))")
 NO_ASM = "a function C can't match stays a // STUB: in C (docs/manifest.md, \"Asm\")"
 
 
@@ -62,7 +65,9 @@ def as_compiled(text):
 def pinned_asm(text):
     """The functions in text that are the asm manifest.ASM pins: from the first line of the digest to the closing brace."""
     pins, out = set(manifest.ASM.values()), []
-    for block in re.findall(r".*?^}$", text, re.M | re.S) if pins else ():
+    ends = [0, *(m.end() for m in re.finditer(r"^}$", text, re.M))] if pins else []
+    for start, end in zip(ends, ends[1:]):
+        block = text[start:end]
         if FORBIDDEN.search(block):
             starts = [0, *(m.end() for m in re.finditer("\n", block))]
             out += [block[n:] for n in starts if hashlib.sha256(block[n:].encode()).hexdigest() in pins]
@@ -77,7 +82,7 @@ def lint(src, pins, found=None):
         return f"{rel}: file names may only use A-Z a-z 0-9 _ . / -"
     if manifest.ALLOWED.get(rel) == hashlib.sha256(src.read_bytes()).hexdigest():
         return None
-    if src.suffix == ".hlsl":  # read by the shader compiler alone, which lint_expanded() checks
+    if src.suffix in (".hlsl", *getattr(manifest, "OTHER_FILES", ())):  # read by the shader compiler alone, which lint_expanded() checks
         return None
     text = as_compiled(src.read_text(errors="replace"))
     # lint_expanded() trusts the preprocessor's idea of which file a line
@@ -87,10 +92,10 @@ def lint(src, pins, found=None):
     code = text
     for f in pinned_asm(text):
         code = code.replace(f, "\n" * f.count("\n"))
-    for k, line in enumerate(code.splitlines(), 1):
-        if FORBIDDEN.search(line.split("//", 1)[0]):
-            return f"{rel}:{k}: inline asm, naked functions and custom code sections aren't allowed in src/; {NO_ASM}"
     bare = surface.uncommented(code)
+    for k, line in enumerate(bare.split("\n"), 1):
+        if FORBIDDEN.search(line):
+            return f"{rel}:{k}: inline asm, naked functions and custom code sections aren't allowed in src/; {NO_ASM}"
     for k, line in enumerate(bare.split("\n"), 1):
         if why := surface.pragma(line):
             return f"{rel}:{k}: {why}"
@@ -133,7 +138,7 @@ def lint_expanded(src, pins, found=None):
     then holds the checkout's path or the time has to be pinned or gone; found
     as in lint()."""
     norm = lambda p: os.path.realpath(p).lower() + "/"  # noqa: E731
-    tools = tuple(norm(d) for d in (match.VC8, match.DXSDK, match.WINSDK6))
+    tools = tuple(norm(d) for d in (match.VC8, match.vc8_bin(src).parent, match.DXSDK, match.WINSDK6))
     root = norm(match.SRC)
     allowed = {norm(match.ROOT / k) for k in manifest.ALLOWED}  # lint() already pinned their content
     rel = src.relative_to(match.ROOT)
@@ -208,7 +213,9 @@ APART = (".text$x", ".text$yc", ".text$yd")
 def verify_layout(placed, complete):
     """Problems with where the matched functions of each file sit. complete:
     every // FUNCTION is in placed, so a missing overlap means there is none."""
-    live = {f: fs for f, fs in placed.items() if f not in manifest.LAYOUT_EXEMPT}
+    files = Counter(a for fs in placed.values() for a in {a for a, _, _ in fs})
+    # what several files have at one address is a copy of each, such as a handler of a template: it is the first file's
+    live = {f: [x for x in fs if files[x[0]] == 1] for f, fs in placed.items() if f not in manifest.LAYOUT_EXEMPT}
     probs = []
     for f, g, fin, gin in layout_violations(live):
         show = lambda xs: ", ".join(f"{n} {a:#x}" for a, n in xs[:3]) + (f" (+{len(xs) - 3})" if len(xs) > 3 else "")  # noqa: E731
@@ -251,6 +258,11 @@ def stale_notes(matched):
                         "holds and add a line `- [confirmed] matched: <what did it>`")
 
 
+# What the last whole verify() found besides the functions of src/, for annotated/results.py: {address: whether it is code} of
+# the variables, literals and library functions, and {address: Piece} of the variables that differ
+defined, differing = {}, {}
+
+
 def verify(argv, orig=None, found=None):
     """The problems with src/ as match.VERSION's build. orig: a Recording to
     fill, else what was recorded. found: collects what unchecked.tsv has
@@ -266,7 +278,7 @@ def verify(argv, orig=None, found=None):
     fails = []
     # all of src/, or the files asked for and every header they could include
     every = [p for p in sorted(match.SRC.rglob("*"))
-             if not files or p.suffix not in (".c", ".cpp") or p.resolve() in files]
+             if (not files or p.suffix not in (".c", ".cpp") or p.resolve() in files) and not match.not_built(p)]
     for src in every:  # lint first, headers included: they get compiled too
         # a symlink could pull any file on the machine into a build log
         why = surface.stray(src) or (lint(src, pins, found) if src.is_file() else None)
@@ -362,17 +374,41 @@ def verify(argv, orig=None, found=None):
             print(f"LAYOUT  {why}")
         ck = reloccheck.Checker([tu for tu, _ in built], orig)
         if judge:
+            from annotated import results  # it needs this module
+            known_wrong = results.unfinished()
+            defined.clear()
+            differing.clear()
             for piece in retail.variables([tu for tu, _ in built], judge.rows):
+                defined[piece.address] = False
                 if why := judge.why_not(piece):
+                    differing[piece.address] = piece
+                    if piece.address in known_wrong:
+                        continue
                     other += 1
                     rel = piece.tu.src.relative_to(match.ROOT)
                     fails.append((piece.address, piece.symbol.name, rel, why))
                     print(f"DATA  {piece.address:08x} {piece.symbol.name}: {why}   [{rel}]")
                 ck.compared.add((piece.tu.path, piece.symbol.name))
-            for address, name, why in judge.misplaced([tu for tu, _ in built]):
+            for item in libraries.items():
+                defined[item.row["address"]] = item.function
+                if why := libraries.why_not(item, judge.hashes):
+                    other += 1
+                    fails.append((item.row["address"], item.row["symbol"], item.unit, why))
+                    print(f"LIBRARY  {item.row['address']:08x} {item.row['symbol']}: {why}   [{item.unit}]")
+            tus_built = [tu for tu, _ in built]
+            defined.update(dict.fromkeys(judge.constants(tus_built), False))
+            for address, name, why in judge.misplaced(tus_built):
                 other += 1
                 fails.append((address, name, progress.SYMBOL_FILE, why))
-                print(f"DATA  {address:08x} {name}: {why}   [{Path(progress.SYMBOL_FILE).relative_to(match.ROOT)}]")
+                print(f"ROW  {address:08x} {name}: {why}   [{Path(progress.SYMBOL_FILE).relative_to(match.ROOT)}]")
+            written = symbols.placed()
+            for row in [*results.rows(), *results.rows("data")] if results._instead is None else ():
+                address = int(row["address"], 16)
+                if row["status"] == "exact" and address not in written and address not in defined:
+                    other += 1
+                    why = "matching.json calls it exact, but neither src/ nor a library has it: tools/decomp.py results"
+                    fails.append((address, row["symbol"], "matching.json", why))
+                    print(f"ROW  {address:08x} {row['symbol']}: {why}")
         for tu, ok in built:
             for addr, name in ok:
                 for off, msg in ck.numbers(tu, addr, name) if judge else ck.check(tu, addr, name, False):

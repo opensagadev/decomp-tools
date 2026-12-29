@@ -7,8 +7,9 @@
 compare/recorded.py has the file's form: address, size and hash. It has a row for
 
     - each length that a function of the game can have at each start (annotated/hashes.py), so a new match has its row
-      before anybody writes it
+      before anybody writes it, and the length that each function of src/ has
     - each variable that src/ defines
+    - each library function and variable that has a size in the symbol file
     - each literal, import and thunk that the symbol file has a row for. An import's hash is that of its name
 
 An address comes from the symbol file only. There the names that have no annotation have rows too: string literals and
@@ -26,9 +27,10 @@ import sys
 import match
 import progress
 import reloccheck
-from annotated import symbols
+from annotated import libraries, symbols
 from compare import recorded
-from vc8.placed import IMPORT, THUNK, UNPOOLED, Addresses, Piece, is_constant, is_published, key_of, thunk
+from mapped.symbols import library_of
+from vc8.placed import IMPORT, THUNK, UNPOOLED, Addresses, Piece, is_constant, is_published, key_of, locators, thunk
 
 
 def functions(tus):
@@ -45,16 +47,20 @@ def functions(tus):
 
 def variables(tus, rows):
     """[Piece] of the variables that src/ defines and the symbol file gives an address."""
-    at = defaultdict(set)
+    at = defaultdict(dict)
     for row in rows:
-        at[row["symbol"]].add(row["address"])
+        at[row["symbol"]][row["address"]] = row["size"]
+    pointers = locators(rows)
     for tu in tus:
         for s in tu.obj.symbols:
             if s.type == symbols.FUNCTION or s.name.startswith(symbols.NOT_NAMED) or not (s.section_idx > 0 or s.value):
                 continue
             size = symbols.data_size(tu, s)
-            for address in at.get(symbols.key_of(tu, s), ()) if size else ():
-                yield Piece(tu, symbols.unit_of(tu.src), s, address, size)
+            for address, listed in at.get(symbols.key_of(tu, s), {}).items():
+                if size or listed:  # an object has no type for a variable that nothing in its file uses
+                    yield Piece(tu, symbols.unit_of(tu.src), s, address, size or listed)
+                if s.value == 4 and address - 4 in pointers:
+                    yield Piece(tu, symbols.unit_of(tu.src), s._replace(value=0), address - 4, 4)
 
 
 def constants(tus):
@@ -117,11 +123,18 @@ class Judge:
             return str(error)
         return None if recorded.digest(ours) == wanted else "not the original's bytes, or an address in them is another one"
 
+    def constants(self, tus):
+        """The addresses of the literals and thunks of the symbol file that src/ has."""
+        ours = constants(tus)
+        return [row["address"] for row in self.rows if not library_of(row) and (row["symbol"] in ours or row["symbol"].startswith(THUNK))]
+
     def misplaced(self, tus):
         """[(address, name, why)] of the literals, imports and thunks whose row is wrong."""
         out, ours = [], constants(tus)
         for row in self.rows:
             address, name = row["address"], row["symbol"]
+            if library_of(row):
+                continue  # annotated/libraries.py compares it
             if name in ours:
                 size, data = ours[name].size, ours[name].code
             elif name.startswith(IMPORT):
@@ -158,13 +171,30 @@ def published(rows, pieces, exe, ours):
 def write():
     import manifest
     tus, exe = symbols.objects(), Original()
-    rows = [r for r in symbols.load(progress.SYMBOL_FILE, units=True) if not is_published(r["symbol"])]
-    data = list(variables(tus, rows))
+    every = symbols.load(progress.SYMBOL_FILE, units=True)
+    before = {(r["address"], r["symbol"]): r for r in every
+              if r["address"] is not None and is_published(r["symbol"]) and not library_of(r)}
+    inlined = [r for r in every if r["address"] is None]
+    rows = [r for r in every if r["address"] is not None and (r["address"], r["symbol"]) not in before]
+    data, written = list(variables(tus, rows)), list(functions(tus))
     ours = constants(tus)
-    rows += (found := published(rows, [*functions(tus), *data], exe, ours))
-    symbols.write(progress.SYMBOL_FILE, sorted(rows, key=lambda r: (r["address"], r["symbol"])))
-    extents = {(address, size) for address, sizes in exe.man.items() for size in sizes} | {(p.address, p.size) for p in data}
-    extents |= {(r["address"], ours[r["symbol"]].size if r["symbol"] in ours else 5) for r in found if not r["symbol"].startswith(IMPORT)}
+    library = {(item.row["address"], item.row["symbol"]): item.row for item in libraries.items()}
+    found = [r for r in published(rows, [*written, *data], exe, ours) if (r["address"], r["symbol"]) not in library]
+    rows += found
+    for r in found:
+        size = ours[r["symbol"]].size if r["symbol"] in ours else 4 if r["symbol"].startswith(IMPORT) else 5
+        r.update(size=size, ctype=before.get((r["address"], r["symbol"]), r)["ctype"])
+    beside = libraries.named() - {r["symbol"] for r in found} if library else ()  # what only the libraries use
+    slots = {r["address"] for r in found}  # an import may be used by its thunk alone, and have a number instead of a name
+    named = {slot.address: slot.name and reloccheck.undecorated(slot.name.decode())
+             for dll in exe.pe.DIRECTORY_ENTRY_IMPORT for slot in dll.imports}
+    kept = [r for r in before.values() if r["symbol"] in beside or r["symbol"].startswith(IMPORT) and r["address"] not in slots
+            and named.get(r["address"], "") in (None, import_name(r["symbol"]).decode())]
+    rows += kept
+    found += kept
+    symbols.write(progress.SYMBOL_FILE, sorted(rows, key=lambda r: (r["address"], r["symbol"])) + inlined)
+    extents = {(address, size) for address, sizes in exe.man.items() for size in sizes} | {(p.address, p.size) for p in [*written, *data]}
+    extents |= {(r["address"], r["size"]) for r in [*found, *library.values()] if r["size"] and not r["symbol"].startswith(IMPORT)}
     imports = {(r["address"], 4): import_name(r["symbol"]) for r in found if r["symbol"].startswith(IMPORT)}
     recorded.record(manifest.HASHES, exe.image, extents, imports)
     print(f"retail: {len(extents) + len(imports)} hashes -> {manifest.HASHES.relative_to(match.ROOT)}")

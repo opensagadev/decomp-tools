@@ -88,6 +88,10 @@ class ResultTests(WithGame):
         progress.load = lambda: (funcs, {0x401030}, {}, {a: "stub" if a in self.results.unfinished() else
                                                          "matched" if a < 0x401020 else "unknown" for a in funcs})
         self.differ, sys.modules["manifest"].verify = [], self.verify
+        sys.modules["manifest"].defined, sys.modules["manifest"].differing = {}, {}
+        self.symbols.in_use = lambda: types.SimpleNamespace(rows=[])
+        self.results.whole = dict
+        self.results.program = lambda: {"code": [["0x00401000", "0x00401040"]], "data": [], "linker": []}
 
     def verify(self, args):
         self.assertEqual(self.results.unfinished(), frozenset())  # every function is compared
@@ -100,7 +104,8 @@ class ResultTests(WithGame):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.results.main(list(args))
-        return {row["address"]: row["status"] for row in json.loads(self.results.FILE.read_text())["functions"]}
+        return {row["address"]: row["status"] for row in json.loads(self.results.FILE.read_text())["functions"]
+                if row["address"] != "0x00401030"}  # a library's
 
     def test_a_lost_function_is_only_recorded_when_it_is_named(self):
         exact = {"0x00401000": "exact", "0x00401010": "exact", "0x00401020": "unwritten"}

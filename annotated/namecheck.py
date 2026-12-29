@@ -22,8 +22,8 @@ IDENT = re.compile(r"((?:[A-Za-z_~][\w~]*(?:<[^()]*>)?::)*"
 def main(argv):
     if argv:
         sys.exit(__doc__)
-    confirmed = {}
-    for line in open(progress.SYMBOLS / "confirmed.txt"):
+    confirmed, file = {}, progress.SYMBOLS / "confirmed.txt"
+    for line in open(file) if file.is_file() else ():  # a game whose names all come from its symbol file has none
         if line.strip() and not line.startswith("#"):
             a, name = line.split()[:2]
             confirmed[int(a, 16)] = name

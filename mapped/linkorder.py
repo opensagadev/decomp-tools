@@ -14,10 +14,6 @@ An original can be linked from the game's own objects and a static library per m
 searched in that order. `--program` prints the objects that are linked themselves, `--library NAME` the members of
 one library, and `--libraries` the library names. The linker takes a member when something first needs it, so inside
 a library its order comes from the references in the code, not from this list.
-
-`layout_progress` measures the result for the match report: how much of the linked
-executable's code stands in the original's order, and how many bytes of the whole
-file are the same (compare/layout.py).
 """
 import argparse
 import collections
@@ -27,15 +23,16 @@ import json
 from pathlib import Path
 
 from compare.coverage import LIBRARIES
-from compare.layout import executable_match, layout_match
 from vc8 import project
+
+from .symbols import unit_of
 
 
 @functools.cache
 def source_keys(units=None, report=None):
     """The original's address for each unit, by the path of its object without the suffix; sorts in link order."""
     game = project.game
-    units, report = units or game.root / "config/units.csv", report or game.root / "matching.json"
+    units = units or game.root / "config/units.csv"
     best = {}
     with open(units, newline="") as handle:
         for row in csv.DictReader(handle):
@@ -48,7 +45,7 @@ def source_keys(units=None, report=None):
                     best[stem] = (start, size)
     keys = {stem: start for stem, (start, _) in best.items()}
     vendored = tuple(folder + "/" for folder in game.vendored)
-    report = json.loads(Path(report).read_text())
+    report = json.loads(Path(report or game.root / "matching.json").read_text()) if report or not game.symbols_have_units else mapped_rows()
     for row in report["functions"]:
         for unit in row.get("units") or ():
             if unit.startswith(vendored):
@@ -60,6 +57,17 @@ def source_keys(units=None, report=None):
             if unit.startswith(vendored) and game.vendored_library:  # A table without code of its own: any place in the library does.
                 keys.setdefault(stem_of(game.object_path(unit)), game.libraries[game.vendored_library])
     return keys | {stem: keys[before] + 1 for stem, before in data_neighbours(report["data"], keys).items()}
+
+
+def mapped_rows():
+    """What source_keys() reads of matching.json, from a symbol map that has the unit of each row."""
+    low, high = project.game.text_range()
+    out = {"functions": [], "data": []}
+    for row in project.game.inventory():
+        if row["address"] and (unit := unit_of(row)):
+            kind = "functions" if low <= row["address"] < high else "data"
+            out[kind].append({"address": f"{row['address']:#010x}", "units": [f"src/{unit}"]})
+    return out
 
 
 def data_neighbours(data, keys):
@@ -97,24 +105,6 @@ def ordered(objects, keys):
 def library_of(address):
     """The static library whose code covers an address of the original, or None for the game's own objects."""
     return next((name for name, start in reversed(project.game.libraries.items()) if start <= address), None)
-
-
-def layout_progress(functions, original, linked=None):
-    """The numbers of compare/layout.py for the match report, from the linked executable and its map.
-    `original` is the content of the original executable."""
-    linked = linked or project.game.executable
-    linker_map = linked.with_suffix(".map")
-    for path in (linked, linker_map):
-        if not path.is_file():
-            raise ValueError(f"Missing {path.name}; run make build")
-    kept, total = layout_match(functions, linker_map.read_text(errors="replace"))
-    numbers = {"layout_functions": total, "layout_matched_functions": kept,
-               "layout_match_percent": 100 * kept / total if total else 0.0}
-    image = linked.read_bytes()
-    if b".rsrc" in image[:0x400]:  # Without resources the number would say more about how it was linked.
-        same, size = executable_match(original, image)
-        numbers.update(executable_bytes=size, executable_matched_bytes=same, executable_match_percent=100 * same / size)
-    return numbers
 
 
 def main(argv=None):

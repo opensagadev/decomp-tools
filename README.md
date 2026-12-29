@@ -10,8 +10,8 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `mapped/` | games built with one of them that keep their addresses in one file, `config/symbols.csv` | tools that look at the whole program: its data, its link, and the bytes nobody has named |
 | `source/` | every game with C and C++ source in `src/` | checks and cleanup of the source text |
 | `notes/` | games built with Visual C++ 2005 | what is known about that compiler, and the catalogue `idiomscan` reads |
-| `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `libmatch.py`: finds the functions of static libraries in the original; `archive.py` reads those libraries. `recorded.py`: hashes of the original, so that matches can be checked where it is missing, as in CI. `units.py`: where the original's source files start in its code. `layout.py`: how much of a linked program stands where the original has it. `resources.py`: the icons and other resources, read, and written as the original's build did. `elf.py`: which functions of an i386 Android library are byte for byte the original's, and for one that only uses the wrong variable, string or call, what each side uses. `samples.py`: small synthetic objects and programs for tests |
-| `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files. `badges.py`: the badges of a README, in one style. `matching.py`: writes `matching.json` |
+| `compare/` | games of which only the finished program is left | `binary.py`: reads PE programs and COFF objects, and places our code at the original's address to compare it byte for byte. `coverage.py`: counts how much of the original that covers. `libmatch.py`: finds the functions of static libraries in the original; `archive.py` reads those libraries. `recorded.py`: hashes of the original, so that matches can be checked where it is missing, as in CI. `units.py`: where the original's source files start in its code. `layout.py`: how much of a linked program is the original's, byte by byte. `share.py`: how much of the original's code and data is matched, the numbers in `matching.json`. `resources.py`: the icons and other resources, read, and written as the original's build did. `elf.py`: which functions of an i386 Android library are byte for byte the original's, and for one that only uses the wrong variable, string or call, what each side uses. `samples.py`: small synthetic objects and programs for tests |
+| `report/` | every game | `matching_diff.py`: a pull request comment from two `matching.json` files. `badges.py`: the badges of a README, in one style; `readme.py`: the numbers of `matching.json` in it, and what they mean. `matching.py`: writes `matching.json` |
 | `templates/` | every game | files to copy into a game's `.github/`: the matching report on pull requests, and the updates of decomp-tools and the CI actions |
 
 | `vc8/` tool | says |
@@ -38,7 +38,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `link` | links the source into a program that Windows can start, with a stand-in for each function and variable that is still missing |
 | `linkstat` | how much of the whole program the source produces, data included |
 | `units` | where each original source file starts in the code, and which of our files hold functions of more than one |
-| `libmatch` | which function of the C runtime or the DirectX SDK stands at which address, and the code that no library explains |
+| `libmatch` | which function of the C runtime or the DirectX SDK stands at which address, and the code that no library explains; `--write` gives them rows in the symbol file, with the library and the object in the column `unit` |
 | `disasm`, `short` | the original's code of a function, with the names, strings and constants it uses; in full, or compact |
 | `targets` | calls, globals and constants of an unfinished function that are not the original's |
 | `fuzzy` | how close each unfinished function is, in percent |
@@ -46,8 +46,8 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `permute` | the same as in `vc8/`, plus searches for one kind of change (`--each`, `--shift`, `--params`, ...) |
 | `statics` | tries the globals of a file as `static` |
 | `symbols` | writes the game's symbol file from the address comments in its source; in a game without such comments it brings the file up to date after a rename, a new signature or a move. Says which rows are out of date and which names a link would refuse |
-| `results` | writes `matching.json` for a game with a symbol file: which functions are exact, which are written but differ, and which are not written. Refuses when a function that was exact no longer is |
-| `retail` | writes `retail-hashes.csv` for a game with a symbol file: the hash of each function and variable of the original. With it `make check` needs no original, and a function is exact only if every address in it is right too |
+| `results` | writes `matching.json` for a game with a symbol file: which functions and variables are exact, which are written but differ, and which are not written, those of the libraries included; and the numbers in the README. Refuses when one that was exact no longer is |
+| `retail` | writes `retail-hashes.csv` for a game with a symbol file: the hash of each function and variable of the original, those of the libraries included. With it `make check` needs no original, and a function is exact only if every address in it is right too |
 | `selfcheck` | whether this version of decomp-tools works in a game: for the game's CI, without the original |
 | `like`, `siblings` | our matched functions that have the same instructions at a differing spot, or are the most similar |
 | `twindiff` | where saga-pc's compiled version of a function differs from this game's original |
@@ -107,6 +107,13 @@ comments. `annotated/func.py` puts the steps of matching one function behind one
 `tools/progress.py` holds what the tools need to know about its files (`annotated/__init__.py` lists it).
 `annotated/counting.py` does its counting.
 
+A game with a symbol file has three numbers. **Fuzzy** and **exact** count the code and the data of the original's file by size,
+library functions like any other: a function that differs counts for its equal part in the first and for nothing in the second.
+Only the padding between functions and variables and the tables that the linker makes are left out (`compare/share.py`). **Whole exe** compares the linked program with the
+original byte by byte and leaves out four fields: the time stamp and the checksum in the PE header, the time stamp of the debug
+directory, and the identity of the PDB file (`compare/layout.py`). The first two are checked in CI, with the hashes; the last
+needs the original.
+
 `annotated/hooks/` has the git hooks such a game runs from its own: they format the staged source, refuse a commit that
 loses a match, and write the message of a commit that adds functions.
 
@@ -139,7 +146,7 @@ The modules in `compare/` have no command; a game's own compare and report scrip
 On GitHub, `.github/workflows/matching-report.yml` runs it for every game that has a `matching.json`: copy
 `templates/matching-report.yml` to the game's `.github/workflows/`, and `templates/dependabot.yml` to its `.github/`.
 
-Needs Python 3.10 with `capstone` and `libclang`. `c2trace` also needs `gdb` and a 32-bit Wine or
+Needs Python 3.10 with `capstone`, `pefile` and `libclang`. `c2trace` also needs `gdb` and a 32-bit Wine or
 [wibo](https://github.com/decompals/wibo). The compiler and the original game are not part of this repository.
 
 ## New versions

@@ -34,7 +34,7 @@ class Game(project.Game):
         """Every row of the symbol map."""
         return symbols.load(self.root / self.symbols, self.symbols_have_units)
 
-    def original(self):
+    def program(self):
         """The original program, a compare.binary.PE. ValueError or OSError when it is missing or another one."""
         raise NotImplementedError
 

@@ -20,6 +20,7 @@ def write_committed(path, report):
         if isinstance(value, list) and value:
             text = "[\n" + ",\n".join("    " + json.dumps(item) for item in value) + "\n  ]"
         else:
-            text = json.dumps(value, indent=2).replace("\n", "\n  ")
+            text = "{\n" + ",\n".join(f"    {json.dumps(k)}: {json.dumps(v)}" for k, v in value.items()) + "\n  }" \
+                if isinstance(value, dict) and value else json.dumps(value)
         parts.append(f"  {json.dumps(key)}: {text}")
     Path(path).write_text("{\n" + ",\n".join(parts) + "\n}\n")

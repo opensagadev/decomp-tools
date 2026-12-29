@@ -37,6 +37,8 @@ STATIC, EXTERNAL, FUNCTION = 3, 2, 32  # as an object file has them
 # what an address of ours is never looked up for: literals, imports, sections, labels and the linker's own
 NOT_NAMED = ("___ImageBase", "??_C@", "__real@", "__imp_", "$SG", "$L", ".", "@comp")
 
+COMPILER_MADE = ("??_7", "??_8", "??_R", "__CT", "__TI")  # vtables, type information and what a throw names
+
 
 class Exact(str):
     """In place of a source parameter list in match.SIG: the very function of the object that is meant."""
@@ -62,7 +64,8 @@ def in_use():
     if not path:
         return None
     try:
-        return Map(load(path, units=True))
+        # a row without an address is a function that the original only has inlined
+        return Map([row for row in load(path, units=True) if row["address"] is not None])
     except (OSError, ValueError) as error:
         sys.exit(f"{error}\nafter a merge, take both sides' rows and run tools/decomp.py symbols")
 
@@ -164,6 +167,8 @@ def key_of(tu, symbol):
 
 def data_size(tu, symbol):
     if symbol.section_idx > 0:
+        if symbol.name.startswith(COMPILER_MADE):  # it has no type, but a section of its own
+            return len(tu.secs[symbol.section_idx - 1].content) - symbol.value
         return tu.types[symbol][0] if symbol in tu.types else 0
     return symbol.value if symbol.section_idx == 0 else 0  # a C variable without a value: the linker places it
 
@@ -347,7 +352,11 @@ def updated(rows, drop=False):
                 tu, s = next(((t, x) for t, x in defined[key] if unit_of(t.src) == owner), (tu, s))
                 size, unit = code_size(tu, s), unit_of(tu.src)
             elif (address, key) in sized:
-                gone[address] = next(r for r in rows if (r["address"], r["symbol"]) == (address, key))
+                row = next(r for r in rows if (r["address"], r["symbol"]) == (address, key))
+                if unit_of_row(row):
+                    gone[address] = row
+                else:  # a library's function, which src/ only calls
+                    out.append(row)
                 continue
             out.append(row_of(address, key, size, unit if s.storage_class == EXTERNAL else "", ctype.get((address, key))))
             places[address, key] = tu.src
@@ -503,6 +512,7 @@ def commented_at():
 
 def main(argv):
     import match
+    import progress
     parser = argparse.ArgumentParser(prog="symbols", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--file", type=Path,
@@ -515,6 +525,8 @@ def main(argv):
     args = parser.parse_args(argv)
     if len(args.set) % 2:
         parser.error("--set needs a name for each address")
+    if getattr(progress, "SYMBOLS_BY_HAND", False):
+        sys.exit("symbols: the symbol file of this game is written by hand")
     if (args.set or args.drop) and not kept_file():
         parser.error("here the comments in src/ have the addresses: change them")
     os.environ.pop("SYMBOLS", None)  # here the comments speak, or the game's own file
@@ -547,7 +559,7 @@ def main(argv):
         for address, symbol, why in wrong:
             src = places.get((address, symbol))
             at = comments.get(address) or (src and declared(src, symbol))
-            print(f"{address:#010x} {symbol}: {why}" + (f"   [{at}]" if at else ""))
+            print(f"{'inlined' if address is None else f'{address:#010x}'} {symbol}: {why}" + (f"   [{at}]" if at else ""))
         say_lost(lost)
         if wrong:
             print(f"\n{len(wrong)} rows are out of date. Update them: {again}")

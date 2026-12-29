@@ -56,10 +56,12 @@ import sys
 from compare.archive import archive_members, prepare_member
 from compare.binary import COFF, PE, BinaryError
 from compare.coverage import PADDING_ALIGNMENT, is_padding, pads_to
-from compare.layout import MAP_SYMBOL
 from vc8 import literals, project
 
 from .symbols import bindings_for, derived_size, parse_literal_name
+
+# A symbol of the linker's map: section:offset, name, address, flags (f: a function), object.
+MAP_SYMBOL = re.compile(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+(?:[fi]\s+)*(\S+)\s*", re.I)
 
 
 # ---------------------------------------------------------------- MSVC names
@@ -1446,7 +1448,7 @@ def main(argv=None):
     mode.add_argument("--write", choices=WRITE_KINDS, help="add the provable rows of one kind to symbols.csv")
     mode.add_argument("--dry-run", choices=WRITE_KINDS + ("literals",), help="list the rows --write would add")
     args = parser.parse_args(argv)
-    ctx = Context(project.game.original(), project.game.inventory(), member_ranges())
+    ctx = Context(project.game.program(), project.game.inventory(), member_ranges())
     if args.check:
         errors = verify(ctx)
         if errors:

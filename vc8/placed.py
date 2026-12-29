@@ -1,5 +1,6 @@
 """A compiled function or variable as it would be at its address in the original (annotated/retail.py)."""
 from collections import defaultdict
+import contextlib
 from functools import cached_property
 import struct
 
@@ -22,6 +23,14 @@ def is_constant(name):
 def is_published(name):
     """Whether annotated/retail.py writes the row of the name."""
     return name.startswith(PUBLISHED) or is_constant(name)
+
+
+def locators(rows):
+    """{address: name} of the pointers to type information that lie in front of the vtables: they are in the vtable's section
+    and have no symbol. A vtable has one if its class has a `??_R4`."""
+    names = {row["symbol"] for row in rows}
+    return {row["address"] - 4: other for row in rows
+            if row["symbol"].startswith("??_7") and (other := "??_R4" + row["symbol"][4:]) in names}
 
 
 def thunk(address, target):
@@ -94,9 +103,21 @@ class Piece:
             if symbol.section_idx > 0 and symbol.section_idx == self.symbol.section_idx:
                 target = self.address + symbol.value - self.symbol.value
             else:
-                target = find(self.unit, symbol)
+                target = self.elsewhere(find, symbol)
             struct.pack_into("<I", out, at, (target + addend - (self.address + at + 4 if relative else 0)) & 0xffffffff)
         return bytes(out)
+
+    def elsewhere(self, find, symbol):
+        """The address of a symbol of another section: its own, or for a label in a function (the code of a `catch`) that
+        of the function and the way to it."""
+        try:
+            return find(self.unit, symbol)
+        except LookupError:
+            for s in self.tu.obj.symbols if symbol.section_idx > 0 else ():
+                if s.section_idx == symbol.section_idx and s.type == coff.FUNCTION and s.name != symbol.name:
+                    with contextlib.suppress(LookupError):
+                        return find(self.unit, s) + symbol.value - s.value
+            raise
 
     def named_by(self, theirs):
         """{key: address} of what the original has where this refers to something else, if the rest is the same."""

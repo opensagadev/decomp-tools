@@ -40,7 +40,7 @@ PASTE = re.compile(r"##|%:%:")
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\w+|[^\s\w]')
 NO_CALL = {"if", "while", "for", "switch", "return", "sizeof", "catch", "defined"}
 STATEMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|[;{}]|[^"\';{}]+|.', re.S)
-SOURCES = (".c", ".cpp", ".h", ".hlsl")
+SOURCES = (".c", ".cpp", ".h", ".inc", ".hlsl")
 # what __DATE__, __TIME__ and __TIMESTAMP__ expand to, however they were spelled
 DATED = re.compile(r'"(?:[A-Z][a-z]{2} )?[A-Z][a-z]{2} [ \d]\d (?:\d\d:\d\d:\d\d )?\d{4}"|"\d\d:\d\d:\d\d"')
 
@@ -127,6 +127,9 @@ def branches(text, cpp):
         parts = group[:-1] if closed else group
         if switch and re.fullmatch(rf"(?:ifn?def {switch}|if !?defined ?\(? ?{switch} ?\)?)", head) and all(p[1] == "else" for p in parts[1:]):
             continue
+        ours = re.fullmatch(r"ifdef (\w+)", head)
+        if ours and ours[1] in getattr(manifest, "OTHER_BUILDS", ()):
+            continue
         guard = re.fullmatch(r"ifndef (\w+)", head)
         if guard and closed and len(parts) == 1 and directives[0] == first_line and directives[-1] == group[-1][0] \
                 and re.match(rf"\s*#\s*define\s+{guard[1]}\b", lines[directives[1] - 1]):
@@ -150,7 +153,8 @@ def stray(path):
         return f"{rel.as_posix()}: no symlinks in {top}/"
     if path.is_file() and manifest.ALLOWED.get(rel.as_posix()) == hashlib.sha256(path.read_bytes()).hexdigest():
         return None
-    if any(p.startswith(".") for p in rel.parts) or not path.is_dir() and path.suffix not in kinds:
+    more = getattr(manifest, "OTHER_FILES", ()) if kinds is SOURCES else ()
+    if any(p.startswith(".") for p in rel.parts) or not path.is_dir() and path.suffix not in (*kinds, *more):
         return f"{rel.as_posix()}: {top}/ only holds {', '.join(kinds)} files"
     return None
 

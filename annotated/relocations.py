@@ -755,7 +755,9 @@ class Checker:
         return re.compile(rb"(?=...[" + b"".join(rb"\x%02x" % t for t in sorted(tops) if t < 256) + rb"])", re.S)
 
     def address_of(self, v):
-        """What v is the address of in the original, or None."""
+        """What v is the address of in the original, or None. A power of two is taken for a size or a flag."""
+        if not v & (v - 1):
+            return None
         if reloccheck.ILT_LO <= v < reloccheck.ILT_HI and (v - reloccheck.ILT_LO) % 5 == 0:
             return "a thunk"
         if v in self.addresses:

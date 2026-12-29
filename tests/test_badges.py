@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from xml.etree import ElementTree
 
-from report import badges
+from report import badges, readme
 
 NS = "{http://www.w3.org/2000/svg}"
 
@@ -98,6 +98,24 @@ class ReadmeTests(unittest.TestCase):
             extra.write_text("")
             self.assertEqual(badges.stale(root, texts), ["docs/badges/old.svg"])
             self.assertEqual(badges.write(root, texts), [])
+
+
+class NumbersTests(unittest.TestCase):
+    NUMBERS = {"fuzzy_coverage_percent": 100.0, "exact_match_percent": 99.9999, "exact_match_bytes": 9, "total_bytes": 10,
+               "exact_code_bytes": 5, "code_bytes": 5, "exact_data_bytes": 4, "data_bytes": 5, "functions": 3, "exact_functions": 2,
+               "different_functions": 1, "unwritten_functions": 0, "library_functions": 1, "exact_library_functions": 1}
+
+    def test_a_readme_gets_the_numbers_that_the_game_has(self):
+        text = "# Game\n<!-- progress -->\n<!-- /progress -->\nmore\n"
+        files = readme.files(text, self.NUMBERS, "[build]")
+        self.assertEqual(sorted(files), ["README.md", *(f"docs/badges/{name}.svg" for name in ("exact", "functions", "fuzzy"))])
+        self.assertIn("99.999%", files["README.md"])  # never more than there is
+        self.assertIn("> [build]\n", files["README.md"])
+        self.assertIn("1 are written but not exact.", files["README.md"])
+        self.assertNotIn("Whole exe", files["README.md"])
+        whole = self.NUMBERS | {"exact_functions": 3, "executable_bytes": 4, "executable_matched_bytes": 4,
+                                "executable_match_percent": 100.0}
+        self.assertEqual(sorted(readme.files(text, whole))[1:], [f"docs/badges/{name}.svg" for name in ("exact", "executable", "fuzzy")])
 
 
 if __name__ == "__main__":

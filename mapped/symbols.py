@@ -1,7 +1,8 @@
 """The symbol map of a game: one row per function and variable, `address,symbol,size,ctype`, sorted by address.
 
 A name is the linker's. `UNIT:NAME` is the copy of a file-local name that the source file UNIT has. A fifth column, `unit`,
-is there in a game that keeps no addresses in its source: the file a name with external linkage is defined in.
+is there in a game that keeps no addresses in its source: the file a name with external linkage is defined in. For a
+library's function or variable it is the archive and the object in it: `libcmt.lib:freea.obj` (library_of).
 """
 import bisect
 from collections import defaultdict
@@ -10,6 +11,7 @@ import os
 from pathlib import Path
 import re
 
+from compare.archive import archive_members
 from compare.coverage import covered_bytes, number
 from vc8.coff import steady
 
@@ -393,7 +395,7 @@ class Map:
     def __init__(self, rows):
         self.rows = rows
         self.at, self.copies = defaultdict(set), defaultdict(set)
-        self.unit = {row["symbol"]: row["unit"] for row in rows if row.get("unit")}
+        self.unit = {row["symbol"]: row["unit"] for row in rows if row.get("unit") and not library_of(row)}
         self.sized = {(row["address"], row["symbol"]) for row in rows if row["size"]}
         for row in rows:
             unit, _, name = row["symbol"].rpartition(":")
@@ -474,9 +476,43 @@ def problems(rows):
     return out
 
 
+def library_of(row):
+    """(archive, object) of a library's function or variable, or None."""
+    archive, separator, member = (row.get("unit") or "").rpartition(":")
+    return (archive, member) if separator else None
+
+
+def member_name(path):
+    """How a row calls an object of an archive, whose own name for it is a path on the machine that built it."""
+    return path.replace("\\", "/").rpartition("/")[2]
+
+
+def library_entries(rows, archive_path):
+    """[{"archive", "index", "member", "symbols"}] of the archive members that rows name; archive_path(archive): its file."""
+    wanted = defaultdict(lambda: defaultdict(list))
+    for row in rows:
+        if place := library_of(row):
+            wanted[place[0]][place[1]].append(row["symbol"])
+    out = []
+    for archive, members in sorted(wanted.items()):
+        for index, path, body in archive_members(archive_path(archive)):
+            names = members.get(member_name(path), ())
+            # an archive can have several objects of one name; `ARCHIVE#INDEX:NAME` is file-local in one of them
+            if here := [name for name in names if (name.startswith(f"{Path(archive).stem}#{index:05d}:") if "#" in name
+                                                   else name.encode() in body)]:
+                out.append({"archive": archive, "index": index, "member": path, "symbols": here})
+                members[member_name(path)] = [name for name in names if name not in here]
+        if missing := [(member, names) for member, names in members.items() if names]:
+            raise ValueError(f"{archive} has no object {missing[0][0]} with {missing[0][1][0]}, which the symbol file names")
+    return out
+
+
 def unit_of(row):
     """The source file of a row, or "": then no file of ours defines it."""
-    return row["symbol"].rpartition(":")[0] or row.get("unit") or ""
+    unit = row["symbol"].rpartition(":")[0]
+    if "#" in unit or library_of(row):  # `libcmt#00150:NAME` is the file-local NAME of an archive's object
+        return ""
+    return unit or row.get("unit") or ""
 
 
 def differences(rows, wanted):
@@ -486,10 +522,10 @@ def differences(rows, wanted):
     for address, symbol in have:
         moved[symbol].add(address)
     out = []
-    for key in sorted(have.keys() | want.keys()):
+    for key in sorted(have.keys() | want.keys(), key=lambda key: (key[0] or 0, key[1])):  # an inlined one has no address
         address, symbol = key
         if key not in have:
-            old = ", ".join(f"{a:#010x}" for a in sorted(moved[symbol]))
+            old = ", ".join("inlined" if a is None else f"{a:#010x}" for a in sorted(moved[symbol], key=lambda a: a or 0))
             out.append((*key, f"the file has it at {old}" if old else "the file has no row for it"))
         elif key not in want:
             out.append((*key, "src/ does not give this name to this address"))
@@ -507,5 +543,5 @@ def write(path, rows):
         out = csv.writer(stream, lineterminator="\n")
         fields = WITH_UNIT if any("unit" in r for r in rows) else FIELDS
         out.writerow(fields)
-        out.writerows((f"{r['address']:#010x}", r["symbol"], r["size"] or "", *(r.get(f) or "" for f in fields[3:])) for r in rows)
+        out.writerows(("inlined" if r["address"] is None else f"{r['address']:#010x}", r["symbol"], r["size"] or "", *(r.get(f) or "" for f in fields[3:])) for r in rows)
     os.replace(part, path)

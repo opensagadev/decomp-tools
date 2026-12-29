@@ -8,6 +8,8 @@ address. counting.py does the counting, and the tools here read from it:
                                 in a game with SYMBOL_FILE whose every function is written
     SYMBOL_FILE                 may be missing: the committed symbol file (symbols.py) of a game that has no address
                                 comments in its source
+    SYMBOLS_BY_HAND             may be missing: True if `symbols` must not write SYMBOL_FILE, because it has more than src/ tells
+    BESIDE_BADGES               may be missing: Markdown that README.md has behind the badges of the numbers
     MODULE                      the name in `// FUNCTION: MODULE 0x...`
     GAME                        the address ranges of the game's own code
     THUNKS                      the range of the incremental-link jmp thunks
@@ -29,6 +31,7 @@ address. counting.py does the counting, and the tools here read from it:
 import importlib
 import sys
 
+import mapped
 import source
 import vc8
 
@@ -38,12 +41,14 @@ TOOLS = ("brief", "committed", "disasm", "fuzzy", "ghidra_known", "ghidra_status
 
 
 def run(game, argv=None):
-    """`TOOL ARGUMENTS...` for `game`, a game.Game: what a game's own command calls. It runs the tools of `vc8` and
-    `source` too."""
+    """`TOOL ARGUMENTS...` for `game`, a game.Game: what a game's own command calls. It runs the tools of `mapped`,
+    `vc8` and `source` too."""
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in TOOLS:
         importlib.import_module("vc8.project").setup(game)
         return source.start(__name__, argv[0], argv[1:])
+    if argv and argv[0] in mapped.TOOLS:  # for a game with a symbol file
+        return mapped.run(game, argv)
     if not argv or argv[0] not in vc8.TOOLS + source.TOOLS:
-        sys.exit("tools: " + " ".join(TOOLS + vc8.TOOLS + source.TOOLS))
+        sys.exit("tools: " + " ".join(TOOLS + mapped.TOOLS + vc8.TOOLS + source.TOOLS))
     return vc8.run(game, argv)

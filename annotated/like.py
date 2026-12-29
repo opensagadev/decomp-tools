@@ -134,6 +134,8 @@ def main(argv):
     target, base, exact = search.original.sides(addr, code, relocs)
     if exact:
         return print("exact")
+    if not target:
+        return print("the original's bytes there are no instructions")
     offsets, target, base = [i[0] for i in target], [i[1:3] for i in target], [i[1:3] for i in base]
     found = whyline.spots(target, base)
     found.sort(key=lambda s: s[0] == "regstack")

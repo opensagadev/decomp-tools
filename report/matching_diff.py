@@ -34,6 +34,7 @@ class Function:
 
 @dataclass(frozen=True)
 class Report:
+    counted: str  # what the percentages are a share of
     exact_percent: float
     fuzzy_percent: float
     exact_functions: int
@@ -154,7 +155,8 @@ def load_report(path: Path) -> Report:
         label = " / ".join(names[:2]) + (f" / +{len(names) - 2} aliases" if len(names) > 2 else "")
         functions[address] = Function(address, label, unit, status, exact, score, distance)
     exact_functions = sum(functions[address].exact for address in sized)
-    return Report(exact_percent, fuzzy_percent, exact_functions, len(sized), functions)
+    counted = "code and data" if "total_bytes" in report.get("progress", {}) else "code"
+    return Report(counted, exact_percent, fuzzy_percent, exact_functions, len(sized), functions)
 
 
 def compare(old: dict[int, Function], new: dict[int, Function]) -> list[Change]:
@@ -264,6 +266,7 @@ def render(old: Report, new: Report, changes: list[Change], old_label: str, new_
     lost = sum(change.lost for change in changes)
     improved = sum(change.improved for change in changes)
     regressed = sum(change.regressed for change in changes)
+    counted = new.counted if old.counted == new.counted else f"{new.counted}, before {old.counted},"
     lines = [
         REPORT_MARKER,
         "## Matching report",
@@ -275,7 +278,7 @@ def render(old: Report, new: Report, changes: list[Change], old_label: str, new_
         "|---|---|",
         f"| Exact functions | {_headline(old.exact_functions, new.exact_functions, unit='')} "
         f"of {new.mapped_functions:,} |",
-        f"| Exact match (code by size) | {_headline(old.exact_percent, new.exact_percent)} |",
+        f"| Exact match ({counted} by size) | {_headline(old.exact_percent, new.exact_percent)} |",
         f"| Fuzzy match | {_headline(old.fuzzy_percent, new.fuzzy_percent)} |",
         "",
     ]

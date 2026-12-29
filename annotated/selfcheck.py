@@ -9,7 +9,7 @@ the original has it, and nothing in between. With it
 
     - `match` has to find every function of matching.json that is exact
     - `match` has to refuse a function with one wrong byte, and one that calls another function; `manifest.py verify` one with
-      another hash
+      another hash, and a variable and a library function with another one
     - each tool that only reads has to run through, on a function that is exact and on one with the wrong byte
 
 It is made anew each time and is not for anything else: never upload it.
@@ -27,7 +27,7 @@ import sys
 
 import match
 import progress
-from annotated import results, retail, symbols
+from annotated import libraries, results, retail, symbols
 from compare import recorded
 from vc8 import project
 from vc8.placed import IMPORT, THUNK, Addresses, Piece, thunk
@@ -63,6 +63,7 @@ def pieces():
             imports.append((address, retail.import_name(name)))
         elif name.startswith(THUNK) and len(found := known.at.get(name.partition("(")[2][:-1], ())) == 1:
             out.append((address, 5, thunk(address, next(iter(found)))))
+    out += [(item.row["address"], len(item.data), item.data) for item in libraries.items() if not item.problem]
     exact = [(a, data) for a, size, data in out if hashes.get((a, size)) == recorded.digest(data)]
     calls = {p.address: at for p in ours for at, symbol, relative, _ in p.relocations
              if relative and p.symbol.type == symbols.FUNCTION and symbol.name != p.symbol.name}
@@ -101,14 +102,21 @@ def executable(found, imports):
     end = max([a + len(data) for a, data in found] + [a + 4 for a, _ in imports])
     names = (end + PAGE) & -PAGE
     imports = imports or [(names - 4, b"ExitProcess")]  # there is always one
-    blob, table, at = bytearray(), bytearray(), names + 20 * (len(imports) + 1)
-    for slot, name in sorted(imports):  # a descriptor for each: the symbol file does not name the DLLs
-        lookup = at + len(blob)
-        blob += struct.pack("<II", lookup + 8 - base, 0) + b"\0\0" + name + b"\0"
+    runs = []  # a descriptor for each run of slots: the symbol file does not name the DLLs, and a reader goes on to the first 0
+    for slot, name in sorted(imports):
+        if not runs or slot != runs[-1][-1][0] + 4:
+            runs.append([])
+        runs[-1].append((slot, name))
+    blob, table, at = bytearray(), bytearray(), names + 20 * (len(runs) + 1)
+    for some in runs:
+        lookup, texts = at + len(blob), bytearray()
+        for slot, name in some:
+            found = [*found, (slot, struct.pack("<I", lookup + 4 * len(some) + 4 + len(texts) - base))]
+            texts += b"\0\0" + name + bytes(2 - len(name) % 2)
+        blob += b"".join(data for _, data in found[-len(some):]) + bytes(4) + texts
         library = at + len(blob)
         blob += b"selfcheck.dll\0" + bytes(-(len(blob) + 14) % 4)
-        table += struct.pack("<5I", lookup - base, 0, 0, library - base, slot - base)
-        found = [*found, (slot, struct.pack("<I", lookup + 8 - base))]
+        table += struct.pack("<5I", lookup - base, 0, 0, library - base, some[0][0] - base)
     image = bytearray(names - low)
     image[:border - low] = b"\xcc" * (border - low)
     for address, data in found:
@@ -180,19 +188,24 @@ def matching(found, imports, calls, exact):
             out.append(f"match accepts {len(accepted)} of {len(wrong)} functions with {kind}, such as {min(accepted):#010x}")
     if more := differing(said) - chosen - callers:
         out.append(f"match refuses {len(more)} functions that have nothing wrong, such as {min(more):#010x}:\n{tail(said)}")
+    # The check without the original goes through all of the game, so it sees the variables and the libraries too.
+    wrong = {"DIFF": chosen, "LIBRARY": spread(item.row["address"] for item in libraries.items() if item.row["address"] in whole),
+             "DATA": spread(int(row["address"], 16) for row in results.rows("data")
+                            if row["status"] == "exact" and row["units"] and row["units"][0].startswith("src/"))}
+    changed = {f"{a:#010x}" for some in wrong.values() for a in some}
     lines = manifest.HASHES.read_text().splitlines(keepends=True)
     altered = FOLDER / manifest.HASHES.name
-    altered.write_text("".join(line[:-2] + ("1" if line[-2] != "1" else "2") + "\n" if line[:10] in {f"{a:#010x}" for a in chosen}
-                               else line for line in lines))
-    files = {str(match.ROOT / symbols.placed()[a][0]) for a in chosen}
+    altered.write_text("".join(line[:-2] + ("1" if line[-2] != "1" else "2") + "\n" if line[:10] in changed else line
+                               for line in lines))
     real, manifest.HASHES, said = manifest.HASHES, altered, io.StringIO()
     try:
         with contextlib.redirect_stdout(said):
-            manifest.verify(sorted(files))
+            manifest.verify([])
     finally:
         manifest.HASHES = real
-    if differing(said.getvalue()) != chosen:
-        out.append(f"verify does not refuse the {len(chosen)} functions with another hash:\n{tail(said.getvalue())}")
+    for word, expected in wrong.items():
+        if (found := listed(word, said.getvalue())) != expected:
+            out.append(f"verify refuses {len(found)} instead of {len(expected)} with another hash as {word}:\n{tail(said.getvalue())}")
     return out, chosen
 
 
@@ -201,6 +214,8 @@ def reading(address):
     command, tools = str(match.ROOT / "tools/decomp.py"), []
     for folder in ("standin", "spoiled"):
         for tool in READING:
+            if tool.startswith("symbols") and getattr(progress, "SYMBOLS_BY_HAND", False):
+                continue
             if folder == "standin" or "ADDRESS" in tool:
                 tools.append((folder, tool.replace("ADDRESS", f"{address:#010x}").replace("FILE", symbols.placed()[address][0])))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
@@ -221,7 +236,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not symbols.kept_file() or not results.FILE.is_file():
         sys.exit("selfcheck: it needs the game's symbol file and matching.json")
-    exact = {int(row["address"], 16) for row in results.rows() if row["status"] == "exact"}
+    exact = {int(row["address"], 16) for row in results.rows() if row["status"] == "exact"} & set(symbols.placed())
     if len(exact) < 2:
         return print("selfcheck: nothing to try the tools on before two functions are exact")
     shutil.rmtree(FOLDER, ignore_errors=True)

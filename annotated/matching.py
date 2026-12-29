@@ -152,8 +152,16 @@ def pieces(src):
     return [src] + [p for part in included().get(src, ()) for p in pieces(part)]
 
 def sources():
-    """Every file of src/ that is compiled by itself."""
-    return [src for src in sorted([*match.SRC.rglob("*.cpp"), *match.SRC.rglob("*.c")]) if src not in _unit_of()]
+    """Every file of src/ that is compiled by itself for the game."""
+    return [src for src in sorted([*match.SRC.rglob("*.cpp"), *match.SRC.rglob("*.c")])
+            if src not in _unit_of() and not not_built(src)]
+
+
+def not_built(src):
+    """Whether src is a source file of a folder that only a build of our own has: NOT_BUILT of the game's match.py names
+    those folders, under src/."""
+    return src.suffix in (".c", ".cpp") and any(src.is_relative_to(match.SRC / folder) for folder in getattr(match, "NOT_BUILT", ()))
+
 
 def annotations(path, stubs=False):
     """[(addr, 'Class::name' or 'name')] in file order (STUBs instead, if asked): from the symbol file if one is in use

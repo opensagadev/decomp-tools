@@ -1,14 +1,19 @@
-"""matching.json: which functions of the game are written, and which of those are exact.
+"""matching.json: which functions and variables of the original are written, and which of those are exact.
 
     results                     write it, from src/ and the hashes of the original's functions (needs the compiler). Refuses
                                 when a function that was exact no longer is
     results 0xADDRESS...       the same, and these may stop being exact
     results --check             fail when it does not fit the symbol file and the lists in the repository (needs no compiler)
 
-It is for a game that keeps its addresses in a symbol file (annotated/symbols.py). One line per function: `exact`,
-`different` (written, not exact) or `unwritten`. `match` and `manifest.py verify` compare the exact ones and treat the
-different ones as known: such a function fails neither. A new function that differs fails both until this is run.
-`objdiff_percent` is annotated/fuzzy.py's score of a different function; without the original the last score is kept.
+It is for a game that keeps its addresses in a symbol file (annotated/symbols.py). One line per function, and one per variable
+or literal that has bytes in the original's file: `exact`, `different` (written, not exact) or `unwritten`. Those of the
+libraries are there too, with the object that has them as their unit. `match` and `manifest.py verify` compare the exact ones
+and treat the different ones as known: such a function fails neither. A new function that differs fails both until this is
+run. `objdiff_percent` is annotated/fuzzy.py's score of a different function, and the share of equal bytes of a variable;
+without the original the last score is kept. `progress` has the numbers, as compare/share.py counts them, and `program` what
+they are a share of: this needs the original the first time. With the original and a linked
+program (`executable` in the game's class) it also has how many bytes of that whole file are the original's
+(compare/layout.py). README.md shows the numbers (report/readme.py) where it has a pair of `<!-- progress -->` marks.
 """
 import contextlib
 import io
@@ -16,88 +21,187 @@ import json
 import re
 import sys
 import tempfile
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
 import progress
-from report import matching
+from annotated import symbols
+from compare import share
+from mapped.symbols import library_of, source_name
+from report import badges, matching, readme
+from vc8.placed import Addresses, locators
 
 FILE = progress.ROOT / "matching.json"
 
 
-def rows():
-    """The functions as the committed file has them."""
-    return json.loads(FILE.read_text())["functions"] if FILE.is_file() else []
+def rows(kind="functions"):
+    """The functions, or the "data", as the committed file has them."""
+    return json.loads(FILE.read_text())[kind] if FILE.is_file() else []
 
 
 _instead = None  # what unfinished() says while main() finds it out anew
 
 
 def unfinished():
-    """The addresses of the functions that are written but not exact."""
+    """The addresses of the functions and variables that are written but not exact."""
     return recorded() if _instead is None else _instead
 
 
 @lru_cache(maxsize=1)
 def recorded():
-    return frozenset(int(row["address"], 16) for row in rows() if row["status"] == "different")
+    return frozenset(int(row["address"], 16) for row in [*rows(), *rows("data")] if row["status"] == "different")
 
 
 def differing():
-    """The addresses of the written functions that manifest.py does not accept as exact. Exits when it can't tell."""
+    """({functions}, {variables}) by address: the written ones that manifest.py does not accept as exact. Exits when it can't
+    tell."""
     import manifest
     global _instead
     _instead, out = frozenset(), io.StringIO()  # compare every function
     with contextlib.redirect_stdout(out):
         manifest.verify([])
     lines = out.getvalue().splitlines()
-    if other := [line for line in lines if re.match(r"(?:LINT|DUP|LAYOUT|VTABLE|GAP|DATA) ", line)]:
+    if other := [line for line in lines if re.match(r"(?:LINT|DUP|LAYOUT|VTABLE|GAP|ROW|LIBRARY) ", line)]:
         sys.exit("\n".join(other) + "\nresults: fix these first; matching.json is as it was")
-    return {int(found[1], 16) for line in lines if (found := re.match(r"DIFF\s+([0-9a-f]{8}) ", line))}
+    return tuple({int(found[1], 16) for line in lines if (found := re.match(rf"{word}\s+([0-9a-f]{{8}}) ", line))}
+                 for word in ("DIFF", "DATA"))
 
 
-def scores(funcs):
-    """{address: percent} of the different functions, as far as something knows them."""
-    known = {int(row["address"], 16): row["objdiff_percent"] for row in rows() if row["status"] == "different"}
+def scores(funcs, wrong=()):
+    """{address: percent} of the different functions and variables, as far as something knows them. wrong: {address: Piece} of
+    the variables."""
+    known = {int(row["address"], 16): row["objdiff_percent"] for row in [*rows(), *rows("data")] if row["status"] == "different"}
     if progress.EXE.is_file() and unfinished():
         import decomp  # noqa: F401  (tells the shared tools which game this is)
         from .fuzzy import stub_scores
         known |= stub_scores(lambda address: funcs[address][0] if address in funcs else None)
+        if wrong:
+            from . import retail
+            image = retail.Original().image
+            known |= {address: likeness(piece, image.read(address, piece.size)) for address, piece in wrong.items()}
     return known
 
 
-def report(percent):
-    """What matching.json says, by the repository's own lists and `unfinished`; percent: the scores."""
-    from . import symbols
+def likeness(piece, theirs):
+    """The percentage of bytes of a variable that are the original's. An address that is not known counts as wrong."""
+    known = Addresses(symbols.in_use().rows)
+
+    def find(unit, symbol):
+        with contextlib.suppress(LookupError):
+            return known.find(unit, symbol)
+        return 0
+    ours = piece.filled(find)
+    return round(100 * sum(map(int.__eq__, ours, theirs)) / len(theirs), 4) if theirs else 0.0
+
+
+def program():
+    """compare/share.py's description of the original: from the exe, else as the committed file has it."""
+    if progress.EXE.is_file():
+        import decomp  # noqa: F401
+        from mapped import unmapped
+        from vc8 import project
+        pe = project.game.program()
+        slots, size = pe.directories[12]
+        low, high = progress.THUNKS
+        return share.of_exe(pe, [*((address, size) for address, size, _ in unmapped.pe_structures(pe)),
+                                 (pe.image_base + slots, size), *([(low, high + 5 - low)] if low else ())])
+    known = json.loads(FILE.read_text()).get("program") if FILE.is_file() else None
+    return known or sys.exit("results: the first run needs the original, for the size of its code and data")
+
+
+def whole():
+    """How much of the whole linked program is the original's: measured where both are here, else as the committed file has it."""
+    from vc8 import project
+    linked = project.game.executable if progress.EXE.is_file() else None
+    if linked and linked.is_file():
+        from compare.layout import executable_match
+        ours = linked.read_bytes()
+        if b".rsrc" in ours[:0x400]:  # without its resources the number says how it was linked
+            same, size = executable_match(progress.EXE.read_bytes(), ours)
+            return {"executable_bytes": size, "executable_matched_bytes": same, "executable_match_percent": 100 * same / size}
+    known = json.loads(FILE.read_text())["progress"] if FILE.is_file() else {}
+    return {name: value for name, value in known.items() if name.startswith("executable_")}
+
+
+def shown(numbers):
+    """{path in the repository: text} of README.md and its badges with these numbers. Empty for a README that has no place
+    for them."""
+    page = progress.ROOT / "README.md"
+    text = page.read_text() if page.is_file() else ""
+    return readme.files(text, numbers, getattr(progress, "BESIDE_BADGES", "")) if readme.MARK in text else {}
+
+
+def report(percent, defined, original, executable=()):
+    """What matching.json says, by the repository's own lists and `unfinished`; percent: the scores; defined: {address: whether
+    it is code} of what a library has and of each variable and literal of src/; original: program()."""
     funcs, lib, names, state = progress.load()
-    places = symbols.placed()
-    out, total, exact, near = [], 0, 0, 0.0
-    for address, (size, _) in sorted(funcs.items()):
+    places, listed = symbols.placed(), symbols.in_use().rows
+    ranges = {kind: [tuple(int(edge, 16) for edge in pair) for pair in pairs] for kind, pairs in original.items()}
+
+    def lies(address, kind):
+        return any(low <= address < high for low, high in ranges[kind])
+
+    def entry(address, size, symbol, unit, status, name=None):
+        score = 100.0 if status == "exact" else round(percent.get(address, 0.0), 4) if status == "different" else 0.0
+        return {"name": name or source_name(symbol) or f"fun_{address:08x}", "symbol": symbol, "address": f"{address:#010x}",
+                "units": [unit] if unit else [], "target_size": size, "exact_match": status == "exact", "status": status,
+                "objdiff_percent": score}
+    functions, data = {}, {}
+    for address, (size, name) in funcs.items():
         if address in lib:
+            functions[address] = entry(address, size, "", "", "unwritten", name)
+        else:
+            written, same = address in places, state[address] == progress.MATCHED
+            path, symbol = places.get(address, (None, ""))
+            functions[address] = entry(address, size, symbol, path, "exact" if same else "different" if written else "unwritten",
+                                       names.get(address))
+    libraries = set(lib) - set(places)
+    pointers = [{"address": address, "symbol": symbol, "size": 4, "unit": ""} for address, symbol in locators(listed).items()]
+    for row in [*listed, *pointers]:
+        address, size, symbol, unit = row["address"], row["size"], row["symbol"], symbols.unit_of_row(row)
+        if not size or address in places or lies(address, "linker"):
             continue
-        written, same = address in places, state[address] == progress.MATCHED
-        path, symbol = places.get(address, (None, ""))
-        score = 100.0 if same else round(percent.get(address, 0.0), 4) if written else 0.0
-        out.append({"name": names.get(address) or source_name(symbol) or f"fun_{address:08x}", "symbol": symbol,
-                    "address": f"{address:#010x}", "units": [path] if path else [], "target_size": size,
-                    "exact_match": same, "status": "exact" if same else "different" if written else "unwritten",
-                    "objdiff_percent": score})
-        total, exact, near = total + size, exact + size * same, near + size * score / 100
-    count = {status: sum(row["status"] == status for row in out) for status in ("exact", "different", "unwritten")}
-    return {"format_version": 3, "functions": out, "data": [], "progress": {
-        "mapped_code_bytes": total, "exact_match_bytes": exact, "exact_match_percent": 100 * exact / total,
-        "fuzzy_coverage_percent": 100 * near / total, "functions": len(out), "exact_functions": count["exact"],
-        "different_functions": count["different"], "unwritten_functions": count["unwritten"]}}
+        status = "different" if address in unfinished() else "exact" if address in defined else "unwritten"
+        if lies(address, "code") and defined.get(address, True):
+            if library_of(row):
+                functions[address] = entry(address, size, symbol, row["unit"], status)
+                libraries.add(address)
+            elif address in defined:  # a jump of an import library
+                functions[address] = entry(address, size, symbol, "", status)
+                libraries.add(address)
+        elif lies(address, "code") or lies(address, "data"):
+            functions.pop(address, None)
+            if address not in data or size > data[address]["target_size"]:
+                data[address] = entry(address, size, symbol, f"src/{unit}" if unit else row["unit"], status, source_name(symbol) or symbol)
+    out, data = [functions[a] for a in sorted(functions)], [data[a] for a in sorted(data)]
+    count = Counter((row["status"], int(row["address"], 16) in libraries) for row in out)
+    known = [(row["address"], row["size"]) for row in [*listed, *pointers] if row["size"]]
+    return {"format_version": 4, "program": original, "functions": out, "data": data, "progress": {
+        **share.share(original, out, data, known), "functions": len(out),
+        **{f"{status}_functions": count[status, False] + count[status, True] for status in ("exact", "different", "unwritten")},
+        "library_functions": count["exact", True] + count["different", True] + count["unwritten", True],
+        "exact_library_functions": count["exact", True], **dict(executable)}}
 
 
-def source_name(symbol):
-    from mapped.symbols import source_name
-    return source_name(symbol) if symbol else ""
+def covered(address, size, exact):
+    """Whether other rows have all bytes of one that is gone: an array that took it in, or the parts it was divided into, with
+    the fill in front of an aligned part. exact: {address: size}."""
+    place, end = address, address + size
+    for start in sorted(exact):
+        stop = start + exact[start]
+        if stop <= place:
+            continue
+        if start > place and (start % 16 or start - place >= 16):
+            return False
+        place = stop
+        if place >= end:
+            return True
+    return False
 
 
 def main(argv):
     global _instead
-    from . import symbols
     if not symbols.kept_file():
         sys.exit("results: this game has no symbol file; its // STUB: comments say what is not exact")
     if argv == ["--check"]:
@@ -105,24 +209,41 @@ def main(argv):
             sys.exit("results: there is no matching.json: run tools/decomp.py results")
         with tempfile.TemporaryDirectory() as folder:
             fresh = Path(folder) / FILE.name
-            matching.write_committed(fresh, report({int(row["address"], 16): row["objdiff_percent"] for row in rows()}))
+            old = [*rows(), *rows("data")]
+            matching.write_committed(fresh, report(
+                {int(row["address"], 16): row["objdiff_percent"] for row in old},
+                {int(row["address"], 16): code for code, some in ((False, rows("data")), (True, rows())) for row in some
+                 if row["status"] == "exact"},
+                json.loads(FILE.read_text()).get("program") or sys.exit("results: matching.json is of an older version: run "
+                                                                        "tools/decomp.py results with the original"),
+                {k: v for k, v in json.loads(FILE.read_text())["progress"].items() if k.startswith("executable_")}))
             if fresh.read_bytes() != FILE.read_bytes():
                 sys.exit("results: matching.json is not up to date: run tools/decomp.py results and commit it")
+        files = shown(json.loads(FILE.read_text())["progress"])
+        if stale := badges.stale(progress.ROOT, files) if files else ():
+            sys.exit(f"results: {', '.join(stale)} not up to date: run tools/decomp.py results and commit it")
         return
     if any(not re.fullmatch(r"0x[0-9a-fA-F]+", arg) for arg in argv):
         sys.exit(__doc__)
-    before = {int(row["address"], 16) for row in rows() if row["status"] == "exact"}
-    _instead = frozenset(differing())
+    before = {int(row["address"], 16): row["target_size"] for row in [*rows(), *rows("data")] if row["status"] == "exact"}
+    code, wrong = differing()
+    _instead = frozenset(code | wrong)
     progress.marks.cache_clear()
-    new = report(scores(progress.load()[0]))
-    after = {int(row["address"], 16): row for row in new["functions"]}
-    lost = [a for a in sorted(before - {int(arg, 16) for arg in argv}) if a not in after or not after[a]["exact_match"]]
+    import manifest
+    new = report(scores(progress.load()[0], manifest.differing), manifest.defined, program(), whole())
+    after = {int(row["address"], 16): row for row in [*new["data"], *new["functions"]]}
+    exact = {a: row["target_size"] for a, row in after.items() if row["exact_match"]}
+    counted = [tuple(int(edge, 16) for edge in pair) for kind in ("code", "data") for pair in new["program"][kind]]
+    lost = [a for a in sorted(before.keys() - {int(arg, 16) for arg in argv}) if any(low <= a < high for low, high in counted)
+            and a not in exact and (a in after or not covered(a, before[a], exact))]
     if lost:
         sys.exit("".join(f"LOST  {a:08x} {after[a]['name'] if a in after else ''}\n" for a in lost)
-                 + f"results: {len(lost)} function(s) were exact and are not now; matching.json is as it was. If that is "
+                 + f"results: {len(lost)} function(s) or variable(s) were exact and are not now; matching.json is as it was. If that is "
                  "meant, give their addresses: tools/decomp.py results " + " ".join(f"{a:#010x}" for a in lost[:5]))
     matching.write_committed(FILE, new)
     done = new["progress"]
-    print(f"results: {done['exact_functions']} exact, {done['different_functions']} different, "
-          f"{done['unwritten_functions']} unwritten; {done['exact_match_percent']:.2f}% exact, "
-          f"{done['fuzzy_coverage_percent']:.2f}% with the scores of the different ones")
+    badges.write(progress.ROOT, shown(done))
+    print(f"results: {done['exact_functions']} of {done['functions']} functions exact ({done['exact_library_functions']} of libraries), "
+          f"{done['different_functions']} different, {done['unwritten_functions']} unwritten; of {done['total_bytes']:,} bytes of "
+          f"code and data {done['exact_match_percent']:.3f}% exact, {done['fuzzy_coverage_percent']:.3f}% fuzzy"
+          + (f"; whole exe {done['executable_match_percent']:.4f}%" if "executable_match_percent" in done else ""))

@@ -17,6 +17,9 @@ import match
 import progress
 import reloccheck
 from vc8 import coff, compilers, diffclass, project
+from compare.archive import archive_members
+import mapped.game
+from mapped import symbols
 
 # the environment variables that say where a part of the toolchain is, and its folder in a compile_flags.txt
 COMPILER_NAME = getattr(progress, "COMPILER", compilers.DEFAULT)
@@ -160,12 +163,13 @@ def hints(target, addr, code, relocs, names):
     return out
 
 
-class Game(project.Game):
+class Game(mapped.game.Game):
     """A game's own class gives the attributes without a value. Its tools/ folder is on the path."""
     compiler_name = COMPILER_NAME
+    symbols_have_units = True
     helpers = {}            # {address: symbol} of the functions of the C library the compiler calls on its own
     notes = None            # the folder with a note per function, named ADDRESS.md
-    listings = ()           # tables of functions for listed(), the best first: the first that exists is read
+    listings = ()           # tables of functions for listed(), the best first: the first that exists is read. Without one it is the symbol file
     first_build = None      # match.VERSION of the build whose addresses src/ has; None: there is no other
     link_libraries = ()     # the libraries `link` adds to the system's, without .lib
     link_imports = ()       # .def files under the checkout, for DLLs whose import library the toolchain lacks
@@ -186,7 +190,48 @@ class Game(project.Game):
 
     def known(self):
         """({addr: bytes}, {addr: name}) of the original's functions, for a listing. A game adds its own names."""
-        return listed(next(path for path in self.listings if path.exists()))
+        if path := next((path for path in self.listings if path.exists()), None):
+            return listed(path)
+        rows = [row for row in symbols.load(progress.SYMBOL_FILE, units=True) if row["address"]]
+        return ({row["address"]: row["size"] for row in rows if row["size"]},
+                {row["address"]: symbols.source_name(row["symbol"]) or row["symbol"] for row in rows})
+
+    # --- what the tools of `mapped` ask: for a game with a symbol file
+
+    def inventory(self):
+        return symbols.load(progress.SYMBOL_FILE, units=True)
+
+    def program(self):
+        from compare.binary import PE
+        return PE(progress.EXE)
+
+    def text_range(self):
+        section = next(s for s in self.program().sections if s["name"] == ".text")
+        start = self.program().image_base + section["virtual_address"]
+        return start, start + section["virtual_size"]
+
+    def object_path(self, unit):
+        return match.obj_path(self.root / unit)
+
+    def library_entries(self):
+        return symbols.library_entries(self.inventory(), self.archive_path)
+
+    def archive_path(self, archive):
+        """libcmt.lib and libcpmt.lib of the compiler, `dxsdk/NAME` of the DirectX SDK, `platformsdk/NAME` of the Windows SDK."""
+        folder, _, name = archive.rpartition("/")
+        path = {"": match.VC8 / "lib", "dxsdk": match.DXSDK / "Lib/x86", "platformsdk": match.WINSDK6 / "Lib"}[folder] / name
+        if not path.is_file():
+            raise ValueError(f"{path} is missing")
+        return path
+
+    def library_member_path(self, archive, index, body=None):
+        path = self.build / "lib" / archive / f"{index:05d}.obj"
+        if body is None:
+            body = next(found for at, _, found in archive_members(self.archive_path(archive)) if at == index)
+        if not path.is_file() or path.read_bytes() != body:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+        return path
 
     def vendored_units(self):
         """Every unit below `vendored`."""
@@ -282,14 +327,14 @@ class Game(project.Game):
         return project.Frame(bytes(code), self._bytes(function, len(code)).rstrip(PAD), callees.get, names.get)
 
     @functools.cached_property
-    def symbols(self):
+    def identities(self):
         from . import identity
         exe = reloccheck.Exe()
         return identity.Symbols(reloccheck.Checker(identity.built(), exe), exe)
 
     def facts(self, function, obj):
         from . import identity
-        return identity.facts(self.symbols, self.original, function.unit, function.address, function.name, obj)
+        return identity.facts(self.identities, self.original, function.unit, function.address, function.name, obj)
 
     def hints(self, function, obj):
         code, relocs = self._code(function, obj)
