@@ -7,6 +7,8 @@ function was compared, `objects` with one objdiff score per copy. `target` says 
 import math
 import re
 
+LIBRARIES = ("lib/", "src/lib/")  # a member of a static library, and a source that is not the game's own
+
 
 def number(value):
     return int(value, 0) if isinstance(value, str) else int(value)
@@ -277,7 +279,7 @@ def function_counts(functions):
     A map row is not a function: an alias shares its address with the function it names, and a row
     without a size (an alias such as a `??_E` destructor, or a label inside runtime assembler) has no
     extent of its own. An address counts once, when a row with a size sits on it, and it is exact when one
-    of its rows is. Library code is what the units under lib/ provide (the compiler's runtime, the SDK
+    of its rows is. Library code is what the units under LIBRARIES provide (the compiler's runtime, the SDK
     objects, Ogg/Vorbis): linked or built from its own source, not decompiled.
     """
     addresses = {}
@@ -287,7 +289,7 @@ def function_counts(functions):
         entry["sized"] |= bool(row["target_size"])
         entry["exact"] |= bool(row["exact_match"])
         entry["compiled"] |= bool(row.get("units"))
-        entry["library"] |= any(unit.startswith("lib/") for unit in row.get("units") or ())
+        entry["library"] |= any(unit.startswith(LIBRARIES) for unit in row.get("units") or ())
     sized = [entry for entry in addresses.values() if entry["sized"]]
     game = [entry for entry in sized if not entry["library"]]
     library = [entry for entry in sized if entry["library"]]

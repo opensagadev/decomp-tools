@@ -19,6 +19,7 @@ WITH_UNIT = (*FIELDS, "unit")
 
 def source_name(symbol):
     """The name a function's linker name has in the source, without its class."""
+    symbol = symbol.rpartition(":")[2]
     return symbol[1:].split("@")[0] if symbol.startswith("?") else symbol.lstrip("_").split("@")[0]
 
 

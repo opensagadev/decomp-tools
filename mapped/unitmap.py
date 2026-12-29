@@ -35,6 +35,7 @@ from pathlib import Path
 import re
 
 from compare import units as original_units
+from compare.coverage import LIBRARIES
 from vc8 import project
 
 
@@ -298,7 +299,7 @@ def read_functions(symbols, matching, text_start, text_end):
         out.append({"va": va, "size": int(row["size"]), "symbol": row["symbol"], "ours": units,
                     "status": score.get("status") or "", "exact": bool(score.get("exact_match")),
                     "percent": score.get("objdiff_percent"), "library": bool(units) and all(
-                        u.startswith("lib/") for u in units), "funclet": is_funclet(row["symbol"])})
+                        u.startswith(LIBRARIES) for u in units), "funclet": is_funclet(row["symbol"])})
     out.sort(key=lambda f: f["va"])
     # Import thunks (`jmp [iat]`) and unmapped pieces after library code are library code too.
     previous = None

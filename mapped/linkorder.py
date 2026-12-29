@@ -26,6 +26,7 @@ import functools
 import json
 from pathlib import Path
 
+from compare.coverage import LIBRARIES
 from compare.layout import executable_match, layout_match
 from vc8 import project
 
@@ -69,7 +70,7 @@ def data_neighbours(data, keys):
     for row in sorted((row for row in data if row.get("address") and len(row.get("units") or ()) == 1),
                       key=lambda row: int(row["address"], 16)):
         unit = row["units"][0]
-        if unit.startswith("lib/"):
+        if unit.startswith(LIBRARIES):
             continue
         stem = str(Path(unit).with_suffix("")).removeprefix("src/")
         if stem in keys:
