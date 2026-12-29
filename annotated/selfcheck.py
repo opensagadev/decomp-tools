@@ -204,7 +204,10 @@ def matching(found, imports, calls, exact):
     finally:
         manifest.HASHES = real
     for word, expected in wrong.items():
-        if (found := listed(word, said.getvalue())) != expected:
+        found = listed(word, said.getvalue())
+        if word == "DATA":  # a string has its own word
+            found |= listed("ROW", said.getvalue()) & expected
+        if found != expected:
             out.append(f"verify refuses {len(found)} instead of {len(expected)} with another hash as {word}:\n{tail(said.getvalue())}")
     return out, chosen
 

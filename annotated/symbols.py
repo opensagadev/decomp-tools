@@ -228,7 +228,9 @@ def row_of(address, symbol, size, unit, ctype=""):
 def updated(rows, drop=False):
     """(rows, places, unclear, lost, notes): the rows of a symbol file as src/ is now, without any comment. lost: the rows
     kept for a function that src/ no longer has, each with the new names it could have. notes: what was changed, in words."""
+    from annotated import libraries as members
     from annotated.counting import in_game
+    from mapped.symbols import library_of
     tus, orig = objects(), original()
     uses, defined = defaultdict(list), defaultdict(list)  # symbol -> [(TU, symbol)]
     for tu in tus:
@@ -240,7 +242,10 @@ def updated(rows, drop=False):
     rows = [r for r in rows if not is_published(r["symbol"])]
     old = Map(rows)
     where = {key: set(addresses) for key, addresses in old.at.items() if key in uses}
-    foreign = [r for r in rows if r["symbol"] not in uses and r["size"] and not unit_of_row(r)]  # the libraries'
+    library = {(r["address"], r["symbol"]): r for r in rows if library_of(r)}
+    inside = members.named() if library else ()  # the libraries' own calls and variables, whether src/ uses them or not
+    foreign = [r for r in rows if r["symbol"] not in uses and not unit_of_row(r)
+               and (r["size"] or r["symbol"] in inside or library and re.match(r"[^:]+#\d+:", r["symbol"]))]
     gone = {r["address"]: r for r in rows if r["symbol"] not in uses and r["size"] and unit_of_row(r)}
     taken = {a for addresses in where.values() for a in addresses} | {r["address"] for r in foreign}
     sized = {(a, key) for a, key in old.sized if key in uses}
@@ -342,6 +347,9 @@ def updated(rows, drop=False):
     for key, addresses in where.items():
         tu, s = (defined.get(key) or uses[key])[0]
         for address in addresses:
+            if (address, key) in library:
+                out.append(library[address, key])
+                continue
             size, unit = 0, ""
             if s.type != FUNCTION:
                 sizes = [(data_size(t, x), unit_of(t.src)) for t, x in uses[key]]
