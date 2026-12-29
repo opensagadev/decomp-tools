@@ -186,6 +186,7 @@ def write():
         r.update(size=size, ctype=before.get((r["address"], r["symbol"]), r)["ctype"])
     beside = libraries.named() - {r["symbol"] for r in found} if library else ()  # what only the libraries use
     slots = {r["address"] for r in found}  # an import may be used by its thunk alone, and have a number instead of a name
+    exe.pe.parse_data_directories()
     named = {slot.address: slot.name and reloccheck.undecorated(slot.name.decode())
              for dll in exe.pe.DIRECTORY_ENTRY_IMPORT for slot in dll.imports}
     kept = [r for r in before.values() if r["symbol"] in beside or r["symbol"].startswith(IMPORT) and r["address"] not in slots
