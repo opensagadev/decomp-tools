@@ -7,10 +7,18 @@ A row only depends on the original, so a change that alters one instead of addin
 """
 import csv
 import hashlib
+import os
 from pathlib import Path
 import re
 
 FIELDS = ["address", "size", "sha256"]
+
+
+def derived(path):
+    """Where a tool keeps what it reads from the original: `path`, but for selfcheck's stand-in the folder that DERIVED names.
+    It is newer than the original, so what came from it would be taken for the original's from then on."""
+    folder = os.environ.get("DERIVED")
+    return Path(folder) / Path(path).name if folder else path
 
 
 def digest(data):

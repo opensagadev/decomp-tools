@@ -10,13 +10,15 @@ import argparse
 import bisect
 import pickle
 import re
+from pathlib import Path
 
 import match
 import progress
+from compare import recorded
 from . import game, marked
 from vc8 import whyline
 
-INDEX = match.BUILD / "like.pkl"
+INDEX = recorded.derived(match.BUILD / "like.pkl")
 REG = re.compile(r"\b(e?(?:ax|bx|cx|dx|si|di|bp)|[abcd][lh])\b")
 NUMBER = re.compile(r"0x[0-9a-f]+|\b\d+\b")
 FAMILY = {"si": "si", "di": "di", "bp": "bp"}
@@ -46,8 +48,8 @@ def registers(instructions):
 
 
 def index(original):
-    """{addr: its shapes, one character each}, and the characters. The original never changes, so it is kept."""
-    if INDEX.exists():
+    """{addr: its shapes, one character each}, and the characters. It is kept until the exe or this file changes."""
+    if INDEX.exists() and INDEX.stat().st_mtime > max(progress.EXE.stat().st_mtime, Path(__file__).stat().st_mtime):
         return pickle.loads(INDEX.read_bytes())
     chars, out = {}, {}
     for addr, size in original.sizes.items():

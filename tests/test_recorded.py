@@ -1,7 +1,9 @@
 """Hashes of the original stand in for it."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from compare import recorded
 from compare.binary import PE
@@ -28,6 +30,14 @@ class RecordedTests(unittest.TestCase):
     def test_only_a_changed_hash_is_altered(self):
         old = {(1, 4): "a", (2, 4): "b", (3, 4): "c"}
         self.assertEqual(recorded.altered(old, {(1, 4): "a", (2, 4): "x", (2, 8): "d"}), [(2, 4)])
+
+    def test_what_comes_from_a_stand_in_is_kept_beside_it(self):
+        path = Path("build/manifest.tsv")
+        with mock.patch.dict("os.environ"):
+            os.environ.pop("DERIVED", None)
+            self.assertEqual(recorded.derived(path), path)
+            os.environ["DERIVED"] = "build/selfcheck/standin"
+            self.assertEqual(recorded.derived(path), Path("build/selfcheck/standin/manifest.tsv"))
 
     def test_other_columns_are_refused(self):
         self.path.write_text("address,sha256\n")

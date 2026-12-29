@@ -39,6 +39,7 @@ from pathlib import Path
 
 import manifest
 import match
+from compare import recorded
 from vc8 import project
 
 from . import fuzzy, marked
@@ -234,7 +235,7 @@ def main(argv):
     p.add_argument("files", nargs="*")
     o = p.parse_args(argv)
     # the game's function tool reads the whole run's results; runs on single files go on side by side and would garble them
-    o.o = o.o or match.ROOT / (f"build/statics/{Path(o.files[0]).stem}.jsonl" if o.files else "build/statics.jsonl")
+    o.o = o.o or recorded.derived(match.ROOT / (f"build/statics/{Path(o.files[0]).stem}.jsonl" if o.files else "build/statics.jsonl"))
     o.o.parent.mkdir(parents=True, exist_ok=True)
     files = [Path(f).resolve() for f in o.files] or [f for f in sorted(match.SRC.rglob("*")) if f.suffix in (".c", ".cpp")]
     files = [f for f in files if match.annotations(f, stubs=True)]

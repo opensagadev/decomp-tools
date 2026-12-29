@@ -23,6 +23,9 @@ from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 from annotated.relocations import digest8
 from compare import recorded
 
+if "DERIVED" in os.environ:
+    manifest.MANIFEST, manifest.CONSTS = map(recorded.derived, (manifest.MANIFEST, manifest.CONSTS))
+
 PAD = (0xCC, 0x90)
 STRMAX = 0x1000       # longest string or constant run hashed in consts.tsv
 MAXLEN = 0x8000       # longest region considered for a strong start

@@ -2,7 +2,8 @@
 
     retail               write the file, and the addresses of the literals, imports and thunks into the symbol file.
                          Needs the exe
-    retail --base OLD    fail when a hash of OLD, an earlier version of the file, was altered: the original never changes
+    retail --base OLD    fail when a hash of OLD, an earlier version of the file, was altered, or when a function has none any
+                         more: the original never changes
 
 compare/recorded.py has the file's form: address, size and hash. It has a row for
 
@@ -203,11 +204,16 @@ def write():
 
 def altered(base):
     import manifest
-    found = recorded.altered(recorded.load(base), recorded.load(manifest.HASHES))
+    from annotated import results
+    before, now = recorded.load(base), recorded.load(manifest.HASHES)
+    found = recorded.altered(before, now)
     for address, size in found[:20]:
         print(f"  altered hash {address:#010x} ({size} B)")
     if found:
         sys.exit(f"retail: {len(found)} hashes of the original changed; its bytes never do")
+    lost = {address for address, _ in before} - {address for address, _ in now}
+    if lost := lost & {int(row["address"], 16) for row in results.rows()}:
+        sys.exit(f"retail: {len(lost)} functions have no hash any more, such as {min(lost):#010x}; run tools/decomp.py retail again")
     print("retail: no hash was altered")
 
 

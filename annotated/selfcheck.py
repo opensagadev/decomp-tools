@@ -138,8 +138,8 @@ def executable(found, imports):
 
 
 def run(tool, exe):
-    """What a command of the game says about the stand-in, and its exit code."""
-    done = subprocess.run([sys.executable, *tool], cwd=match.ROOT, env={**os.environ, "EXE": str(exe), "NO_COLOR": "1"},
+    """What a command of the game says about the stand-in, and its exit code. What it keeps of an exe stays beside the stand-in."""
+    done = subprocess.run([sys.executable, *tool], cwd=match.ROOT, env={**os.environ, "EXE": str(exe), "DERIVED": str(exe.parent), "NO_COLOR": "1"},
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     return done.stdout, done.returncode
 
