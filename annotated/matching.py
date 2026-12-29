@@ -47,9 +47,9 @@ from vc8.project import on_disk
 ANNOT = re.compile(r"//\s*FUNCTION:\s*" + match.MODULE + r"\s+0x([0-9a-fA-F]+)")
 IDENT = re.compile(r"((?:[A-Za-z_~][\w~]*(?:<[^()]*>)?::)*"
                    r"(?:operator\s*(?:\(\)|[^\s(]+)|[A-Za-z_~][\w~]*)(?:<[^()]*>)?)\s*\(")
-TYPEDEF = {"u8": "char", "i8": "char", "u16": "short", "i16": "short", "u32": "int",
-           "i32": "int", "BOOL": "int", "u64": "__int64", "i64": "__int64",
-           "f32": "float", "f64": "double"}
+TYPEDEF = {"u8": "unsigned char", "i8": "char", "u16": "unsigned short", "i16": "short",
+           "u32": "unsigned int", "i32": "int", "BOOL": "int", "u64": "unsigned __int64",
+           "i64": "__int64", "f32": "float", "f64": "double"}
 
 @lru_cache(maxsize=None)
 def untemplate(s):
@@ -422,12 +422,23 @@ def params_of(text):
         p = p.split("=")[0].strip()
         if not p or p == "void":
             continue
-        words = [w for w in re.findall(r"[A-Za-z_]\w*", p) if w not in ("const", "struct", "union", "enum", "class")]
+        words = [w for w in re.findall(r"[A-Za-z_]\w*", p) if w not in ("const", "struct", "union", "enum", "class", "signed")]
+        unsigned = "unsigned" in words
+        words = [w for w in words if w != "unsigned"]
         if len(words) > 1 and not p.rstrip().endswith(("*", "&")):
             words = words[:-1]  # drop the parameter name
         w = words[-1] if words else ""
-        sig.append((TYPEDEF.get(w, w), p.count("*") + p.count("&")))
+        w = TYPEDEF.get(w, w)
+        sig.append(("unsigned " + w if unsigned else w, p.count("*") + p.count("&")))
     return sig
+
+def same_params(a, b, signs=False):
+    """Whether two params_of lists agree; an unread type matches any, and a
+    difference in sign counts only with `signs`."""
+    def word(w):
+        return w if signs else w.replace("unsigned ", "")
+    return len(a) == len(b) and all(
+        p == q and (not s or not t or word(s) == word(t)) for (s, p), (t, q) in zip(a, b))
 
 def params_at(name, plain):
     """Where the parameter list of `name` opens in a demangled symbol, or -1.
@@ -469,8 +480,9 @@ def find(funcs, name, sig=None):
         at = {k: params_at(name, plain[k]) for k in hits}
         args = {k: params_of(plain[k][at[k]:]) if at[k] >= 0 else None for k in hits}
         same = [k for k in hits if args[k] is not None and len(args[k]) == len(sig)]
-        exact = [k for k in same if [p for _, p in args[k]] == [p for _, p in sig]
-                 and all(a == b or not a or not b for (a, _), (b, _) in zip(args[k], sig))]
+        exact = [k for k in same if same_params(args[k], sig)]
+        if len(exact) > 1:
+            exact = [k for k in exact if same_params(args[k], sig, signs=True)]
         hits = exact if len(exact) == 1 else same if len(same) == 1 else hits
     if not hits:
         raise LookupError(f"{name}: not in the .obj (a static nothing references is never emitted)")
