@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import annotated
+from compare.binary import PE
 
 
 def game_modules(root):
@@ -59,6 +60,24 @@ class AnnotatedTests(unittest.TestCase):
         self.assertEqual({group: [name for _, _, name, _, _ in items]
                           for group, items in counting.todo(funcs, state, names, {}).items()},
                          {"start of .text": ["FUN_00401020"], "NuStr": ["NuStrLen"]})
+
+    def test_the_stand_in_is_an_executable_with_each_piece_at_its_address(self):
+        progress = sys.modules["progress"]
+        progress.DATA_LO = 0x403000
+        for name in ("results", "retail", "symbols"):  # they need more of the game than this test has
+            sys.modules[f"annotated.{name}"] = types.ModuleType(name)
+        with patch.multiple(annotated, create=True, **{n: sys.modules[f"annotated.{n}"] for n in ("results", "retail", "symbols")}):
+            selfcheck = importlib.import_module("annotated.selfcheck")
+        found = [(0x401010, b"\x8b\xc1\xc3"), (0x403004, b"text\0")]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "game.exe"
+            path.write_bytes(selfcheck.executable(found, [(0x403010, b"ExitProcess")]))
+            exe = PE(path)
+        self.assertEqual([exe.read_va(address, len(data)) for address, data in found], [data for _, data in found])
+        self.assertEqual(exe.read_va(0x401013, 1), b"\xcc")
+        self.assertEqual([section["name"] for section in exe.sections], [".text", ".rdata"])
+        self.assertEqual(selfcheck.spread(range(9)), {0, 3, 6})
+        self.assertEqual(selfcheck.differing("DIFF  00401010   3 B  f\nMATCH 00402000   3 B  g\n"), {0x401010})
 
     def test_a_symbol_file_counts_like_comments(self):
         progress = sys.modules["progress"]

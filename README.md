@@ -48,6 +48,7 @@ own symbol map in its own repository; only what does the same job everywhere liv
 | `symbols` | writes the game's symbol file from the address comments in its source; in a game without such comments it brings the file up to date after a rename, a new signature or a move. Says which rows are out of date and which names a link would refuse |
 | `results` | writes `matching.json` for a game with a symbol file: which functions are exact, which are written but differ, and which are not written. Refuses when a function that was exact no longer is |
 | `retail` | writes `retail-hashes.csv` for a game with a symbol file: the hash of each function and variable of the original. With it `make check` needs no original, and a function is exact only if every address in it is right too |
+| `selfcheck` | whether this version of decomp-tools works in a game: for the game's CI, without the original |
 | `like`, `siblings` | our matched functions that have the same instructions at a differing spot, or are the most similar |
 | `twindiff` | where saga-pc's compiled version of a function differs from this game's original |
 | `committed` | how close the committed text of a function comes |
@@ -141,9 +142,18 @@ On GitHub, `.github/workflows/matching-report.yml` runs it for every game that h
 Needs Python 3.10 with `capstone` and `libclang`. `c2trace` also needs `gdb` and a 32-bit Wine or
 [wibo](https://github.com/decompals/wibo). The compiler and the original game are not part of this repository.
 
-A game pins a tag, and moves to the newest one soon after it is out. The Tag workflow (Actions, Run workflow) tests
-main, makes the next tag and moves the branch `latest` to it. A game's `.gitmodules` names that branch, so Dependabot
-opens a pull request there for each new tag.
+## New versions
+
+A game pins a tag, and moves to the newest one soon after it is out:
+
+1. The Tag workflow (Actions, Run workflow) tests main, makes the next tag and moves the branch `latest` to it.
+2. A game's `.gitmodules` names that branch, so within a day Dependabot opens a pull request there, or moves the one that
+   is open. That needs `templates/dependabot.yml`: without its `cooldown`, Dependabot holds each new tag back for days.
+3. The game's CI runs its own checks, and `tools/decomp.py selfcheck` for the tools that need the original. That command
+   builds a stand-in for the original from the exact functions, and fails when a tool breaks off, misses an exact function,
+   or accepts one with a wrong byte or a wrong callee.
+4. Green: merge it. Red: the game stays on its version until decomp-tools is fixed, or until a pull request of the game
+   changes what the new version needs changed.
 
 ## Test
 
