@@ -153,7 +153,10 @@ class PE:
     def _ascii_string(self, va):
         value = bytearray()
         for offset in range(4096):
-            byte = self.read_va(va + offset, 1)[0]
+            try:
+                byte = self.read_va(va + offset, 1)[0]
+            except BinaryError:  # Windows fills the rest of a section's last page with zeros
+                byte = 0
             if not byte:
                 if not value:
                     raise BinaryError("Empty PE import name")

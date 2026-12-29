@@ -95,10 +95,6 @@ def pe_structures(pe):
     """(address, size, linker or provisional name) of PE metadata stored in sections."""
     base, rows = pe.image_base, []
 
-    def string_extent(va):
-        end = pe.data.index(b"\0", pe.va_to_offset(va))
-        return end - pe.va_to_offset(va) + 1
-
     rva, size = pe.directories[1]
     for offset in range(0, size, 20):
         lookup, _, _, name_rva, iat = struct.unpack("<5I", pe.read_va(base + rva + offset, 20))
@@ -113,13 +109,13 @@ def pe_structures(pe):
             entry = struct.unpack("<I", pe.read_va(base + lookup + 4 * count, 4))[0]
             if not entry & 0x80000000:
                 name_va = base + entry
-                length = 2 + string_extent(name_va + 2)
                 api = pe._ascii_string(name_va + 2)
+                length = 2 + len(api) + 1
                 rows.append((name_va, length + (length & 1), f"{project.game.provisional}import_name_{key}_{api}"))
             count += 1
         rows.append((base + lookup, 4 * (count + 1), f"{project.game.provisional}import_lookup_{key}"))
         rows.append((base + iat + 4 * count, 4, f"{project.game.provisional}import_address_end_{key}"))
-        length = string_extent(base + name_rva)
+        length = len(dll) + 1
         rows.append((base + name_rva, length + (length & 1), f"{project.game.provisional}import_dll_name_{key}"))
     rva, size = pe.directories[6]
     if size:
