@@ -117,14 +117,14 @@ def asked_for(path, line):
     return not (files or addrs) or Path(path).resolve() in {Path(f).resolve() for f in files} \
         or int(ANNOT.search(line)[1], 16) in addrs
 
-INCLUDED = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+\.cpp)"', re.M)
+INCLUDED = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+\.c(?:pp)?)"', re.M)
 
 @lru_cache(maxsize=None)
 def included():
-    """{file: [each .cpp it includes, in that order]}. A .cpp that another one includes is a part of that unit: it is
+    """{file: [each .cpp or .c it includes, in that order]}. One that another one includes is a part of that unit: it is
     not compiled by itself, and its functions are the unit's."""
     out = {}
-    for src in match.SRC.rglob("*.cpp"):
+    for src in sorted([*match.SRC.rglob("*.cpp"), *match.SRC.rglob("*.c")]):
         names = INCLUDED.findall(src.read_text(errors="ignore"))
         found = [p for p in (Path(os.path.normpath(src.parent / name)) for name in names) if p.is_file()]
         if found:
@@ -146,7 +146,7 @@ def unit(src):
     return src
 
 def pieces(src):
-    """src and every .cpp it includes."""
+    """src and every .cpp or .c it includes."""
     return [src] + [p for part in included().get(src, ()) for p in pieces(part)]
 
 def sources():
