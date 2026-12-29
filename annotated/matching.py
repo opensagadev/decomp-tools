@@ -50,6 +50,8 @@ IDENT = re.compile(r"((?:[A-Za-z_~][\w~]*(?:<[^()]*>)?::)*"
 TYPEDEF = {"u8": "unsigned char", "i8": "char", "u16": "unsigned short", "i16": "short",
            "u32": "unsigned int", "i32": "int", "BOOL": "int", "u64": "unsigned __int64",
            "i64": "__int64", "f32": "float", "f64": "double"}
+# `unsigned id`: the int goes without saying
+BARE_SIGN = re.compile(r"\b(?:un)?signed\b(?!\s+(?:char|short|int|long|__int64)\b)")
 
 @lru_cache(maxsize=None)
 def untemplate(s):
@@ -422,6 +424,7 @@ def params_of(text):
         p = p.split("=")[0].strip()
         if not p or p == "void":
             continue
+        p = BARE_SIGN.sub(r"\g<0> int", p)
         words = [w for w in re.findall(r"[A-Za-z_]\w*", p) if w not in ("const", "struct", "union", "enum", "class", "signed")]
         unsigned = "unsigned" in words
         words = [w for w in words if w != "unsigned"]
