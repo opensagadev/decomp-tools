@@ -16,12 +16,25 @@ The compiler takes the functions of a unit in written order. A body in a class c
   calls is out now. The waiting templates come behind them. Then the next round.
 - **At the very end of the unit** are born: templates, compiler-made members (implicit constructors and destructors,
   `scalar deleting destructor`), and bodies in a class that nobody calls directly.
-- **Circles.** Where `A` and `B` call each other, the one written last is emitted at once and the other waits.
+- **Circles.** Where `A` and `B` call each other, one of them is emitted without waiting for the other. See below.
 - **Headers come first.** A helper defined in a header is written where the header is included, above everything in the
   file, so calling it never makes a function wait.
 
 A body is only inlined into functions that are emitted after it. So a call inside a unit goes to an earlier address,
 except in a circle, or where what we take for one unit is not one.
+
+## Circles
+
+`A` calls `B` and `B` calls `A`. One of the two waits for the other, which comes out first. The one that waits is the
+one through which the **last written** function enters the circle: the one it calls, or itself if it is `A` or `B`. So
+for `A` before `B`, write every other caller of `A` above `B`, which leaves `B` itself as the last one.
+
+Seen on lb1's 0x6b7110 (`AIMoveInstruction`) and 0x6b71e0 (`AIFormationFollow`). `B` came out too early, wherever it was
+written, for as long as a third function that calls `A` (0x6bc410) stood below it. With 0x6bc410 above both and `B`
+right before 0x6b7360 the order is the original's. [confirmed on this pair, by some 30 trials]
+
+That settles the order of the two only. For both to come out in a later round, `A` also has to stand above a function
+outside the circle that it calls.
 
 ## Members of templates
 
@@ -72,6 +85,20 @@ intrinsic such as `strlen` stays a call under `/Od` unless `#pragma intrinsic` a
 
 Moving a function up needs the types and prototypes it uses above it. A changed place can change what gets inlined, so
 every function of the file has to be compared again.
+
+## Later rounds were written in between
+
+The functions of a later round stand at higher addresses, but they were not written further down. Each was written above
+at least one of the functions it calls, so somewhere among the functions of the rounds before. Putting a round's
+functions below everything else, as the addresses suggest, makes them come out in round 0. [confirmed: lb1's
+AIBugPit.cpp, 481 functions]
+
+- `--rounds` prints the range each one may stand in. Take them from the last to the first, each as low as its range and
+  the one behind it allow.
+- An empty or tiny function in a late round has usually lost a call that was inlined and left nothing: look for a
+  function further down that does the same thing, or does nothing.
+- A symbol list of another build of the game shows the written order too, if its compiler does not hold functions back.
+  lb1's Mac build lists the bug pit's functions much as they were written, with their names. [likely]
 
 ## Constructors, destructors and virtual functions
 
