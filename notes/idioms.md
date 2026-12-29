@@ -379,7 +379,10 @@ nothing references is not emitted. So a short unreferenced `fun_` in retail is u
 constructor the unit called: `mov eax, [ecx]; ret` after a `CSListLink<T>` constructor is `T::Next()`, a
 13-byte `first = last = count = 0` the list's constructor. Writing the walk with the accessor emits the
 copy without changing the inlined callers. An empty `ret` heading a unit or a named debug routine with
-external linkage is emitted unreferenced; a `static` copy needs a real call. Before writing one, check
+external linkage is emitted unreferenced; a `static` copy needs a call that VC8 parses, dead or not:
+`if (0) { Helper(0); }` in any function of the unit emits the copy and adds no bytes
+[confirmed, lb1 0x4ff400]. The other way round, a `static` helper of ours that retail has no copy of was a
+macro or plain code there, or a second copy of a function the object already has. Before writing one, check
 whether our build already emits it under a name `config/symbols.csv` lacks
 (`??0ReplicatorList@NetworkObjectManager@@QAE@XZ` only needed its row). The `NUVEC4` members in
 `nu3d_includes.cpp` show it well: `operator/=`, `Set` and unary `operator-` copies appeared once
@@ -1216,3 +1219,18 @@ Shapes where no natural source change was found, or only an unnatural one. Entri
   call ([tail calls](calls-and-hooks.md#a-tail-call-jmp-callee-against-call-callee--ret)). An inlined static
   helper with its own array is exact but leaves an out-of-line copy that retail lacks; a unit macro with
   its own `do { } while (0)` block is exact and leaves nothing, so that is the source form now.
+
+## C or C++: ask the Mac symbols first
+
+- [confirmed] **The two languages compile `a * b + c * d` in different operand orders.** A C file built as
+  C++ (or the reverse) matches nearly everything and leaves a handful of big float functions with swapped
+  operands that no spelling fixes [lb1 0x566b60, 0x5690c0, 0x574480 and five more: all matched at once when
+  the file became C].
+- [confirmed] **A symbol list settles it.** In the Mac build a C function is `_Name`, a C++ one `__Z...`,
+  statics included. If every function of a file has a plain name, rename it to `.c` before permuting.
+- [confirmed] **An empty variadic function vanishes with its calls.** Retail that still pushes arguments to
+  a one-byte `ret` had a body with its output compiled out; a store to its own parameter keeps the calls
+  [lb1 0x557d10].
+- [confirmed] **A zero read from memory can be a loop's first test.** `fcomp qword [0.0]` before a
+  `do ... while (elapsed < life)` is `while (elapsed < life)` with `elapsed = 0.0f` propagated into the
+  copied test [lb1 0x580ce0].
