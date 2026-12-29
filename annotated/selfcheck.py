@@ -207,7 +207,7 @@ def matching(found, imports, calls, exact):
         found = listed(word, said.getvalue())
         if word == "DATA":  # a string has its own word
             found |= listed("ROW", said.getvalue()) & expected
-        if found != expected:
+        if not expected <= found <= set().union(*wrong.values()):  # src/ and a library can have the same constant
             out.append(f"verify refuses {len(found)} instead of {len(expected)} with another hash as {word}:\n{tail(said.getvalue())}")
     return out, chosen
 
