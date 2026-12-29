@@ -150,7 +150,7 @@ def report(percent, defined, original, executable=()):
     functions, data = {}, {}
     for address, (size, name) in funcs.items():
         if address in lib:
-            functions[address] = entry(address, size, "", "", "unwritten", name)
+            functions[address] = entry(address, size, "", "", "unwritten", name) | {"library": True}  # no unit says so
         else:
             written, same = address in places, state[address] == progress.MATCHED
             path, symbol = places.get(address, (None, ""))
