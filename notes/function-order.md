@@ -41,6 +41,43 @@ except in a circle, or where what we take for one unit is not one.
 Moving a function up needs the types and prototypes it uses above it. A changed place can change what gets inlined, so
 every function of the file has to be compared again.
 
+## Constructors, destructors and virtual functions
+
+Where a class's members come out says how they were written. From small test files with all 72 spellings of a constructor
+and a destructor, and the filter classes of lb1 (0x7293f0..0x7294f0, 0x734de0..0x738b70). [confirmed]
+
+- A virtual function, constructor or destructor **that nothing has used yet** when the compiler reaches it waits a round,
+  even if it calls nothing. A vtable counts as a use only once a constructor that sets it is compiled.
+- An **implicit** constructor or destructor is written at the first function that uses it (`new X`), not at the class.
+- `virtual ~D() {}` in the class, or an inline destructor above the constructor: `scalar deleting destructor` comes
+  directly behind the constructor and `~D`. With an implicit destructor, or one written out of the class, it comes a
+  round later.
+- The pattern "constructor and `~D` of each class in turn, then all `scalar deleting destructor`s together": both are
+  implicit in the derived class, the base has its destructor in the class, and one function creates all of them.
+- A constructor and destructor that wait together, behind later functions, though they call nothing: both are bodies in
+  the class, and the class is used later on. So is a virtual function in that place (lb1 0x708100, 0x72a160, 0x72a1c0).
+- The compiler puts the `scalar deleting destructor` where the first `delete` stands, so its place names that function.
+- Members of a class template with the body in the class come out in round 0, those defined below the class one round
+  later.
+
+## Calls that leave nothing behind
+
+`if (0) f();` still counts as a call: it makes the caller wait and gives a `static f` its own copy. The original has
+such places (a debug switch, an empty function), and we can only guess where.
+
+- The dead call has to stand in a function written **after** `f`. Written before it, the caller waits a round. Almost
+  every small function that was late for no visible reason in lb1's 3D unit had such a guessed call. [confirmed]
+- A call to an empty function is dropped if that function is out already, and kept if the caller came out first in
+  round 0. [likely]
+
+## Looking for what is wrong
+
+- A round's functions are in written order too. So a function's callees in the round before give the last place where it
+  can be written, and its neighbours in its own round give the first.
+- If that place drags unrelated functions into the wrong file, the callee is wrong, not the place.
+- Functions that change when a declaration or a header is added or removed react to the number of open header files as
+  well. Try removing an include that is not used before adding one that might have been. [likely]
+
 ## Functions nobody calls
 
 An object also holds functions that nothing refers to, and the linker keeps them (lb1 was linked without `/OPT:REF`).
@@ -81,5 +118,5 @@ inlined. [confirmed]
 Each group between commas is one round (`twice` ends round 0, and the last row has one group only). In the first row `b2` and `b4` wait twice: in round 1
 `b3` comes out, which lets `b2` out in round 2, and `b4` is written below `b2`, so it follows in the same round.
 
-On real code the rule explains 634 of 634 places in four files of lb1, and 922 of 942 in a unit of about 940 functions.
-[likely]
+On real code the rule explains every place in a unit of 1,292 functions (lb1 0x6fce70..0x73bbb0), and 634 of 634 places
+in four smaller files. [confirmed]
