@@ -174,6 +174,14 @@ class AnnotatedTests(unittest.TestCase):
         with self.assertRaises(LookupError):
             matching.find(functions, "Get")
 
+    def test_find_tells_signed_from_unsigned_overloads(self):
+        from annotated import matching
+        functions = {"void __thiscall A::Read(int &)": 1, "void __thiscall A::Read(unsigned int &)": 2,
+                     "void __thiscall A::Put(int)": 3, "void __thiscall A::Put(unsigned int)": 4}
+        for name, text, found in (("A::Read", "(i32 &value)", 1), ("A::Read", "(u32 &value)", 2),
+                                  ("A::Put", "(int value)", 3), ("A::Put", "(unsigned int value)", 4)):
+            self.assertEqual(matching.find(functions, name, matching.params_of(text))[0], found)
+
     def test_find_takes_a_name_that_spells_out_its_template_or_parameters(self):
         from annotated import matching
         functions = {"void __cdecl Free<char>(char *)": 1, "void __cdecl Free<int>(int *)": 2,

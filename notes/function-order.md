@@ -23,6 +23,19 @@ The compiler takes the functions of a unit in written order. A body in a class c
 A body is only inlined into functions that are emitted after it. So a call inside a unit goes to an earlier address,
 except in a circle, or where what we take for one unit is not one.
 
+## Members of templates
+
+Proven on a unit with a list template and six users of it (lb1, 0x590be0..0x593470, 122 functions in order).
+[confirmed]
+
+- The used members of a template that call nothing missing come at the end of round 0, grouped by class: the classes in
+  the order in which they were instantiated, the members of one in the order in which the class declares them. Deriving
+  from `List<A>` instantiates it, so the order of two such declarations is the order of the two groups.
+- A member that only another member's body needs is found in a second pass and comes behind all groups (0x591f20).
+- A member that calls something late comes at the end of the round in which that is out (0x592590).
+- An implicit `operator=` stands where the first function using it is written, even when that is an inline function that
+  is never emitted itself. An implicit constructor does the same with a constructor in a class.
+
 ## Units compiled without `/O2`
 
 The rule above is the optimiser's (`/Og`, part of `/O2`). It is the option on the command line that counts:
