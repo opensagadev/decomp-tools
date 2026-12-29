@@ -23,6 +23,25 @@ The compiler takes the functions of a unit in written order. A body in a class c
 A body is only inlined into functions that are emitted after it. So a call inside a unit goes to an earlier address,
 except in a circle, or where what we take for one unit is not one.
 
+## Units compiled without `/O2`
+
+The rule above is the optimiser's (`/Og`, part of `/O2`). It is the option on the command line that counts:
+`#pragma optimize("", off)` changes the code of a function but not the order. Found in five files of lb1
+(0x58f670..0x590bb0 and 0x73bbc0..0x73cb00), where every function already matched with the pragma. [confirmed]
+
+- With `/Od` the compiler streams: functions come out in written order whatever they call, and nothing waits.
+- Each function is followed by the inline functions, members and header statics it is the first to use, depth first.
+- Start-up functions of globals (`??__E`) come last, in the order of the globals, each followed by what it uses first. A
+  file whose only globals come from a header therefore **ends** with the header's helper, where `/O2` puts it first.
+- Without `/Gy`, plain functions and statics share one section, and the inline functions and members follow behind it.
+
+How to spot one: functions that match only unoptimised, callees above and below their callers without any rounds, small
+inline getters each behind the function that calls them, and start-up functions with a frame (`push ebp`) where those of
+other files have none. Several copies of one header helper inside such a range are the ends of several files.
+
+Stack slots follow from the names of the local variables in such code, so a slot that differs is fixed by renaming. An
+intrinsic such as `strlen` stays a call under `/Od` unless `#pragma intrinsic` asks for it.
+
 ## Reading a file from its addresses
 
 - Within one round the addresses ascend in written order.
