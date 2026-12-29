@@ -12,6 +12,7 @@ import pickle
 import re
 
 import match
+import progress
 from . import game, marked
 from vc8 import whyline
 
@@ -50,7 +51,7 @@ def index(original):
         return pickle.loads(INDEX.read_bytes())
     chars, out = {}, {}
     for addr, size in original.sizes.items():
-        if size:
+        if size and addr < progress.DATA_LO:  # a symbol file lists the variables too
             raw = original.pe.get_data(addr - original.base, size).rstrip(game.PAD)
             out[addr] = "".join(chr(chars.setdefault(shape(m, o), 0x100 + len(chars)) + (0x800 if len(chars) > 0xd000 else 0))
                                 for _, _, m, o in match.MD.disasm_lite(raw, addr))
