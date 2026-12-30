@@ -10,14 +10,14 @@ from compare import archive, libmatch
 from compare.binary import BinaryError, COFF
 
 
-def assembler_coff(code, labels):
+def assembler_coff(code, labels, section=".text"):
     """One code section; `labels` are (name, value, type, storage class) without auxiliaries."""
     symptr = 60 + len(code)
     strings = bytearray(b"\0\0\0\0")
     result = bytearray(struct.pack("<HHIIIHH", 0x14c, 1, 0, symptr, 1 + len(labels), 0, 0))
-    result += struct.pack("<8sIIIIIIHHI", b".text", 0, 0, len(code), 60, 0, 0, 0, 0, 0x60500020)
+    result += struct.pack("<8sIIIIIIHHI", section.encode(), 0, 0, len(code), 60, 0, 0, 0, 0, 0x60500020)
     result += code
-    result += struct.pack("<8sIhHBB", b".text", 0, 1, 0, 3, 0)
+    result += struct.pack("<8sIhHBB", section.encode(), 0, 1, 0, 3, 0)
     for name, value, typ, storage in labels:
         raw = name.encode()
         if len(raw) > 8:
@@ -31,11 +31,11 @@ def assembler_coff(code, labels):
 
 
 class AssemblerExtentTests(unittest.TestCase):
-    def load(self, code, labels):
+    def load(self, code, labels, section=".text"):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         path = Path(temporary.name) / "member.obj"
-        path.write_bytes(assembler_coff(code, labels))
+        path.write_bytes(assembler_coff(code, labels, section))
         return archive.prepare_member(COFF(path), "libtest.lib", 7)
 
     def test_procedures_and_public_labels_extend_to_the_next_one(self):
@@ -91,6 +91,18 @@ class AssemblerExtentTests(unittest.TestCase):
         self.assertEqual(obj.extract_function("libtest#00007:__unwindfunclet$_f$0")["bytes"], code[:8])
         self.assertEqual(obj.extract_function("libtest#00007:__unwindfunclet$_f$1")["bytes"], code[8:16])
         self.assertEqual(obj.extract_function("libtest#00007:__ehhandler$_f")["bytes"], code[16:])
+
+    def test_funclets_of_2003_are_split_from_their_handler(self):
+        code = bytes(range(1, 19))
+        obj = self.load(code, [("$L11876", 0, 0x20, 3), ("__ehhandler$_f", 8, 0x20, 3)], section=".text$x")
+        self.assertEqual(obj.extract_function("libtest#00007:$L11876")["bytes"], code[:8])
+        self.assertEqual(obj.extract_function("libtest#00007:__ehhandler$_f")["bytes"], code[8:])
+
+    def test_the_signature_in_front_of_the_exception_handler_has_a_name(self):
+        code = b"VC20XC00" + bytes(range(1, 9))
+        obj = self.load(code, [("__except_handler3", 8, 0x20, 2)])
+        self.assertEqual(obj.extract_function("libtest#00007:$$000000")["bytes"], code[:8])
+        self.assertEqual(obj.extract_function("__except_handler3")["bytes"], code[8:])
 
 
 class ObjectOrderPlacementTests(unittest.TestCase):

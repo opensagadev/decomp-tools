@@ -3,6 +3,7 @@ from pathlib import Path
 import struct
 
 EH_FUNCLET_PREFIXES = ("__catch$", "__unwindfunclet$", "__ehhandler$", "__tryend$")
+SIGNATURE = b"VC20XC00"
 
 
 def archive_members(path):
@@ -44,7 +45,7 @@ def localize_statics(obj, archive, index):
     return obj
 
 
-def assembler_extents(obj):
+def assembler_extents(obj, prefix=""):
     """Give procedures in sections without a compiler TotalSize their COFF extent.
 
     MASM emits no function TotalSize, and one section holds several procedures
@@ -57,10 +58,13 @@ def assembler_extents(obj):
 
     The compiler emits no TotalSize around C++ EH funclets either. A `.text$x`
     section of unwind funclets followed by the `__ehhandler$` gets the same
-    label-to-label extents. A function whose own section also holds its
+    label-to-label extents; Visual C++ 2003 calls such a funclet `$L` and a number. A function whose own section also holds its
     `__catch$` blocks (`std::string::_Copy`, `CallUnexpected`, nothrow `new`)
     extends over the whole section, as the linker places it; the catch labels
     stay interior entry points without an extent of their own.
+
+    exsup3.obj has the eight letters VC20XC00 in front of its first function, which debuggers look for. No symbol names
+    them, so they get the name of MASM's segment start too.
     """
     for index, section in enumerate(obj.sections, 1):
         if not section["characteristics"] & 0x20 or not section["raw_size"] or not section["raw_offset"]:
@@ -68,9 +72,13 @@ def assembler_extents(obj):
         labels = [s for s in obj.symbols
                   if s["section"] == index and s["name"] and s["storage_class"] in (2, 3)
                   and (s["type"] & 0x20 or s["storage_class"] == 2)]
+        if labels and prefix and obj.data[section["raw_offset"]:][:min(s["value"] for s in labels)] == SIGNATURE:
+            obj.symbols.append({**labels[0], "name": prefix + "$$000000", "local_name": "$$000000", "value": 0, "type": 0x20,
+                                "storage_class": 3, "aux": [struct.pack("<IIIIH", 0, len(SIGNATURE), 0, 0, 0)]})
         if not labels or any(s["aux"] for s in labels):
             continue
-        funclets = [s for s in labels if s.get("local_name", s["name"]).startswith(EH_FUNCLET_PREFIXES)]
+        names = (*EH_FUNCLET_PREFIXES, "$L") if section["name"] == ".text$x" else EH_FUNCLET_PREFIXES
+        funclets = [s for s in labels if s.get("local_name", s["name"]).startswith(names)]
         parents = [s for s in labels if s not in funclets]
         if funclets and parents:
             interior = all(s.get("local_name", s["name"]).startswith(("__catch$", "__tryend$")) for s in funclets)
@@ -106,4 +114,4 @@ def assembler_extents(obj):
 
 def prepare_member(obj, archive, index):
     """Localized statics and assembler procedure extents of one archive member."""
-    return assembler_extents(localize_statics(obj, archive, index))
+    return assembler_extents(localize_statics(obj, archive, index), f"{Path(archive).stem}#{index:05d}:")

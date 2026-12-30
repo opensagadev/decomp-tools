@@ -1,11 +1,15 @@
 """Unmapped-byte classes and the names derivable from constant bytes."""
 
 import collections
+from pathlib import Path
 import struct
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from compare import samples
+from compare.binary import PE
 from mapped import symbols, unmapped
 from vc8 import literals
 
@@ -155,6 +159,31 @@ class FunctionExtentTests(unittest.TestCase):
         records = [{"address": 0x1000, "size": 16, "symbol": "_f", "ctype": ""}]
         self.assertEqual(self.extents(text, [(0x1000, 0x1010), (0x1020, 0x1030)], records), [
             (0x1010, 0x1013, "function", None, ())])
+
+
+class DebugRecordTests(unittest.TestCase):
+    def names(self, entry, record):
+        data = bytearray(0x200)
+        data[0x40:0x40 + 28] = entry
+        struct.pack_into("<I", data, 0x80, 72)  # the load configuration
+        data[0xc8:0xc8 + len(record)] = record
+        data[0xc8 + len(record)] = 1
+        image = samples.image(bytes(data))
+        struct.pack_into("<II", image, 0x98 + 96 + 8 * 6, 0x1040, 28)
+        struct.pack_into("<II", image, 0x98 + 96 + 8 * 10, 0x1080, 64)
+        struct.pack_into("<I", image, 0x98 + 92, 16)
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(unmapped, "project", SimpleNamespace(game=SimpleNamespace(provisional="_"))):
+            path = Path(folder) / "game.exe"
+            path.write_bytes(image)
+            return {name: (address, size) for address, size, name in unmapped.pe_structures(PE(path))}
+
+    def test_a_wiped_record_is_the_zeros_behind_the_load_configuration(self):
+        self.assertEqual(self.names(bytes(28), bytes(44))["_debug_data_0"], (0x4010c8, 44))
+
+    def test_a_record_is_where_the_directory_says(self):
+        entry = struct.pack("<IIHHIIII", 1, 0, 0, 0, 2, 30, 0x10c8, 0x2c8)
+        self.assertEqual(self.names(entry, b"RSDS" + bytes(40))["_debug_data_0"], (0x4010c8, 30))
 
 
 class LocatorTests(unittest.TestCase):

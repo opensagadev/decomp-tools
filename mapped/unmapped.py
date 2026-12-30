@@ -92,8 +92,12 @@ def _dll_key(dll):
 
 
 def pe_structures(pe):
-    """(address, size, linker or provisional name) of PE metadata stored in sections."""
-    base, rows = pe.image_base, []
+    """(address, size, linker or provisional name) of PE metadata stored in sections.
+
+    A game can have its debug directory and the record it points at overwritten with zeros after the link. link.exe puts the
+    record right behind the load configuration, so the zeros there are what is left of it.
+    """
+    base, rows, wiped = pe.image_base, [], False
 
     rva, size = pe.directories[1]
     for offset in range(0, size, 20):
@@ -122,13 +126,20 @@ def pe_structures(pe):
         rows.append((base + rva, size, project.game.provisional + "debug_directory"))
         for offset in range(0, size, 28):
             fields = struct.unpack("<IIHHIIII", pe.read_va(base + rva + offset, 28))
+            wiped |= not any(fields)
             if fields[6]:
                 rows.append((base + fields[6], fields[5], f"{project.game.provisional}debug_data_{offset // 28}"))
     rva, size = pe.directories[10]
     if size:
         config = base + rva
         declared = struct.unpack("<I", pe.read_va(config, 4))[0]
-        rows.append((config, max(declared, size), "__load_config_used"))
+        end = config + max(declared, size)
+        rows.append((config, end - config, "__load_config_used"))
+        if wiped:
+            section = next(s for s in pe.sections if s["virtual_address"] <= end - base < s["virtual_address"] + s["virtual_size"])
+            rest = pe.read_va(end, base + section["virtual_address"] + min(section["virtual_size"], section["raw_size"]) - end)
+            if zeros := (len(rest) - len(rest.lstrip(b"\0"))) & ~3:
+                rows.append((end, zeros, f"{project.game.provisional}debug_data_0"))
         if declared >= 72:
             table, count = struct.unpack("<II", pe.read_va(config + 64, 8))
             if table and count:
