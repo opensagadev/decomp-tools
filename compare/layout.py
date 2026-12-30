@@ -4,7 +4,9 @@ import struct
 
 def build_marks(data):
     """[(place in the file, size, what it is)] of the four fields that say when and by whom a program was linked. They differ
-    from one link to the next, also of the same objects."""
+    from one link to the next, also of the same objects. An ELF library has none."""
+    if data[:4] == b"\x7fELF":
+        return []
     header = struct.unpack_from("<I", data, 0x3c)[0]
     marks = [(header + 8, 4, "TimeDateStamp of the PE header"), (header + 0x58, 4, "CheckSum of the PE header")]
     count, optional = struct.unpack_from("<H", data, header + 6)[0], struct.unpack_from("<H", data, header + 20)[0]
@@ -26,3 +28,9 @@ def executable_match(original, linked):
     places = {at for place, size, _ in build_marks(original) for at in range(place, place + size)}
     same = sum(map(int.__eq__, original, linked)) - sum(original[at] == linked[at] for at in places if at < len(linked))
     return same, max(len(original), len(linked)) - len(places)
+
+
+def executable(original, linked):
+    """executable_match() as the numbers of matching.json."""
+    same, size = executable_match(original, linked)
+    return {"executable_bytes": size, "executable_matched_bytes": same, "executable_match_percent": 100 * same / size}

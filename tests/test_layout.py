@@ -25,6 +25,11 @@ class LayoutTests(unittest.TestCase):
                                                  image(0x22222222, b"abcd" + b"\x22" * 4)), (total - 4, total))
         self.assertEqual(layout.executable_match(original, image(0x22222222, b"abXdefg")), (total - 2, total))
 
+    def test_a_library_of_linux_has_no_such_fields(self):
+        original, ours = b"\x7fELF" + b"abcd" * 100, b"\x7fELF" + b"abcd" * 50
+        self.assertEqual(layout.executable(original, ours), {
+            "executable_bytes": 404, "executable_matched_bytes": 204, "executable_match_percent": 100 * 204 / 404})
+
 
 if __name__ == "__main__":
     unittest.main()

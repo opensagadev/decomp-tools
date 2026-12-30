@@ -48,6 +48,15 @@ def import_library(definition):
     return made
 
 
+def in_order(units, listed):
+    """The source files in the order that their first functions have in the original; those without one come last."""
+    first = {}
+    for row in listed:
+        if row.get("unit") and (at := int(row["address"], 16)) < progress.DATA_LO:
+            first[row["unit"]] = min(at, first.get(row["unit"], at))
+    return sorted(units, key=lambda unit: (first.get(unit.relative_to(match.SRC).as_posix(), progress.DATA_LO), unit))
+
+
 def run(objects, out):
     """Link; what link.exe said. /force makes it write a program despite the gaps."""
     work = match.BUILD / "tmp"
@@ -76,15 +85,16 @@ def main(argv=None):
     out = parser.parse_args(argv).out.resolve()
     if not getattr(progress, "SYMBOL_FILE", None):
         matching.die("link: this game has no symbol file")
-    units = sorted(p for p in match.SRC.rglob("*") if p.suffix in (".c", ".cpp"))
+    with open(progress.SYMBOL_FILE) as file:
+        listed = list(csv.DictReader(file))
+    units = in_order((p for p in match.SRC.rglob("*") if p.suffix in (".c", ".cpp")), listed)
     matching.compile_all(units)
     objects = [matching.compile_tu(unit) for unit in units]
     imports = [import_library(match.ROOT / definition) for definition in project.game.link_imports]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
     missing = gaps.unresolved(said := run([*objects, *imports], out))
-    with open(progress.SYMBOL_FILE) as file:
-        rows = [(int(row["address"], 16), row["symbol"]) for row in csv.DictReader(file)]
+    rows = [(int(row["address"], 16), row["symbol"]) for row in listed]
     same, functions, variables = gaps.sort_out(missing, rows, *gaps.called(map(coff.parse, objects)), progress.DATA_LO,
                                           linkstat.library_symbols() if missing else ())
     if missing:

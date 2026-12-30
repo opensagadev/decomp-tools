@@ -11,6 +11,9 @@ original's bytes say which address stands there, and that has to be the place th
 variable of that name, or for a string, a constant or a switch table without a name, the same content. All other bytes
 have to be equal. So where the linker put the rest of the library does not matter, and a call or an access to the wrong
 thing is a difference.
+
+    rows = elf.compare_data(elf.Elf(original), objects)             # the same for the variables that have bytes in the file
+    program = elf.program(elf.Elf(original))                        # what compare/share.py counts
 """
 from bisect import bisect_right
 from collections import defaultdict
@@ -21,8 +24,11 @@ import struct
 import sys
 from typing import NamedTuple
 
+from compare import share
+
 R_32, R_PC32, R_GOT32, R_PLT32, R_GLOB_DAT, R_RELATIVE, R_GOTOFF, R_GOTPC = 1, 2, 3, 4, 6, 8, 9, 10
 SHN_UNDEF, SHN_COMMON = 0, 0xfff2
+CODE, DATA = (".text",), (".rodata", ".data", ".data.rel.ro.local", ".data.rel.ro")
 OBJECT, FUNC, SECTION = 1, 2, 3
 MERGE, STRINGS, EXEC = 0x10, 0x20, 4
 NOBITS, REL = 8, 9
@@ -188,8 +194,10 @@ class Original:
             if s.name and s.section and s.type != SECTION:
                 self.names[s.value].add(plain(s.name))
                 self.places[plain(s.name)].add(s.value)
-        self.slots = {}
+        self.slots, self.dynamic = {}, {}  # dynamic: the words that the loader fills in with the address of a name
         for offset, info in self.entries(".rel.dyn"):
+            if info & 0xff == R_32:
+                self.dynamic[offset] = plain(elf.dynamic[info >> 8].name)
             if info & 0xff == R_GLOB_DAT:
                 self.slots[offset] = {plain(elf.dynamic[info >> 8].name)}
             elif info & 0xff == R_RELATIVE:
@@ -240,15 +248,16 @@ class Comparison:
     def __init__(self, original, objects):
         self.original, self.elf = Original(original), original
         self.objects = objects
-        self.functions = defaultdict(list)
+        self.functions, self.variables = defaultdict(list), defaultdict(list)
+        self.proven = set()  # (address, end) of the strings, constants and tables without a name that are the original's
         self.labels, self.starts = {}, {}
         for obj in objects:
             labels = defaultdict(list)
             for s in obj.symbols:
                 if s.section in (SHN_UNDEF, SHN_COMMON) or s.section >= len(obj.sections) or s.type == SECTION:
                     continue
-                if s.type == FUNC and s.size:
-                    known = self.functions[plain(s.name)]
+                if s.type in (FUNC, OBJECT) and s.size:
+                    known = (self.functions if s.type == FUNC else self.variables)[plain(s.name)]
                     if s.local or not any(not f.symbol.local for f in known):  # the linker keeps the first global one
                         known.append(Function(obj, s))
                 if not s.name.startswith(".L"):
@@ -375,7 +384,10 @@ class Comparison:
             if r is None:
                 # Zeros after the last item only fill up to the next one.
                 if original is None or data[at] != original[at - offset]:
-                    return different if any(data[at:end]) or original is None else None
+                    if any(data[at:end]) or original is None:
+                        return different
+                    self.proven.add((address, address + at - offset))
+                    return None
                 at += 1
                 continue
             addend, = struct.unpack_from("<i", data, at)
@@ -396,7 +408,37 @@ class Comparison:
                 if reason:
                     return reason
             at += 4
+        self.proven.add((address, address + end - offset))
         return None
+
+    def value(self, target, variable):
+        """(why the variable is not the original's `target` symbol, or None when it is; how many of its bytes are equal). A
+        pointer counts as equal when it goes to the same thing."""
+        obj, ours = variable
+        section = obj.sections[ours.section]
+        size = min(ours.size, target.size)
+        data = bytes(size) if section.type == NOBITS else obj.content(section)[ours.value:ours.value + size]
+        original, relocations = self.elf.read(target.value, target.size), obj.relocations.get(ours.section, {})
+        reason, same, at = None if ours.size == target.size else Difference("size"), 0, 0
+        while at < size:
+            r = relocations.get(ours.value + at)
+            if r is None or at + 4 > size:
+                wrong, step = None if data[at] == original[at] else Difference("content", shown(original), shown(data)), 1
+            else:
+                wrong, step = self.pointer(r, data, original, at, target.value, variable), 4
+            reason, same, at = reason or wrong, same + (0 if wrong else step), at + step
+        return reason, same
+
+    def pointer(self, r, data, original, at, start, variable):
+        """Why the pointer at `at` of a variable goes to something else than the original's, or None."""
+        (addend,), (value,) = struct.unpack_from("<i", data, at), struct.unpack_from("<I", original, at)
+        if name := self.original.dynamic.get(start + at):
+            return None if not anonymous(r.symbol) and plain(r.symbol.name) == name and value == addend & 0xffffffff else \
+                Difference("symbol", shifted(name, value), shifted(r.symbol.name, addend))
+        base = {R_GOTOFF: self.original.got, R_32: 0}.get(r.type)
+        if base is None:
+            return Difference(f"relocation {r.type}")
+        return self.points(r.symbol, addend, (value + base - addend) & 0xffffffff, variable, start)
 
 
 def compare(original, objects):
@@ -406,15 +448,72 @@ def compare(original, objects):
     "place" are a right instruction that uses the wrong thing. "missing": the objects have no such function. "taken":
     a static function of the same name in another file is the exact one.
     """
-    comparison, groups = Comparison(original, objects), defaultdict(lambda: defaultdict(list))
-    text, rows = original.sections.index(original.named(".text")), {}
+    comparison = Comparison(original, objects)
+    return paired(original, FUNC, CODE, comparison.functions, comparison.difference)
+
+
+def compare_data(original, objects):
+    """([(the original's variable symbol, None when exact, else its Difference, percent of equal bytes)], [(address, size) of
+    the strings, constants and tables without a name that the objects have too])"""
+    comparison, same = Comparison(original, objects), {}
+
+    def difference(target, variable):
+        reason, equal = comparison.value(target, variable)
+        same[target] = max(same.get(target, 0), 100 * equal / target.size)
+        return reason
+    rows = [(symbol, reason, 100.0 if reason is None else min(same.get(symbol, 0.0), 99.99))
+            for symbol, reason in paired(original, OBJECT, DATA, comparison.variables, difference)]
+    paired(original, FUNC, CODE, comparison.functions, comparison.difference)  # finds what the functions use
+    return rows, literals(comparison)
+
+
+def literals(comparison):
+    """The pieces of .rodata without a name that are the original's: what a function or variable uses, and every other string
+    or constant whose content one of the objects has."""
+    original, strings, constants = comparison.elf, set(), defaultdict(set)
+    for obj in comparison.objects:
+        for section in obj.sections:
+            if section.flags & MERGE and not section.flags & EXEC:
+                data = obj.content(section)
+                if section.flags & STRINGS:
+                    strings.update(text + b"\0" for text in data.split(b"\0") if text)
+                elif section.entry:
+                    constants[section.entry].update(data[i:i + section.entry] for i in range(0, len(data), section.entry))
+    pool = original.named(".rodata")
+    index, low = original.sections.index(pool), pool.address
+    known = [(s.value, s.value + s.size) for s in original.symbols if s.section == index and s.type == OBJECT and s.size]
+    found = [(a, b) for a, b in comparison.proven if low <= a < b <= low + pool.size]
+    for start, end in share.without([(low, low + pool.size)], [*known, *found]):
+        data, at = original.read(start, end - start), 0
+        while at < len(data):
+            stop = data.find(b"\0", at) + 1
+            size = stop - at if data[at] and stop and data[at:stop] in strings else next(
+                (n for n in sorted(constants, reverse=True) if (start + at) % n == 0 and data[at:at + n] in constants[n]
+                 and any(data[at:at + n])), 0)
+            if size:
+                found.append((start + at, start + at + size))
+            at += size or 1
+    return [(a, b - a) for a, b in share.without(share.merged(found), known)]
+
+
+def program(original):
+    """compare/share.py's description of the original. What the linker makes is not in it: the symbol tables, the global offset
+    table, the unwind table that it merges, and the lists of functions to run at the start and the end."""
+    ranges = {kind: [[f"{edge:#010x}" for edge in (s.address, s.address + s.size)] for s in map(original.named, names) if s]
+              for kind, names in (("code", CODE), ("data", DATA))}
+    return ranges | {"linker": []}
+
+
+def paired(original, kind, sections, candidates, difference):
+    """compare() for one kind of symbol. candidates: {plain name: [Function]} of ours; difference(symbol, Function)."""
+    inside, groups, rows = [original.sections.index(s) for s in map(original.named, sections) if s], defaultdict(lambda: defaultdict(list)), {}
     # GCC makes many aliases: a constructor has two names at one address, and both get a row.
     for s in original.symbols:
-        if s.type == FUNC and s.section == text and s.size:
+        if s.type == kind and s.section in inside and s.size:
             groups[plain(s.name)][s.value].append(s)
     for name, places in groups.items():
-        ours = comparison.functions.get(name, [])
-        reasons = {address: [comparison.difference(same[0], f) for f in ours] for address, same in places.items()}
+        ours = candidates.get(name, [])
+        reasons = {address: [difference(same[0], f) for f in ours] for address, same in places.items()}
         # Several files can have a static function of the same name: each of ours stands for one of the original's.
         taken = {}
 

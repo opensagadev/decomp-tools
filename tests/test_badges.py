@@ -116,6 +116,9 @@ class NumbersTests(unittest.TestCase):
         whole = self.NUMBERS | {"exact_functions": 3, "executable_bytes": 4, "executable_matched_bytes": 4,
                                 "executable_match_percent": 100.0}
         self.assertEqual(sorted(readme.files(text, whole))[1:], [f"docs/badges/{name}.svg" for name in ("exact", "executable", "fuzzy")])
+        self.assertIn("identity of the PDB file.\n", readme.files(text, whole)["README.md"])
+        self.assertNotIn("PDB", readme.files(text, whole, stamped=False)["README.md"])
+        self.assertIn("low until the end", readme.files(text, whole | {"exact_functions": 2})["README.md"])
 
 
 if __name__ == "__main__":

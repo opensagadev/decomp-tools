@@ -11,9 +11,9 @@ libraries are there too, with the object that has them as their unit. `match` an
 and treat the different ones as known: such a function fails neither. A new function that differs fails both until this is
 run. `objdiff_percent` is annotated/fuzzy.py's score of a different function, and the share of equal bytes of a variable;
 without the original the last score is kept. `progress` has the numbers, as compare/share.py counts them, and `program` what
-they are a share of: this needs the original the first time. With the original and a linked
-program (`executable` in the game's class) it also has how many bytes of that whole file are the original's
-(compare/layout.py). README.md shows the numbers (report/readme.py) where it has a pair of `<!-- progress -->` marks.
+they are a share of: this needs the original the first time. With the original it also
+has how many bytes of the whole linked program are the original's (compare/layout.py): of the game's own link (`executable`
+in its class), else of what annotated/link.py links here. README.md shows the numbers (report/readme.py) where it has a pair of `<!-- progress -->` marks.
 """
 import contextlib
 import io
@@ -21,7 +21,6 @@ import json
 import re
 import sys
 import tempfile
-from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -112,16 +111,29 @@ def program():
 
 def whole():
     """How much of the whole linked program is the original's: measured where both are here, else as the committed file has it."""
-    from vc8 import project
-    linked = project.game.executable if progress.EXE.is_file() else None
-    if linked and linked.is_file():
-        from compare.layout import executable_match
-        ours = linked.read_bytes()
-        if b".rsrc" in ours[:0x400]:  # without its resources the number says how it was linked
-            same, size = executable_match(progress.EXE.read_bytes(), ours)
-            return {"executable_bytes": size, "executable_matched_bytes": same, "executable_match_percent": 100 * same / size}
+    if progress.EXE.is_file() and (ours := linked()):
+        from compare.layout import executable
+        return executable(progress.EXE.read_bytes(), ours)
     known = json.loads(FILE.read_text())["progress"] if FILE.is_file() else {}
     return {name: value for name, value in known.items() if name.startswith("executable_")}
+
+
+def linked():
+    """The bytes of our linked program, or None when there is none to measure."""
+    from vc8 import project
+    if own := project.game.executable:
+        ours = own.read_bytes() if own.is_file() else b""
+        return ours if b".rsrc" in ours[:0x400] else None  # without its resources the number says how it was linked
+    import match
+    from annotated import link
+    out = match.BUILD / progress.EXE.name
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            link.main(["-o", str(out)])
+    except SystemExit:  # link has said why
+        print("results: src/ does not link, so the whole exe match stays as it was", file=sys.stderr)
+        return None
+    return out.read_bytes()
 
 
 def shown(numbers):
@@ -175,13 +187,9 @@ def report(percent, defined, original, executable=()):
             if address not in data or size > data[address]["target_size"]:
                 data[address] = entry(address, size, symbol, f"src/{unit}" if unit else row["unit"], status, source_name(symbol) or symbol)
     out, data = [functions[a] for a in sorted(functions)], [data[a] for a in sorted(data)]
-    count = Counter((row["status"], int(row["address"], 16) in libraries) for row in out)
     known = [(row["address"], row["size"]) for row in [*listed, *pointers] if row["size"]]
-    return {"format_version": 4, "program": original, "functions": out, "data": data, "progress": {
-        **share.share(original, out, data, known), "functions": len(out),
-        **{f"{status}_functions": count[status, False] + count[status, True] for status in ("exact", "different", "unwritten")},
-        "library_functions": count["exact", True] + count["different", True] + count["unwritten", True],
-        "exact_library_functions": count["exact", True], **dict(executable)}}
+    return {"format_version": 4, "program": original, "functions": out, "data": data,
+            "progress": share.progress(original, out, data, known, libraries, executable)}
 
 
 def covered(address, size, exact):

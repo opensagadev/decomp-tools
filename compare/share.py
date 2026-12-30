@@ -2,6 +2,7 @@
 
     program = of_exe(pe, tables)               what the numbers are a share of; it never changes for one program
     share(program, functions, data, known)     the numbers
+    progress(...)                              the same with the other numbers of matching.json
 
 Every byte that .text, .rdata and .data have in the file counts once, whether the game's own code or a library's object
 holds it. Not counted are
@@ -15,6 +16,7 @@ holds it. Not counted are
 A row is one of matching.json: `address`, `target_size`, `exact_match` and `objdiff_percent`. An exact row counts in full
 for both numbers, a different one with its score for the fuzzy one, and what no row has for nothing.
 """
+from collections import Counter
 import re
 import struct
 
@@ -98,6 +100,16 @@ def padding(ranges, code):
         if gap < min(ALIGNMENT, start & -start) if code else gap < needed and start % needed == 0:
             out.append((end, start))
     return out
+
+
+def progress(program, functions, data, known=(), libraries=(), executable=()):
+    """`progress` of matching.json: share(), how many functions there are, and the whole exe match. libraries: the addresses of
+    the functions that a library has; executable: executable() of compare/layout.py, empty when there is no linked program."""
+    count = Counter((row["status"], number(row["address"]) in libraries) for row in functions)
+    return {**share(program, functions, data, known), "functions": len(functions),
+            **{f"{status}_functions": count[status, False] + count[status, True] for status in ("exact", "different", "unwritten")},
+            "library_functions": count["exact", True] + count["different", True] + count["unwritten", True],
+            "exact_library_functions": count["exact", True], **dict(executable)}
 
 
 def share(program, functions, data, known=()):

@@ -3,7 +3,7 @@
     texts = readme.files(text of README.md, progress of matching.json, beside)     # {path in the repository: text}
 
 The README has the place for them, `<!-- progress -->` and `<!-- /progress -->`. beside: what a game puts behind the badges on
-their line, such as the badge of its build.
+their line, such as the badge of its build. stamped=False: the program is an ELF library, which does not say when it was linked.
 """
 import math
 
@@ -27,7 +27,7 @@ def shown(numbers):
     return out
 
 
-def meaning(numbers):
+def meaning(numbers, stamped=True):
     lines = [
         "**Fuzzy match**: the share of the original's code and data, by size, that lines up with ours. A function or variable "
         "that differs counts for the part that is the same, one that is not written for nothing.",
@@ -38,8 +38,11 @@ def meaning(numbers):
     if "executable_match_percent" in numbers:
         lines.append(
             f"**Whole exe match**: {numbers['executable_matched_bytes']:,} of {numbers['executable_bytes']:,} bytes of the linked "
-            "program are the same as the original's at the same place in the file. Only the four fields that say when it was linked "
-            "are left out: the two time stamps, the checksum and the identity of the PDB file.")
+            "program are the same as the original's at the same place in the file."
+            + (" Only the four fields that say when it was linked are left out: the two time stamps, the checksum and the identity "
+               "of the PDB file." if stamped else "")
+            + (" It stays low until the end: what is missing or has another size moves everything behind it to another place."
+               if numbers["exact_functions"] < numbers["functions"] else ""))
     rest = [f"{numbers[f'{kind}_functions']:,} {words}" for kind, words in (
         ("different", "are written but not exact"), ("unwritten", "are not written")) if numbers[f"{kind}_functions"]]
     lines.append(f"**Functions**: {numbers['exact_functions']:,} of {numbers['functions']:,} are exact"
@@ -50,9 +53,9 @@ def meaning(numbers):
     return lines
 
 
-def files(text, numbers, beside=""):
+def files(text, numbers, beside="", stamped=True):
     """{path in the repository: text} of the README and its badges."""
     images = shown(numbers)
     block = (f"{badges.images(images)}{' ' + beside if beside else ''}\n\n<details>\n<summary>What the numbers mean</summary>\n\n"
-             + "".join(f"- {line}\n" for line in meaning(numbers)) + "\n</details>\n")
+             + "".join(f"- {line}\n" for line in meaning(numbers, stamped)) + "\n</details>\n")
     return {"README.md": badges.replace(text, "progress", block), **badges.files(images)}

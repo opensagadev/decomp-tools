@@ -30,9 +30,12 @@ The result is `matching.json`, one row per function and variable, and the number
 |---|---|
 | fuzzy | code and data by size, libraries included. A function that differs counts for its equal part |
 | exact | the same, but a function that differs counts for nothing |
-| whole exe | the linked program against the original, byte by byte. Only four fields are left out: the time stamp and the checksum in the PE header, the time stamp of the debug directory, and the identity of the PDB file. It needs the original |
+| whole exe | the linked program against the original, byte by byte. Only four fields are left out: the time stamp and the checksum in the PE header, the time stamp of the debug directory, and the identity of the PDB file. It needs the original. `results` links the program for it, unfinished or not; what is missing moves everything behind it, so the number stays low until the end |
 
 Padding between functions and variables and the tables that the linker makes are not in the first two (`compare/share.py`).
+
+Every game has these three with this meaning, in `matching.json`, its README and its badges. saga, an Android library built by GCC, gets
+them through `compare/elf.py`, which takes functions and variables from the object files in the same way.
 
 ## The tools
 
