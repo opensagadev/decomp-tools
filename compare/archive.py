@@ -63,8 +63,8 @@ def assembler_extents(obj, prefix=""):
     extends over the whole section, as the linker places it; the catch labels
     stay interior entry points without an extent of their own.
 
-    exsup3.obj has the eight letters VC20XC00 in front of its first function, which debuggers look for. No symbol names
-    them, so they get the name of MASM's segment start too.
+    exsup3.obj has the eight letters VC20XC00 in front of its first function, which debuggers look for. In Visual C++ 2003
+    no symbol names them, so they get the name that MASM's segment start has in 2005.
     """
     for index, section in enumerate(obj.sections, 1):
         if not section["characteristics"] & 0x20 or not section["raw_size"] or not section["raw_offset"]:
@@ -72,7 +72,8 @@ def assembler_extents(obj, prefix=""):
         labels = [s for s in obj.symbols
                   if s["section"] == index and s["name"] and s["storage_class"] in (2, 3)
                   and (s["type"] & 0x20 or s["storage_class"] == 2)]
-        if labels and prefix and obj.data[section["raw_offset"]:][:min(s["value"] for s in labels)] == SIGNATURE:
+        named = any(s["section"] == index and s.get("local_name", s["name"]) == "$$000000" for s in obj.symbols)
+        if labels and prefix and not named and obj.data[section["raw_offset"]:][:min(s["value"] for s in labels)] == SIGNATURE:
             obj.symbols.append({**labels[0], "name": prefix + "$$000000", "local_name": "$$000000", "value": 0, "type": 0x20,
                                 "storage_class": 3, "aux": [struct.pack("<IIIIH", 0, len(SIGNATURE), 0, 0, 0)]})
         if not labels or any(s["aux"] for s in labels):
