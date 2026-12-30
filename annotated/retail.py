@@ -190,13 +190,20 @@ def write():
     exe.pe.parse_data_directories()
     named = {slot.address: slot.name and reloccheck.undecorated(slot.name.decode())
              for dll in exe.pe.DIRECTORY_ENTRY_IMPORT for slot in dll.imports}
+    jumps = set()
+    for r in rows:  # the jump of an import library: annotated/libraries.py compares it by the row of its slot
+        if r["size"] == 6 and not library_of(r) and (code := exe.image.read(r["address"], 6))[:2] == b"\xff\x25":
+            slot, name = int.from_bytes(code[2:], "little"), IMPORT + r["symbol"]
+            if slot in named and (slot, name) not in before and slot not in slots and named[slot] in (None, import_name(name).decode()):
+                before[slot, name] = symbols.row_of(slot, name, 4, "")
+                jumps.add((r["address"], 6))
     kept = [r for r in before.values() if r["symbol"] in beside or r["symbol"].startswith(IMPORT) and r["address"] not in slots
             and named.get(r["address"], "") in (None, import_name(r["symbol"]).decode())]
     rows += kept
     found += kept
     symbols.write(progress.SYMBOL_FILE, sorted(rows, key=lambda r: (r["address"], r["symbol"])) + inlined)
     extents = {(address, size) for address, sizes in exe.man.items() for size in sizes} | {(p.address, p.size) for p in [*written, *data]}
-    extents |= {(r["address"], r["size"]) for r in [*found, *library.values()] if r["size"] and not r["symbol"].startswith(IMPORT)}
+    extents |= jumps | {(r["address"], r["size"]) for r in [*found, *library.values()] if r["size"] and not r["symbol"].startswith(IMPORT)}
     imports = {(r["address"], 4): import_name(r["symbol"]) for r in found if r["symbol"].startswith(IMPORT)}
     recorded.record(manifest.HASHES, exe.image, extents, imports)
     print(f"retail: {len(extents) + len(imports)} hashes -> {manifest.HASHES.relative_to(match.ROOT)}")
