@@ -5,7 +5,8 @@
     results 0xADDRESS...       the same, and these may stop being exact
     results --check             fail when it does not fit the symbol file and the lists in the repository (needs no compiler)
 
-It is for a game that keeps its addresses in a symbol file (annotated/symbols.py). One line per function, and one per variable
+A game that has its addresses in comments gets the same file from a copy without them (annotated/uncommented.py): that needs the
+original, and has no --check. One line per function, and one per variable
 or literal that has bytes in the original's file: `exact`, `different` (written, not exact) or `unwritten`. Those of the
 libraries are there too, with the object that has them as their unit. `match` and `manifest.py verify` compare the exact ones
 and treat the different ones as known: such a function fails neither. A new function that differs fails both until this is
@@ -52,19 +53,20 @@ def recorded():
     return frozenset(int(row["address"], 16) for row in [*rows(), *rows("data")] if row["status"] == "different")
 
 
-def differing():
+def differing(allowed=()):
     """({functions}, {variables}) by address: the written ones that manifest.py does not accept as exact. Exits when it can't
-    tell."""
+    tell. allowed: other words of its lines that only make a function one that differs."""
     import manifest
     global _instead
     _instead, out = frozenset(), io.StringIO()  # compare every function
     with contextlib.redirect_stdout(out):
         manifest.verify([])
     lines = out.getvalue().splitlines()
-    if other := [line for line in lines if re.match(r"(?:LINT|DUP|LAYOUT|VTABLE|GAP|ROW|LIBRARY) ", line)]:
+    words = [word for word in ("LINT", "DUP", "LAYOUT", "VTABLE", "GAP", "ROW", "LIBRARY") if word not in allowed]
+    if other := [line for line in lines if re.match(rf"(?:{'|'.join(words)}) ", line)]:
         sys.exit("\n".join(other) + "\nresults: fix these first; matching.json is as it was")
     return tuple({int(found[1], 16) for line in lines if (found := re.match(rf"{word}\s+([0-9a-f]{{8}}) ", line))}
-                 for word in ("DIFF", "DATA"))
+                 for word in (f"(?:{'|'.join(('DIFF', *allowed))})", "DATA"))
 
 
 def scores(funcs, wrong=()):
@@ -208,10 +210,11 @@ def covered(address, size, exact):
     return False
 
 
-def main(argv):
+def main(argv, allowed=()):
     global _instead
     if not symbols.kept_file():
-        sys.exit("results: this game has no symbol file; its // STUB: comments say what is not exact")
+        from annotated import uncommented
+        return uncommented.main(argv)
     if argv == ["--check"]:
         if not FILE.is_file():
             sys.exit("results: there is no matching.json: run tools/decomp.py results")
@@ -234,7 +237,7 @@ def main(argv):
     if any(not re.fullmatch(r"0x[0-9a-fA-F]+", arg) for arg in argv):
         sys.exit(__doc__)
     before = {int(row["address"], 16): row["target_size"] for row in [*rows(), *rows("data")] if row["status"] == "exact"}
-    code, wrong = differing()
+    code, wrong = differing(allowed)
     _instead = frozenset(code | wrong)
     progress.marks.cache_clear()
     import manifest

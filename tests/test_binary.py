@@ -520,6 +520,12 @@ class DefinitionTests(unittest.TestCase):
                 with self.assertRaisesRegex(BinaryError, message):
                     self.definitions(raw)
 
+    def test_a_label_behind_the_last_byte_is_no_definition(self):
+        raw = object_data(bytes(4))
+        symptr = struct.unpack_from("<I", raw, 8)[0]
+        struct.pack_into("<8sIhHB", raw, symptr + 2 * 18, b"$L20104", 4, 1, 0, 3)
+        self.assertEqual(self.definitions(raw), [])
+
 
 if __name__ == "__main__":
     unittest.main()
