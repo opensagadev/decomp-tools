@@ -61,7 +61,8 @@ def run(objects, out):
     """Link; what link.exe said. /force makes it write a program despite the gaps."""
     work = match.BUILD / "tmp"
     work.mkdir(parents=True, exist_ok=True)
-    folders = (match.VC8 / "lib", match.WINSDK6 / "Lib", match.DXSDK / "Lib/x86")
+    # Before the Windows SDK: the one of Visual C++ 2003 has older DirectX libraries, without the mark that /safeseh needs.
+    folders = (match.VC8 / "lib", match.DXSDK / "Lib/x86", match.WINSDK6 / "Lib")
     arguments = [*FLAGS, f"/subsystem:{project.game.link_subsystem}", f"/out:{windows(out)}", f"/map:{windows(out.with_suffix('.map'))}",
                  *(f"/libpath:{windows(folder)}" for folder in folders), *map(windows, objects),
                  *(f"{name}.lib" for name in (*SYSTEM, *project.game.link_libraries))]
