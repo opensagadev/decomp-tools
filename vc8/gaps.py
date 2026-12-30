@@ -81,6 +81,7 @@ def stand_ins(same, functions, variables, room=0x10000):
         return count - 1 - len(aux) // 18
 
     # .text: `push NAME; jmp stop` for each function, and stop: `call [OutputDebugStringA]; int 3`
+    symbol("@feat.00", 1, -1, 3)  # it has no exception handlers; one object that doesn't say so costs the program its table of them
     names_at = symbol("$names", 0, 2, 3)
     report = symbol(REPORT, 0, 0, 2)
     code, texts, relocations = bytearray(b"\xff\x15\0\0\0\0\xcc" + b"\xcc" * 9), bytearray(), []

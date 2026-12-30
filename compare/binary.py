@@ -382,7 +382,8 @@ class COFF:
             if (not flags & 0xe0 or flags & 0xa00
                     or section["name"].startswith(".debug")):
                 continue
-            if symbol["storage_class"] == 3 and symbol["name"].startswith("$") and symbol["value"] == section["raw_size"]:
+            if symbol["storage_class"] == 3 and symbol.get("local_name", symbol["name"]).startswith("$") and (
+                    symbol["value"] == section["raw_size"]):
                 continue  # a label behind the last byte, as the C runtime's assembler files have
             if not 0 <= symbol["value"] < section["raw_size"]:
                 raise BinaryError(f"Definition offset is outside its COFF section: {symbol['name']!r}")

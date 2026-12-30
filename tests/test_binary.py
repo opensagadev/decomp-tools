@@ -525,6 +525,10 @@ class DefinitionTests(unittest.TestCase):
         symptr = struct.unpack_from("<I", raw, 8)[0]
         struct.pack_into("<8sIhHB", raw, symptr + 2 * 18, b"$L20104", 4, 1, 0, 3)
         self.assertEqual(self.definitions(raw), [])
+        obj = COFF(self.obj)  # in an archive the name has the member in front
+        label = next(s for s in obj.symbols if s["name"] == "$L20104")
+        label.update(local_name=label["name"], name="libcmt#00276:$L20104")
+        self.assertEqual(obj.defined_symbols(), [])
 
 
 if __name__ == "__main__":

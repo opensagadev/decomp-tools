@@ -32,6 +32,7 @@ class GapsTests(unittest.TestCase):
             made = coff.parse(path)
         found = {s.name: s for s in made.symbols}
         code = made.sections[0]
+        self.assertEqual((found["@feat.00"].value, found["@feat.00"].section_idx, found["@feat.00"].storage_class), (1, -1, 3))
         self.assertEqual([found[name].section_idx for name in (CALLED, "_f", "_a", "_c", "_old", "_new")], [1, 1, 3, 3, 0, 0])
         self.assertEqual(found["_a"].value, found["_same"].value)
         self.assertEqual(found["_b"].value - found["_a"].value, 12)
