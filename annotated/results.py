@@ -110,7 +110,10 @@ def program():
         pe = project.game.program()
         slots, size = pe.directories[12]
         low, high = progress.THUNKS
-        return share.of_exe(pe, [*((address, size) for address, size, _ in unmapped.pe_structures(pe)),
+        # an original whose load configuration was changed later says its handler table by a row
+        table = [(row["address"], row["size"]) for row in symbols.in_use().rows
+                 if row["size"] and row["symbol"] == "___safe_se_handler_table"]
+        return share.of_exe(pe, [*table, *((address, size) for address, size, _ in unmapped.pe_structures(pe)),
                                  (pe.image_base + slots, size), *([(low, high + 5 - low)] if low else ())])
     known = json.loads(FILE.read_text()).get("program") if FILE.is_file() else None
     return known or sys.exit("results: the first run needs the original, for the size of its code and data")

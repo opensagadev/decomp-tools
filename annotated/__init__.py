@@ -26,6 +26,7 @@ address. counting.py does the counting, and the tools here read from it:
     REFERENCE                   may be missing: the folder with the checkouts of saga-pc and saga (reference.py), else ref/
     COMPILER                    may be missing: what the original was built with, a name in vc8/compilers.py, else vc8-sp1
     TOOLCHAIN                   may be missing: the folder with the compiler, from the checkout, else toolchain
+    DXSDK                       may be missing: its DirectX SDK, a part in vc8/toolchain.json, else dxsdk
     METHOD, FOUND_BY, WEAK      {address: how its name was found}, {how: that in words}, and the ways that only hint
 """
 import importlib

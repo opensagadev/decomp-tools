@@ -304,6 +304,26 @@
       }
     }
   },
+  "dxsdk-apr2006": {
+    "name": "DirectX SDK (April 2006)",
+    "package": {
+      "url": "https://archive.org/download/dxsdk_apr2006/dxsdk_apr2006.exe",
+      "sha256": "013157a7fe0ca24bda201bd408357bc1abd363dd3b1fbfa3bfe6764acbe1a729",
+      "layers": [
+        "dxsdk.exe"
+      ]
+    },
+    "trees": {
+      "Include": {
+        "from": "Include",
+        "sha256": "19bd820abdcc656cc83d55d6ba9705466d7fa1ba79640e87aeba95e1baa1e5e1"
+      },
+      "Lib/x86": {
+        "from": "Lib/x86",
+        "sha256": "141b9d6321ad3f57243291a4d9356d40753ca0d639540f323cd84163732d950c"
+      }
+    }
+  },
   "wibo": {
     "name": "wibo 1.3.0",
     "folder": "bin",

@@ -31,7 +31,7 @@ from vc8 import coff, gaps, project
 
 TWICE = re.compile(r"warning LNK4006: ", re.M)
 SYSTEM = ("kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "oleaut32", "uuid", "libcpmt", "libcmt", "winmm")
-FLAGS = ("/nologo", "/machine:x86", "/incremental:no", "/manifest:no", "/opt:noref", "/opt:noicf", "/force")
+FLAGS = ("/nologo", "/machine:x86", "/incremental:no", "/manifest:no", "/force")
 
 
 def windows(path):
@@ -63,7 +63,8 @@ def run(objects, out):
     work.mkdir(parents=True, exist_ok=True)
     # Before the Windows SDK: the one of Visual C++ 2003 has older DirectX libraries, without the mark that /safeseh needs.
     folders = (match.VC8 / "lib", match.DXSDK / "Lib/x86", match.WINSDK6 / "Lib")
-    arguments = [*FLAGS, f"/subsystem:{project.game.link_subsystem}", f"/out:{windows(out)}", f"/map:{windows(out.with_suffix('.map'))}",
+    folds = ("/opt:ref", "/opt:icf") if project.game.link_folds else ("/opt:noref", "/opt:noicf")
+    arguments = [*FLAGS, *folds, f"/subsystem:{project.game.link_subsystem}", f"/out:{windows(out)}", f"/map:{windows(out.with_suffix('.map'))}",
                  *(f"/libpath:{windows(folder)}" for folder in folders), *map(windows, objects),
                  *(f"{name}.lib" for name in (*SYSTEM, *project.game.link_libraries))]
     response = work / f"link-{os.getpid()}.rsp"

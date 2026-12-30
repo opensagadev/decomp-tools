@@ -24,7 +24,7 @@ from mapped import symbols
 # the environment variables that say where a part of the toolchain is, and its folder in a compile_flags.txt
 COMPILER_NAME = getattr(progress, "COMPILER", compilers.DEFAULT)
 COMPILER = compilers.get(COMPILER_NAME)
-KITS = {"WINSDK6": f"toolchain/{COMPILER.sdk}", "VC8": f"toolchain/{COMPILER.folder}", "DXSDK": "toolchain/dxsdk"}
+KITS = {"WINSDK6": f"toolchain/{COMPILER.sdk}", "VC8": f"toolchain/{COMPILER.folder}", "DXSDK": f"toolchain/{getattr(progress, 'DXSDK', 'dxsdk')}"}
 
 PAD = b"\xcc\x90"
 
@@ -173,6 +173,7 @@ class Game(mapped.game.Game):
     first_build = None      # match.VERSION of the build whose addresses src/ has; None: there is no other
     link_libraries = ()     # the libraries `link` adds to the system's, without .lib
     link_imports = ()       # .def files under the checkout, for DLLs whose import library the toolchain lacks
+    link_folds = False      # whether the original was linked with /opt:ref and /opt:icf: without what nothing uses, equal functions once
     link_subsystem = "windows"  # "console" for a program that starts at main
     function_tool = None    # the script whose `row` and `end` a matcher works with
 

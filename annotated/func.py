@@ -50,7 +50,7 @@ def env(exe):
     tools = getattr(progress, "TOOLCHAIN", "toolchain")
     compiler = compilers.get(getattr(progress, "COMPILER", compilers.DEFAULT))
     for name, own in (("EXE", exe), ("VC8", f"{tools}/{compiler.folder}"), ("WINSDK6", f"{tools}/{compiler.sdk}"),
-                      ("DXSDK", f"{tools}/dxsdk")):
+                      ("DXSDK", f"{tools}/{getattr(progress, 'DXSDK', 'dxsdk')}")):
         if not Path(out.get(name) or ROOT / own).exists() and (MAIN / own).exists():
             out[name] = str(MAIN / own)
     if (MAIN / tools / "bin").is_dir():  # wibo, in a game whose make setup installs it

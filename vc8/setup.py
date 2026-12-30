@@ -10,6 +10,7 @@ FOLDER gets one directory per part. A part that is already there and unchanged i
     msvc71-sp1     the same of its service pack 1
     msvc8-runtime  libcmt.lib and libcpmt.lib of the security update KB971090 (needs 7-Zip)
     dxsdk          headers and x86 libraries of the DirectX SDK of August 2007
+    dxsdk-apr2006  the same of April 2006, for a game that imports d3dx9_30.dll (needs 7-Zip)
     wibo           bin/wibo, which runs the compiler on Linux
     objdiff        bin/objdiff-cli, which compares two objects
 
@@ -100,7 +101,7 @@ def from_git(part, staged, work):
 
 
 def from_package(part, staged, work):
-    """Take single files out of a self-extracting update. 7-Zip opens each layer as data; nothing is run."""
+    """Take files and folders out of a self-extracting package. 7-Zip opens each layer as data; nothing is run."""
     seven = shutil.which("7zz") or shutil.which("7z")
     if seven is None:
         raise ValueError("7-Zip is needed for this part (package p7zip-full or 7zip)")
@@ -119,9 +120,14 @@ def from_package(part, staged, work):
         inner = extract(package, layer, work / f"layer{depth}")
         package.unlink()    # the layers are large
         package = inner
-    for name, pin in part["files"].items():
+    for name, pin in part.get("files", {}).items():
         (staged / name).parent.mkdir(parents=True, exist_ok=True)
         extract(package, pin["from"], work / "members").rename(staged / name)
+    if trees := part.get("trees"):
+        run(seven, "x", "-y", "-bd", f"-o{work / 'trees'}", "--", package, *(pin["from"] for pin in trees.values()))
+        for name, pin in trees.items():
+            (staged / name).parent.mkdir(parents=True, exist_ok=True)
+            (work / "trees" / pin["from"]).rename(staged / name)
 
 
 def from_url(part, staged, _):
