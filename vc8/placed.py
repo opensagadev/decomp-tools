@@ -102,6 +102,9 @@ class Piece:
         for at, symbol, relative, addend in self.relocations:
             if symbol.section_idx > 0 and symbol.section_idx == self.symbol.section_idx:
                 target = self.address + symbol.value - self.symbol.value
+                if self.symbol.type != coff.FUNCTION:  # the original can have more room between two variables of a file
+                    with contextlib.suppress(LookupError):
+                        target = find(self.unit, symbol)
             else:
                 target = self.elsewhere(find, symbol)
             struct.pack_into("<I", out, at, (target + addend - (self.address + at + 4 if relative else 0)) & 0xffffffff)

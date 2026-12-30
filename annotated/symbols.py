@@ -583,7 +583,7 @@ def main(argv):
     count = {kind: sum(k == kind for k, _ in found) for kind in ("two names", "two addresses", "overlap")}
     print(f"{shown}: {len(rows)} rows")
     print(f"{count['two names']} addresses with two names, {count['two addresses']} names with two addresses, "
-          f"{count['overlap']} variables that run into the next one (symbols --problems)")
+          f"{count['overlap']} rows that run into the next one (symbols --problems)")
     if kept_file():
         say_lost(lost)
         return min(len(lost), 125)
