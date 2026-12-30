@@ -92,7 +92,7 @@ Each runs as `python3 tools/decomp.py TOOL` in a game. `--help` says more.
 |---|---|
 | `link` | links a program that starts, with a stand-in for everything still missing |
 | `linkorder`, `linkstat`, `unitmap` | our objects in the original's order; how much of the program the source makes; how much of each original file is in the right file of ours |
-| `results` | writes `matching.json`, the README numbers and the badges. Refuses when an exact function is lost. In a game that has its addresses in comments it needs the original |
+| `results` | writes `matching.json`, the README numbers and the badges. Refuses when an exact function is lost |
 | `selfcheck` | whether this version of decomp-tools works in this game, without the original |
 
 **Keep the source clean**

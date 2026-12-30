@@ -5,8 +5,8 @@
     results 0xADDRESS...       the same, and these may stop being exact
     results --check             fail when it does not fit the symbol file and the lists in the repository (needs no compiler)
 
-A game that has its addresses in comments gets the same file from a copy without them (annotated/uncommented.py): that needs the
-original, and has no --check. One line per function, and one per variable
+A game that is judged by a manifest.tsv gets the same file by annotated/unhashed.py: that needs the original, and has no --check.
+One line per function, and one per variable
 or literal that has bytes in the original's file: `exact`, `different` (written, not exact) or `unwritten`. Those of the
 libraries are there too, with the object that has them as their unit. `match` and `manifest.py verify` compare the exact ones
 and treat the different ones as known: such a function fails neither. A new function that differs fails both until this is
@@ -48,9 +48,14 @@ def unfinished():
     return recorded() if _instead is None else _instead
 
 
+def hashed():
+    """Whether the game is judged by retail-hashes.csv, not by the older manifest.tsv, which accepts no different function."""
+    return not str(getattr(progress, "MANIFEST", "")).endswith(".tsv")
+
+
 @lru_cache(maxsize=1)
 def recorded():
-    return frozenset(int(row["address"], 16) for row in [*rows(), *rows("data")] if row["status"] == "different")
+    return frozenset() if not hashed() else frozenset(int(row["address"], 16) for row in [*rows(), *rows("data")] if row["status"] == "different")
 
 
 def differing(allowed=()):
@@ -213,8 +218,10 @@ def covered(address, size, exact):
 def main(argv, allowed=()):
     global _instead
     if not symbols.kept_file():
-        from annotated import uncommented
-        return uncommented.main(argv)
+        sys.exit("results: this game has no symbol file; its // STUB: comments say what is not exact")
+    if not hashed():
+        from annotated import unhashed
+        return unhashed.main(argv)
     if argv == ["--check"]:
         if not FILE.is_file():
             sys.exit("results: there is no matching.json: run tools/decomp.py results")

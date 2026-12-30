@@ -225,9 +225,10 @@ def row_of(address, symbol, size, unit, ctype=""):
     return {"address": address, "symbol": symbol, "size": size or None, "ctype": ctype, "unit": unit or ""}
 
 
-def updated(rows, drop=False):
+def updated(rows, drop=False, second=None):
     """(rows, places, unclear, lost, notes): the rows of a symbol file as src/ is now, without any comment. lost: the rows
-    kept for a function that src/ no longer has, each with the new names it could have. notes: what was changed, in words."""
+    kept for a function that src/ no longer has, each with the new names it could have. notes: what was changed, in words.
+    second: takes {name: address} of the names that get no row because the address has one already."""
     from annotated import libraries as members
     from annotated.counting import in_game
     from mapped.symbols import library_of
@@ -313,6 +314,8 @@ def updated(rows, drop=False):
     # what is left has no matched code that refers to it: by the name, the code and the place in the file
     notes += [f"{a:#010x} is {', '.join(sorted(at_address[a]))}, but src/ calls it {key} too: no row for that"
               for key, a in sorted(odd.items(), key=lambda i: i[1])]
+    if second is not None:
+        second.update(odd)
     every, lines = fitting(gone, {key: found[0] for key, found in defined.items() if key not in where}, orig), {}
     while True:
         unit_at = {address: unit_of_row(r) for address, r in gone.items()}
