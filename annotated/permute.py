@@ -314,7 +314,9 @@ PAIRS = 600  # two sites at once: the most variants tried in one round
 
 def shiftable(src, addr, name, symbol):
     """The last line that differs from the original and holds a pair c2 ordered by entry or symbol
-    numbers, or 0: code after it cannot change those numbers."""
+    numbers, or 0: code after it cannot change those numbers. Every line for a compiler that c2trace.py cannot trace."""
+    if project.game.built_with != c2trace.TRACED:
+        return sys.maxsize
     function = project.Function(src, addr, symbol, name)
     events, listing = c2trace.trace("operands", function)
     base = c2trace.function_base(listing, symbol, name.split("::")[-1], src.read_text(errors="replace"))
