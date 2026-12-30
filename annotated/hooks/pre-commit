@@ -44,12 +44,15 @@ VC8=${VC8:-$chain/msvc8}
 if [ -n "$code" ] && [ -f "$VC8/bin/cl.exe" ]; then
   printf '%s\n' $code | grep -qE '\.h$' && srcs=""     # header changed: check every TU
   mkdir -p build
-  if ! NO_COLOR=1 tools/match.py $srcs > build/pre-commit-match.log 2>&1; then
+  rm -f build/pre-commit-match.log
+  if ! python3 -c 'import sys; sys.path[:0] = ["tools", "tools/decomp-tools"]; import progress; sys.exit(not progress.EXE.is_file())'; then
+    echo "pre-commit: no original in orig/: only what CI checks is checked" >&2
+  elif ! NO_COLOR=1 tools/match.py $srcs > build/pre-commit-match.log 2>&1; then
     grep -E '^(DIFF|MISS|  wrong target|  original is)' build/pre-commit-match.log || tail -20 build/pre-commit-match.log
     echo "pre-commit: functions above no longer match; fix them or $unfinished" >&2
     exit 1
   fi
-  echo "pre-commit: $(tail -1 build/pre-commit-match.log)"
+  if [ -f build/pre-commit-match.log ]; then echo "pre-commit: $(tail -1 build/pre-commit-match.log)"; fi
   # same judge as CI, so a commit that passes here passes there
   if ! NO_COLOR=1 tools/manifest.py verify -s $srcs > build/pre-commit-manifest.log 2>&1; then
     grep -E '^(DIFF|DATA|LINT|DUP)' build/pre-commit-manifest.log || tail -20 build/pre-commit-manifest.log
