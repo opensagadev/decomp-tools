@@ -139,8 +139,7 @@ class AnnotatedTests(unittest.TestCase):
     def test_a_hashed_function_accepts_only_its_own_code(self):
         reloccheck = sys.modules["reloccheck"]
         reloccheck.Exe, reloccheck.ILT_LO, reloccheck.ILT_HI = object, 0, 0
-        with patch.dict(sys.modules, {"annotated.relocations": types.SimpleNamespace(digest8=None)}):
-            from annotated import hashes
+        from annotated import hashes
         code = bytes.fromhex("a100005000" "83c005" "e8f3ff0f00" "c3")  # mov eax,[500000h]; add eax,5; call 501000h; ret
         entry = hashes.entry(code, hashes.decode(code, 0x401000), 0x401000, (0x400000, 0x600000))
         self.assertEqual(entry[1:], ({9: 0x501000}, {1: 0x500000}))
@@ -153,12 +152,11 @@ class AnnotatedTests(unittest.TestCase):
 
     def test_branches_no_build_takes_are_found(self):
         sys.modules["reloccheck"].match = sys.modules["match"]
-        sys.modules["manifest"].SWITCH, sys.modules["manifest"].PRAGMAS = "OTHER_BUILD", set()
+        sys.modules["manifest"].OTHER_BUILDS, sys.modules["manifest"].PRAGMAS = {"OTHER_BUILD"}, set()
         from annotated import surface
         guarded = "#ifndef A_H\n#define A_H\n#ifdef OTHER_BUILD\nint a;\n#else\nint b;\n#endif\n#endif"
         self.assertEqual(surface.branches(guarded, True), [])
         self.assertEqual([found[2] for found in surface.branches("int a;\n#if 0\nint b;\n#endif", True)], ["if 0"])
-        self.assertIn("only the build defines", surface.pragma("#define OTHER_BUILD"))
         self.assertIn("push_macro", surface.pragma('#pragma push_macro("a")'))
 
     def test_only_a_pinned_license_is_let_in_beside_the_source(self):

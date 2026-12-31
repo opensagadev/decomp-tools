@@ -213,27 +213,15 @@ class TU:
         return _MANGLED.get(key, look)
 
 
-def digest8(b):
-    """What consts.tsv publishes of a float constant or string: 64 bits of sha256."""
-    return hashlib.sha256(bytes(b)).hexdigest()[:16]
-
-
 def demangle_all(tus):
     """One llvm-undname run for every object instead of one per object."""
     match.demangle({s.name for tu in tus for s in tu.obj.symbols})
 
 
 class Image:
-    """The original as it is loaded: bytes by address, zero past a section's raw data.
-    Addresses are those src/ is annotated with. When this exe is another build of the
-    game, open_exe() gives a view of it: `real`, the pefile.PE itself, placed(address)
-    where an annotated address is in it, or None, annotated(address) the way back, and
-    built(bytes) what a constant of ours is in that build."""
+    """The original as it is loaded: bytes by address, zero past a section's raw data."""
 
     def __init__(self, pe):
-        self.placed = self.annotated = self.built = lambda va: va
-        if view := getattr(pe, "real", None):
-            self.placed, self.annotated, self.built, pe = pe.placed, pe.annotated, pe.built, view
         self.pe, self.base = pe, pe.OPTIONAL_HEADER.ImageBase
         self.sections = {}  # name -> (va, virtual size, raw size, raw bytes)
         for s in pe.sections:
@@ -251,11 +239,10 @@ class Image:
 
     def pointer(self, content, off):
         """The address the pointer at content[off:off + 4], read here, holds."""
-        return self.annotated(struct.unpack_from("<I", content, off)[0])
+        return struct.unpack_from("<I", content, off)[0]
 
     def read(self, va, n):
-        va = self.placed(va)
-        name = None if va is None else self.section_of(va)
+        name = self.section_of(va)
         if name is None:
             return b""
         start, size, _, raw = self.sections[name]
@@ -267,13 +254,8 @@ class Image:
 class Exe:
     """The original's operands, from the exe."""
 
-    unread = "run past the original's section"
-    partial = False  # Recorded's may lack what was written since
-
-    def original(self, va, size, ours, slots):
-        """The original's `size` bytes at va, or None. ours and slots (the
-        offsets of our relocations in them) are what tools/manifest.py's
-        Recorded needs to know them by their hash."""
+    def original(self, va, size):
+        """The original's `size` bytes at va, or None."""
         b = self.image.read(va, size)
         return bytearray(b) if len(b) == size else None
 
@@ -315,8 +297,7 @@ class Exe:
 
     def section(self, va):
         """The section of the original that has va, or None."""
-        va = self.image.placed(va)
-        return None if va is None else self.image.section_of(va)
+        return self.image.section_of(va)
 
     def in_code(self, va):
         return self.section(va) == ".text"
@@ -342,7 +323,7 @@ class Exe:
             if len(locator) == 16 and locator[:8] == bytes(8):  # signature, offset in the object
                 name = read(struct.unpack_from("<I", locator, 12)[0] + 8, 512).split(b"\0")[0]
                 if name.startswith(b".?A"):
-                    out[name.decode(errors="replace")].append(self.image.annotated(start + off + 4))
+                    out[name.decode(errors="replace")].append(start + off + 4)
         return out
 
     def pointer_at(self, va):
@@ -359,7 +340,6 @@ class Exe:
 
     def holds(self, va, want, tag):
         """None if the original's bytes at va are want, else what is there."""
-        want = self.image.built(want)
         have = self.image.read(va, len(want))
         return None if have == want else f"holds {have[:40].hex() if tag in '48' else repr(have[:40])}"
 
@@ -428,10 +408,6 @@ class Checker:
         self.values = {}     # (object, symbol, address) -> value()
         self.external = {}   # name -> [(TU, symbol)] that define it
         self.variables = set()  # (name, address) of those compared
-        self.files = {}  # an address the original must have a __FILE__ at -> where src/ says so
-        # (symbol, address) no annotation settles -> where src/ says so (the
-        # exe can't tell either: tools/manifest.py pins them)
-        self.loose = {}
         self.compared = set()   # (object, symbol name) whose initial value was
 
     @cached_property
@@ -495,12 +471,9 @@ class Checker:
         self.variables.add((sym.name, va))
         self.compared.add((tu.path, sym.name))
         relocs = [r for r in relocs if 0 <= r.address - start <= size - 4 and r.type == coff.DIR32]
-        theirs = self.orig.original(va, size, ours, [r.address - start for r in relocs])
-        if theirs is None and self.orig.partial and (va, size) not in self.orig.vars:
-            self.stats["unverified"] += 1
-            return [], []
+        theirs = self.orig.original(va, size)
         if theirs is None:
-            return [f"{name} {where}: {size} B at {va:#x} {self.orig.unread}"], []
+            return [f"{name} {where}: {size} B at {va:#x} run past the original's section"], []
         bad, more = [], []
         for r in relocs:
             off = r.address - start
@@ -513,7 +486,6 @@ class Checker:
                 if str(match.ROOT).encode() in want.replace(b"\\", b"/"):
                     if not source_path(want):
                         bad.append(f"{name}+{off:#x} {where}: {want[:60]!r} is a path under the repo that no file has")
-                    self.files.setdefault(got, (tu, va, name, None))
                     continue
                 if why := self.orig.holds(got, want, "w" if to.name.startswith("??_C@_1") else "s"):
                     bad.append(f"{name}+{off:#x} {where}: ours points at {want[:40]!r}, original at "
@@ -690,8 +662,6 @@ class Checker:
                 sec = tu.secs[table.section_idx - 1]
                 if not bases:
                     unplaced.add(raw)
-                    holds = " ".join(r.symbol.name for r in sec.relocations)
-                    self.loose.setdefault((f"{raw} {holds}", 0), (tu, 0, tu.dem.get(raw, raw), 0))
                     continue
                 for r in sec.relocations:
                     slot = r.address - table.value
@@ -707,18 +677,15 @@ class Checker:
                             continue
                         said.add((va, slot, to.name))
                         if got is None:
-                            if want and not self.orig.partial:
+                            if want:
                                 d = tu.dem.get(raw, raw)
                                 bad.append((tu, va, d, None, f"slot {slot // 4} of {d} at {va:#x}: no pointer of the "
                                             "original's is known there (make refresh)"))
-                            else:
-                                self.loose.setdefault((to.name, 0), (tu, va, tu.dem.get(raw, raw), slot))
                             continue
                         got = self.orig.thunk(got)
                         self.stats["slots"] += 1
                         if not want:
                             self.stats["slots unnamed"] += 1
-                            self.loose.setdefault((to.name, got), (tu, va, tu.dem.get(raw, raw), slot))
                         elif got not in want:
                             d = tu.dem.get(raw, raw)
                             theirs = ", ".join(sorted(n for n, a in self.by_name.items() if got in a)) or "nothing annotated"
@@ -840,7 +807,6 @@ class Checker:
                     self.stats["file"] += 1
                     if not source_path(want):
                         bad.append((off, f"string {want[:60]!r}: a path under the repo that no file has"))
-                    self.files.setdefault(target, (tu, addr, name, off))
                     continue
                 self.stats["string"] += 1
                 why = orig.holds(target, want, "w" if raw.startswith("??_C@_1") else "s")
@@ -857,8 +823,6 @@ class Checker:
                     bad.append((off, wrong))
                     continue
                 if len(a) != 1:
-                    if not raw.startswith("__imp_"):  # misfit() knows those by name
-                        self.loose.setdefault((raw, base), (tu, addr, name, off))
                     kind = "ambiguous" if a else "unverified"
                     self.stats[kind] += 1
                     if verbose:

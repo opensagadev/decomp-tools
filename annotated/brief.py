@@ -7,8 +7,9 @@
         --played        only those a session of the game on our code reached (play/logs/), unnamed ones too, with
                         the level
 
-Reads tracked files only, no exe: src/ and the names through the game's tools/progress.py, the call graph in
-manifest.tsv (relocation targets), saga-pc's matching.json, saga's source and the note on the function.
+Reads src/ and the names through the game's tools/progress.py, the call graph in
+build/manifest.tsv (relocation targets, written from the exe when it is missing), saga-pc's matching.json, saga's source
+and the note on the function.
 
 "Ready" is a heuristic: every function it calls is already matched, so their prototypes exist in src/. It says
 nothing about struct layouts nobody has worked out yet.
@@ -210,7 +211,7 @@ def brief(w, a):
 def reached():
     """{addr: level it was first called in}, from the logs in play/logs/ (PLAY=)."""
     out = {}
-    plays = [Path(os.environ["PLAY"])] if os.environ.get("PLAY") else [ROOT / "play", ROOT / "play/gog"]
+    plays = [Path(os.environ["PLAY"])] if os.environ.get("PLAY") else [ROOT / "play"]
     for log in sorted(log for play in plays for log in (play / "logs").glob("*.log")):
         level = "startup"
         for line in log.read_text(errors="replace").splitlines():

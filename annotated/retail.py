@@ -100,8 +100,6 @@ class Original(reloccheck.Exe):
 class Judge:
     """What the published hashes say of our functions and variables."""
 
-    partial = False
-
     def __init__(self, path):
         self.hashes, self.lengths = recorded.load(path), recorded.lengths(path)
         rows = symbols.in_use().rows

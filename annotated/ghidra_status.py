@@ -119,7 +119,7 @@ def main(argv):
     rows, runs = text(img, home)
 
     runs.append((img.base, img.base + img.pe.OPTIONAL_HEADER.SizeOfHeaders, "linker", "PE headers"))
-    areas = linkstat.areas(reloccheck.Image(pefile.PE(str(match.EXE))), 0, img.placed)  # with its resources
+    areas = linkstat.areas(reloccheck.Image(pefile.PE(str(match.EXE))), 0)  # with its resources
     first = min(s for section, _, _, spans in areas if section == ".rsrc" for s, _ in spans)
     runs.append((img.sections[".rsrc"][0], first, "linker", "resource directory"))
     for section, area, _, spans in areas:

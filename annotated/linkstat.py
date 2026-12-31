@@ -4,8 +4,7 @@
 
 Writes link.tsv (what tools/progress.py counts for the whole exe), data.tsv (every global whose address in the
 original is known) and exe-map.tsv (where each run of bytes of the file is, what it holds and whether our objects
-produce it: the site's map). Of a build other than the game's first_build it writes link-BUILD.tsv: src/ compiled for
-that build against its exe, at its addresses, with the areas cut by that file's own sections; no "sym" rows.
+produce it: the site's map).
 
 The file is cut into areas: PE headers, the parts of .text, .rdata and .data by what they hold, .idata, .shr, CONST, the
 resources by type and the linker's padding. An area's "done" bytes are those our objects produce identically at the
@@ -27,7 +26,7 @@ import pefile
 import progress
 from annotated.symbols import kept_file
 import reloccheck
-from vc8 import coff, project
+from vc8 import coff
 
 SYMBOLS = progress.SYMBOLS
 EXTERNAL = 2  # IMAGE_SYM_CLASS_EXTERNAL
@@ -80,21 +79,19 @@ def by_content(img, name, known):
     return areas
 
 
-def areas(img, game_bytes, at):
+def areas(img, game_bytes):
     """[(section, area, size, [(va, va end)])] covering the whole file, in file
-    order; .bss, which takes no room in the file, is last. at gives the exe's
-    address for the one src/ has."""
+    order; .bss, which takes no room in the file, is last."""
     pe, out = img.pe, []
     out.append(("headers", "headers", pe.OPTIONAL_HEADER.SizeOfHeaders, []))
 
     start, size, rsize, _ = img.sections[".text"]
     thunks = reloccheck.ILT_HI - reloccheck.ILT_LO + 1  # and the int3 before them
-    # between the game's two runs and after them (the last byte of the second is
-    # translated: its end may be in no run of the table of a second build)
-    libs = at(progress.GAME[1][0]) - at(progress.GAME[0][1]) + start + size - (at(progress.GAME[1][1] - 1) + 1)
+    # between the game's two runs and after them
+    libs = progress.GAME[1][0] - progress.GAME[0][1] + start + size - progress.GAME[1][1]
     out.append((".text", "game", game_bytes, []))
-    out.append((".text", "libraries", libs, [[at(progress.GAME[0][1]), at(progress.GAME[1][0])],
-                                             [at(progress.GAME[1][1] - 1) + 1, start + size]]))
+    out.append((".text", "libraries", libs, [[progress.GAME[0][1], progress.GAME[1][0]],
+                                             [progress.GAME[1][1], start + size]]))
     out.append((".text", "thunks", thunks, [[reloccheck.ILT_LO, reloccheck.ILT_LO + thunks]]))
     out.append((".text", "padding", rsize - game_bytes - libs - thunks, []))
 
@@ -198,14 +195,14 @@ class Data:
                 return None
             sym, addend = r.symbol, struct.unpack_from("<i", sec.content, r.address)[0]
             if r.type == coff.REL32:
-                target = self.img.annotated((struct.unpack("<I", got)[0] + self.img.placed(base + off) + 4) & 0xffffffff)
+                target = (struct.unpack("<I", got)[0] + base + off + 4) & 0xffffffff
             else:
                 target = self.img.pointer(got, 0)
             target = (self.orig.thunk(target) - addend) & 0xffffffff
             if sym.section_idx > 0 and (sym.type != 32 or sym.name.startswith("__ehhandler$")):
                 if sym.name.startswith(("??_C@", "$SG")):
                     # the pointer is right; the string's own bytes are judged by walk()
-                    want = self.img.built(reloccheck.literal(o.tu.secs, sym, addend))
+                    want = reloccheck.literal(o.tu.secs, sym, addend)
                     if self.img.read((target + addend) & 0xffffffff, len(want)) != want:
                         return None
                 followed.append((sym, target))
@@ -228,15 +225,14 @@ class Data:
         while self.todo:
             o, sym, va = self.todo.pop()
             size = o.extent(sym)
-            at = self.img.placed(va)
-            section = None if at is None else self.img.section_of(at)
+            section = self.img.section_of(va)
             if size <= 0 or section is None:
                 continue
             if not sym.name.startswith((".", "$", "__ehhandler$", *LITERAL)) and section != ".text":
                 self.defined[(sym.name, va)] = (size, o.tu.src)
             if sym.section_idx == 0:
                 if not any(self.img.read(va, size)):
-                    self.done.append((at, at + size))
+                    self.done.append((va, va + size))
                 continue
             sec = o.tu.secs[sym.section_idx - 1]
             ours = bytearray(sec.content[sym.value:sym.value + size])
@@ -254,7 +250,7 @@ class Data:
             followed = self.refer(o, va, size, sec, sym.value)
             if followed is None:
                 continue
-            self.done.append((at, at + size))
+            self.done.append((va, va + size))
             self.follow(followed, o)
 
     def run(self, objs):
@@ -429,24 +425,17 @@ def main(argv):
         sys.exit(__doc__)
     objs, ck, data = walk()
     img, done = reloccheck.Image(pefile.PE(str(match.EXE))), merged(data.done)
-    main_build = project.game.first_build in (None, match.VERSION)
 
     funcs, lib, _, state = progress.load()
     game_bytes = progress.summary(funcs, lib, state)[0]
-    match.corrected(differ := {})  # the functions a second build has longer or shorter
-    game_bytes += sum(n - funcs[a][0] for a, n in differ.items() if a in funcs and a not in lib)
     rows = ["# how far src/ is from linking into the whole original file (tools/decomp.py linkstat, make refresh)",
             "# bytes\tsection\tarea\tsize\tdone  (done: bytes our objects produce at the original's address)"]
     total = 0
-    parts = areas(img, game_bytes, data.img.placed)
+    parts = areas(img, game_bytes)
     for section, area, size, spans in parts:
         n = overlap(spans, done)
         total += n if section != ".bss" else 0
         rows.append(f"bytes\t{section}\t{area}\t{size}\t{n}")
-    if not main_build:
-        (SYMBOLS / f"link-{match.VERSION}.tsv").write_text("\n".join(rows) + "\n")
-        print(f"linkstat: {total:,} bytes of data produced in the {match.VERSION} exe")
-        return
     rows.append("# sym\tkind\tstatus\tcount  (symbols our objects refer to)")
     counts = symbols(objs, ck, data)
     rows += [f"sym\t{k}\t{s}\t{n}" for (k, s), n in sorted(counts.items())]

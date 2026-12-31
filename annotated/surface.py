@@ -89,15 +89,13 @@ def pragma(line):
         return f"#pragma {name} isn't allowed in src/ (allowed: {', '.join(sorted(PRAGMAS | manifest.PRAGMAS))})"
     if word in ("import", "using"):
         return f"#{word} isn't allowed in src/"
-    if manifest.SWITCH and word in ("define", "undef") and re.match(rf"{manifest.SWITCH}\b", rest):
-        return f"only the build defines {manifest.SWITCH}"
     return None
 
 
 def branches(text, cpp):
     """[(line number, digest, directive)] of the conditional branches of text
-    (comments gone) that are neither an include guard, one side of a
-    manifest.SWITCH nor what C++ (in a header or .c file: or C) sees under __cplusplus.
+    (comments gone) that are neither an include guard nor
+    what C++ (in a header or .c file: or C) sees under __cplusplus.
     cpp: the file is only ever compiled as C++."""
     groups, stack, directives = [], [], []  # a group: [[line number, directive, [body lines]]]
     for n, line in enumerate(text.split("\n"), 1):
@@ -119,14 +117,12 @@ def branches(text, cpp):
             opened = stack
         for group in opened:  # an inner conditional is part of the outer body
             group[-1][2].append(line.strip())
-    lines, switch = text.split("\n"), manifest.SWITCH
+    lines = text.split("\n")
     out = []
     for group in groups:
         first_line, head, body = group[0]
         closed = group[-1][1] == "endif"
         parts = group[:-1] if closed else group
-        if switch and re.fullmatch(rf"(?:ifn?def {switch}|if !?defined ?\(? ?{switch} ?\)?)", head) and all(p[1] == "else" for p in parts[1:]):
-            continue
         ours = re.fullmatch(r"ifdef (\w+)", head)
         if ours and ours[1] in getattr(manifest, "OTHER_BUILDS", ()):
             continue

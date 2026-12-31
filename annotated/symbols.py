@@ -142,14 +142,8 @@ def objects():
 
 
 def original():
-    """The original as far as the repository records it."""
-    import manifest
-    import match
-    if getattr(manifest, "HASHES", None):
-        from annotated.retail import Original
-        return Original()
-    from annotated.hashes import Recorded
-    return Recorded(manifest.load(match.VERSION), match.VERSION)
+    from annotated.retail import Original
+    return Original()
 
 
 def named(tu):
@@ -395,8 +389,8 @@ def thunk_hashes():
     """{address: hash} of what the published hashes have 5 bytes of, as a thunk has."""
     import manifest
     from compare import recorded
-    path = getattr(manifest, "HASHES", None)
-    return {address: digest for (address, size), digest in recorded.load(path).items() if size == 5} if path and path.is_file() else {}
+    path = manifest.HASHES
+    return {address: digest for (address, size), digest in recorded.load(path).items() if size == 5} if path.is_file() else {}
 
 
 def fits_between(address, units, home):

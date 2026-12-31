@@ -6,7 +6,6 @@ rest from here with `from annotated.matching import *`, its last import:
     ROOT, SRC, BUILD    the checkout, its source, and the folder for objects
     VC8                 the compiler's folder, whichever compiler it is (COMPILER in tools/progress.py)
     MODULE              the name in `// FUNCTION: MODULE 0x...`
-    VERSION             which build of the game src/ is compiled for, a name of its own
     FUNCTIONS, ENDS     Ghidra's functions (address, size, name) and the manifest's possible ends (address, length, ...)
     COMPLETE            True when every function is written: code that no function matches is then an error
     vc8_bin(src)        the folder of the cl.exe that builds src

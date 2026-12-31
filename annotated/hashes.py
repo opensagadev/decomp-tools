@@ -1,15 +1,11 @@
-"""What a game publishes about its exe so that matches can be checked without it:
-hashes of its functions, constants and variables. Written from the exe
-(generate_manifest, Recording), read back by the check (load, Recorded, check).
-The game's docs/manifest.md says what the files hold and what they prove; its
-tools/manifest.py has the settings (annotated/verifying.py lists them).
+"""The functions of the exe as hashes, with an address for each operand: build/manifest.tsv, for the tools that look for
+a match. Written from the exe (generate_manifest), read back by load and check. What a game publishes and what judges it is
+annotated/retail.py's. The game's tools/manifest.py has the settings (annotated/verifying.py lists them).
 """
 import bisect
 import contextlib
 import hashlib
 import os
-import re
-import struct
 from collections import namedtuple
 from functools import lru_cache
 from pathlib import Path
@@ -20,14 +16,12 @@ import reloccheck
 from capstone import CS_ARCH_X86, CS_MODE_32, Cs
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 
-from annotated.relocations import digest8
 from compare import recorded
 
 if "DERIVED" in os.environ:
-    manifest.MANIFEST, manifest.CONSTS = map(recorded.derived, (manifest.MANIFEST, manifest.CONSTS))
+    manifest.MANIFEST = recorded.derived(manifest.MANIFEST)
 
 PAD = (0xCC, 0x90)
-STRMAX = 0x1000       # longest string or constant run hashed in consts.tsv
 MAXLEN = 0x8000       # longest region considered for a strong start
 MAXLEN_WEAK = 0x2000  # same, for starts only weak signals point at
 
@@ -92,9 +86,8 @@ def layout(insns, addr, n):
     return [i for i in insns if i.off < data_at and i.off + i.size <= n], data_at, tables
 
 
-def operands(code, insns, addr, img, mark=0):
-    """({offset: target} that must be relocations, {offset: value} that may be).
-    mark: a bit that an address may carry (a second build's, manifest.load)."""
+def operands(code, insns, addr, img):
+    """({offset: target} that must be relocations, {offset: value} that may be)."""
     lo, hi = img
     n, end = len(code), addr + len(code)
     body, _, tables = layout(insns, addr, n)
@@ -105,9 +98,9 @@ def operands(code, insns, addr, img, mark=0):
             if i.branch:
                 if i.mnem == "call" or not (addr <= v < end):
                     relocs[so] = v
-            elif lo <= v & ~mark < hi:
+            elif lo <= v < hi:
                 values[so] = v
-        if i.disp and lo <= i.disp[1] & ~mark < hi:
+        if i.disp and lo <= i.disp[1] < hi:
             values[i.disp[0]] = i.disp[1]
     for t in tables:  # jump-table entries: addresses inside the function
         while t + 4 <= n and addr <= (v := int.from_bytes(code[t:t + 4], "little")) < end:
@@ -261,9 +254,9 @@ def ends(region, insns, addr, starts_set, gbytes, capped):
     return out
 
 
-def entry(code, insns, a, img, mark=0):
+def entry(code, insns, a, img):
     """(hash, relocs, values) of a function of len(code) bytes at a."""
-    r, v = operands(code, insns, a, img, mark)
+    r, v = operands(code, insns, a, img)
     return digest(masked(code, set(r) | set(v))), r, v
 
 
@@ -294,7 +287,6 @@ def generate_manifest():
     cut = sorted(set().union(*(sig[k] for k in CUTS)))
     every = set().union(*sig.values())
     rows = found = 0
-    targets = set()  # addresses operands point at, for consts.tsv
     with written(manifest.MANIFEST) as out:
         out.write(header("addr\tlen\thash\trelocs (off:target)\tvalues (off:value)"))
         for a in sorted(every):
@@ -309,44 +301,10 @@ def generate_manifest():
             found += bool(ns)
             for n in ns:
                 e = entry(region[:n], insns, a, img)
-                targets.update(e[2].values())
                 out.write(manifest_row(a, n, e))
                 rows += 1
     print(f"manifest: {rows} entries for {found} of {len(every)} possible function starts -> {manifest.MANIFEST.relative_to(match.ROOT)}")
-    consts = constants(pe, base, targets)
-    with written(manifest.CONSTS) as out:
-        out.write(header("addr\tkind\thash"))
-        out.writelines(f"{a:x}\t{kind}\t{h}\n" for (a, kind), h in consts.items())
-    print(f"manifest: {len(consts)} constants -> {manifest.CONSTS.relative_to(match.ROOT)}")
     known_starts.cache_clear()
-
-
-def constants(pe, base, targets):
-    """{(address, kind): hash} of what read-only data operands point at, for reloccheck's float
-    constants and string literals: the bytes themselves stay out of the repo.
-    One line per (address, kind): 4/8 = that many bytes (float, double),
-    s/w = a NUL-terminated (narrow/wide) string, terminator included."""
-    secs = [(base + s.VirtualAddress, base + s.VirtualAddress + s.Misc_VirtualSize) for s in pe.sections
-            if s.Name.rstrip(b"\0") in (b".rdata", b"CONST")]
-    real = getattr(pe, "placed", lambda va: va)  # where a target is in pe's sections (a second build's View has its own)
-    out = {}
-    for a in sorted(targets):
-        at = real(a)
-        hi = next((hi for lo, hi in secs if at is not None and lo <= at < hi), None)
-        if hi is None:
-            continue
-        data = pe.get_data(a - base, min(hi - at, STRMAX))
-        want = {"4": data[:4], "8": data[:8]}
-        if (k := data.find(b"\0")) >= 0:
-            want["s"] = data[:k + 1]
-        for k in range(0, len(data) - 1, 2):
-            if data[k:k + 2] == b"\0\0":
-                want["w"] = data[:k + 2]
-                break
-        for kind, b in want.items():
-            if len(b) >= (int(kind) if kind.isdigit() else 1):
-                out[a, kind] = digest8(b)
-    return out
 
 
 # --- verify ----------------------------------------------------------------------
@@ -362,39 +320,25 @@ def rows(path):
 
 
 def functions():
-    """The rows of MANIFEST. A game that publishes retail-hashes.csv (annotated/retail.py) has that file only in build/:
-    it is written from the exe when it is missing or older than what it comes from."""
-    if getattr(manifest, "HASHES", None):
-        made = manifest.MANIFEST.stat().st_mtime if manifest.MANIFEST.exists() and manifest.CONSTS.exists() else 0
-        if any(path.exists() and path.stat().st_mtime > made for path in (match.FUNCTIONS, manifest.STARTS, match.EXE, Path(__file__))):
-            manifest.MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-            generate_manifest()
+    """The rows of MANIFEST. It is written from the exe when it is missing or older than what it comes from."""
+    made = manifest.MANIFEST.stat().st_mtime if manifest.MANIFEST.exists() else 0
+    if any(path.exists() and path.stat().st_mtime > made for path in (match.FUNCTIONS, manifest.STARTS, match.EXE, Path(__file__))):
+        manifest.MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+        generate_manifest()
     return rows(manifest.MANIFEST)
 
 
-def load(version=None):
-    """{address: {length: (hash, relocs, values)}}. version: which of
-    manifest.DATA's builds; a game with a second one brings its own load."""
+def load():
+    """{address: {length: (hash, relocs, values)}}"""
     man = {}
     for a, n, h, r, v in functions():
         man.setdefault(int(a, 16), {})[int(n)] = (h, parse_pairs(r), parse_pairs(v))
     return man
 
 
-def read_consts(version=None):
-    return {(int(a, 16), kind): h for a, kind, h in rows(manifest.CONSTS)}
-
-
-def built(version):
-    """What turns a string of that build into the one our source has."""
-    return lambda s: s
-
-
 @lru_cache(None)
 def known_starts():
-    if path := getattr(manifest, "HASHES", None):
-        return frozenset(recorded.lengths(path))
-    return frozenset(manifest.load())
+    return frozenset(recorded.lengths(manifest.HASHES))
 
 
 def holes(placed):
@@ -420,158 +364,6 @@ def within(ranges, lo, hi):
     """Whether one of the sorted, disjoint ranges has all of [lo, hi)."""
     k = bisect.bisect_right(ranges, (lo, float("inf"))) - 1
     return k >= 0 and hi <= ranges[k][1]
-
-
-class Recorded:
-    """The original as manifest.py generate recorded it (reloccheck.Exe's
-    counterpart for runs without the exe)."""
-
-    unread = "don't match what recorded.tsv records (a new or resized variable needs `make refresh`)"
-
-    def __init__(self, man, version):
-        self.man = man
-        self.partial = not match.COMPLETE  # code written since the last generate isn't in it
-        # the incremental-link thunks (5-byte jmp rel32): a row there may run on
-        # over several of them, each recorded as a call/jump target at off+1
-        self.text_end = max(man)  # the last function start: data lies after it
-        self.thunks = {a + o - 1: t for a, es in man.items() if reloccheck.ILT_LO <= a < reloccheck.ILT_HI
-                       for _, r, _ in es.values() for o, t in r.items()}
-        self.consts = manifest.read_consts(version)
-        self.built = manifest.built(version)
-        self.zeros, self.padding, self.vars, self.slots, self.imports, self.rtti = [], [], {}, {}, {}, {}
-        self.rdata = (0, 0)
-        for kind, a, *rest in rows(manifest.DATA[version]):
-            if kind == "t":
-                self.rtti.setdefault(a, []).append(int(rest[0], 16))
-                continue
-            a = int(a, 16)
-            if kind == "d":
-                size, h, ptrs = rest
-                self.vars[a, int(size, 16)] = h, parse_pairs(ptrs)
-            elif kind == "p":
-                self.slots[a] = int(rest[0], 16)
-            elif kind == "s":
-                self.consts[a, rest[0]] = rest[1]
-            elif kind == "i":
-                self.imports[a] = rest[0]
-            elif kind == "r":
-                self.rdata = a, int(rest[0], 16)
-            else:
-                {"z": self.zeros, "g": self.padding}[kind].append((a, int(rest[0], 16)))
-        self.zeros.sort()
-        self.padding.sort()
-
-    def original(self, va, size, ours, slots):
-        """The original's bytes at va if they can be told: zeros where it has
-        only zeros, else ours with its pointers put in, if that hashes right."""
-        if within(self.zeros, va, va + size):
-            return bytearray(size)
-        h, ptrs = self.vars.get((va, size), (None, {}))
-        got = bytearray(ours)
-        for o, t in ptrs.items():
-            got[o:o + 4] = struct.pack("<I", t)
-        return got if len(got) == size and digest(got) == h else None
-
-    def pointer(self, content, off):
-        return struct.unpack_from("<I", content, off)[0]
-
-    def pointer_at(self, va):
-        return self.slots.get(va)
-
-    def string_at(self, v):
-        lo, hi = self.rdata
-        return "a string or constant in .rdata" if lo <= v < hi else None
-
-    def gaps(self, placed):
-        return [(lo, hi - lo) for lo, hi in holes(placed) if not within(self.padding, lo, hi)]
-
-    def operand(self, addr, n, off, rel32):
-        e = self.man.get(addr, {}).get(n)
-        return e and e[1].get(off, e[2].get(off))  # a call/jump's target, or an operand's value
-
-    def thunk(self, va):
-        for _ in range(2):
-            va = self.thunks.get(va, va)
-        return va
-
-    def in_code(self, va):
-        return 0x400000 < va <= self.text_end
-
-    def in_data(self, va):
-        return va > self.text_end
-
-    def holds(self, va, want, tag):
-        h = self.consts.get((va, tag))
-        if h is None:
-            return "isn't data the original uses that way"
-        return None if h == digest8(self.built(want)) else "hashes differently"
-
-
-class Recording(reloccheck.Exe):
-    """The exe, noting what a verify asks it that Recorded must answer."""
-
-    def __init__(self, version):
-        super().__init__()
-        self.version = version
-        self.known = manifest.read_consts(version)
-        self.vars, self.slots, self.strings, self.padding = {}, {}, {}, []
-        opt = self.pe.OPTIONAL_HEADER
-        self.span = (opt.ImageBase, opt.ImageBase + opt.SizeOfImage)
-        # .data's runs of zeros, the .bss at its end among them, at the annotations' addresses
-        start, size, _, raw = self.image.sections[".data"]
-        runs = [(start + m.start(), start + m.end()) for m in re.finditer(rb"\0{16,}", raw)]
-        if runs and runs[-1][1] == start + len(raw):
-            runs[-1] = runs[-1][0], start + size
-        else:
-            runs.append((start + len(raw), start + size))
-        at = self.image.annotated
-        self.zeros = sorted((at(a), at(a) + b - a) for a, b in runs if at(b - 1) - at(a) == b - 1 - a)
-
-    def original(self, va, size, ours, slots):
-        got = super().original(va, size, ours, slots)
-        if got is not None and not within(self.zeros, va, va + size):
-            _, ptrs = self.vars.setdefault((va, size), (bytes(got), {}))
-            lo, hi = self.span
-            ptrs.update({o: self.pointer(got, o) for o in slots
-                         if not (v := struct.unpack_from("<I", got, o)[0]) or lo <= v < hi})
-        return got
-
-    def pointer_at(self, va):
-        got = super().pointer_at(va)
-        if got is not None:
-            self.slots[va] = got
-        return got
-
-    def holds(self, va, want, tag):
-        why = super().holds(va, want, tag)
-        if why is None and tag in "sw" and (va, tag) not in self.known:
-            self.strings[va, tag] = digest8(self.image.built(want))
-        return why
-
-    def gaps(self, placed):
-        out = match.uncovered(self.pe, self.base, placed, match.orig_sizes())
-        self.padding = [(lo, hi) for lo, hi in holes(placed) if not any(a < hi and lo < a + n for a, n in out)]
-        return out
-
-    def write(self):
-        start, size, _, _ = self.image.sections[".rdata"]
-        out = [f"r\t{start:x}\t{start + size:x}\n"]
-        out += [f"z\t{a:x}\t{b:x}\n" for a, b in self.zeros]
-        out += [f"g\t{a:x}\t{b:x}\n" for a, b in self.padding]
-        out += [f"i\t{a:x}\t{name}\n" for a, name in sorted(self.imports.items())]
-        out += [f"t\t{name}\t{a:x}\n" for name, at in sorted(self.rtti.items()) for a in sorted(at)]
-        out += [f"p\t{a:x}\t{t:x}\n" for a, t in sorted(self.slots.items())]
-        out += [f"s\t{a:x}\t{tag}\t{h}\n" for (a, tag), h in sorted(self.strings.items())]
-        for (va, n), (got, ptrs) in sorted(self.vars.items()):
-            b = bytearray(got)
-            for o, t in ptrs.items():
-                b[o:o + 4] = struct.pack("<I", t)
-            out.append(f"d\t{va:x}\t{n:x}\t{digest(b)}\t" + ",".join(f"{o:x}:{t:x}" for o, t in sorted(ptrs.items())) + "\n")
-        with open(manifest.DATA[self.version], "w") as f:
-            f.write(header("kind\taddr ..."))
-            f.writelines(out)
-        print(f"manifest: {len(self.vars)} variables, {len(self.slots)} vtable slots -> "
-              f"{manifest.DATA[self.version].relative_to(match.ROOT)}")
 
 
 def check(entries, code, relocs):

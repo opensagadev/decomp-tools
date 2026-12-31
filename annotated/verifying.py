@@ -3,10 +3,8 @@
 A game's tools/manifest.py is the command, and says in its docstring how to call it. It sets what is its own and takes
 the rest from here with `from annotated.verifying import *`, its last import:
 
-    HASHES              may be missing: retail-hashes.csv, which then judges alone (annotated/retail.py). In such a game
-                        MANIFEST and CONSTS are files in build/, and DATA names no file
-    MANIFEST, CONSTS    the functions and constants of the exe as hashes (annotated/hashes.py)
-    DATA                {match.VERSION: its recorded.tsv}: one file for each build of the game, the annotations' first
+    HASHES              retail-hashes.csv, which judges alone (annotated/retail.py)
+    MANIFEST            a file in build/: the functions of the exe with what their operands refer to (annotated/hashes.py)
     STARTS              function starts the generator can't find, and false ones (`-address`)
     UNCHECKED           what src/ may compile unchecked, one digest a line (annotated/surface.py)
     ALLOWED             {file: sha256} of third-party code that may have asm and the like, and of its license
@@ -18,10 +16,6 @@ the rest from here with `from annotated.verifying import *`, its last import:
     OTHER_FILES         may be missing: suffixes of files in src/ that the compiler does not read, such as ".rc"
     OTHER_BUILDS        may be missing: the macros that only a build of our own defines, such as a debug build. What
                         stands in their `#ifdef` is not in the original
-    SWITCH              the macro that tells a second build of the game apart, or None
-
-A game with a second build writes its own load, read_consts, built, versions and generate after that import: they are
-only called as manifest.NAME.
 """
 import hashlib
 import os
@@ -38,7 +32,7 @@ import reloccheck
 
 from annotated import libraries, retail, surface, symbols
 from annotated.hashes import *  # noqa: F403
-from annotated.hashes import Recorded, Recording, check, generate_manifest, known_starts
+from annotated.hashes import known_starts
 
 # Source that CI compiles. File names reach a compiler command line, so keep
 # them boring. Hand-written machine code (inline asm, _emit, naked functions,
@@ -263,16 +257,12 @@ def stale_notes(matched):
 defined, differing = {}, {}
 
 
-def verify(argv, orig=None, found=None):
-    """The problems with src/ as match.VERSION's build. orig: a Recording to
-    fill, else what was recorded. found: collects what unchecked.tsv has
+def verify(argv, found=None):
+    """The problems with src/. found: collects what unchecked.tsv has
     to pin instead of refusing what it doesn't."""
     stubs = "-s" in argv
     files = {Path(a).resolve() for a in argv if a.endswith((".c", ".cpp"))}
-    version = match.VERSION
-    judge = orig is None and getattr(manifest, "HASHES", None) and retail.Judge(manifest.HASHES)
-    man = {} if judge else manifest.load(version)
-    orig = judge or orig or Recorded(man, version)
+    judge = retail.Judge(manifest.HASHES)
     pins = surface.pins()
     good = bad = other = stub_good = stub_bad = 0  # bad: functions; other: LINT, DUP, LAYOUT
     fails = []
@@ -340,8 +330,8 @@ def verify(argv, orig=None, found=None):
         ok = []
         for addr, name, is_stub in ann:
             try:
-                (code, relocs), key = match.find(objf, name, match.SIG.get((src, addr)))
-                why = judge.why_not(retail.Piece(tu, symbols.unit_of(src), tu.funcs[key], addr, len(code))) if judge else check(man.get(addr), code, relocs)
+                (code, _), key = match.find(objf, name, match.SIG.get((src, addr)))
+                why = judge.why_not(retail.Piece(tu, symbols.unit_of(src), tu.funcs[key], addr, len(code)))
             except LookupError as e:
                 why = str(e)
             if is_stub:
@@ -372,46 +362,45 @@ def verify(argv, orig=None, found=None):
             other += 1
             fails.append((0, "-", "layout", why))
             print(f"LAYOUT  {why}")
-        ck = reloccheck.Checker([tu for tu, _ in built], orig)
-        if judge:
-            from annotated import results  # it needs this module
-            known_wrong = results.unfinished()
-            defined.clear()
-            differing.clear()
-            for piece in retail.variables([tu for tu, _ in built], judge.rows):
-                defined[piece.address] = False
-                if why := judge.why_not(piece):
-                    differing[piece.address] = piece
-                    if piece.address in known_wrong:
-                        continue
-                    other += 1
-                    rel = piece.tu.src.relative_to(match.ROOT)
-                    fails.append((piece.address, piece.symbol.name, rel, why))
-                    print(f"DATA  {piece.address:08x} {piece.symbol.name}: {why}   [{rel}]")
-                ck.compared.add((piece.tu.path, piece.symbol.name))
-            for item in libraries.items():
-                defined[item.row["address"]] = item.function
-                if why := libraries.why_not(item, judge.hashes):
-                    other += 1
-                    fails.append((item.row["address"], item.row["symbol"], item.unit, why))
-                    print(f"LIBRARY  {item.row['address']:08x} {item.row['symbol']}: {why}   [{item.unit}]")
-            tus_built = [tu for tu, _ in built]
-            defined.update(dict.fromkeys(judge.constants(tus_built), False))
-            for address, name, why in judge.misplaced(tus_built):
+        ck = reloccheck.Checker([tu for tu, _ in built], judge)
+        from annotated import results  # it needs this module
+        known_wrong = results.unfinished()
+        defined.clear()
+        differing.clear()
+        for piece in retail.variables([tu for tu, _ in built], judge.rows):
+            defined[piece.address] = False
+            if why := judge.why_not(piece):
+                differing[piece.address] = piece
+                if piece.address in known_wrong:
+                    continue
                 other += 1
-                fails.append((address, name, progress.SYMBOL_FILE, why))
-                print(f"ROW  {address:08x} {name}: {why}   [{Path(progress.SYMBOL_FILE).relative_to(match.ROOT)}]")
-            written = symbols.placed()
-            for row in [*results.rows(), *results.rows("data")] if results._instead is None else ():
-                address = int(row["address"], 16)
-                if row["status"] == "exact" and address not in written and address not in defined:
-                    other += 1
-                    why = "matching.json calls it exact, but neither src/ nor a library has it: tools/decomp.py results"
-                    fails.append((address, row["symbol"], "matching.json", why))
-                    print(f"ROW  {address:08x} {row['symbol']}: {why}")
+                rel = piece.tu.src.relative_to(match.ROOT)
+                fails.append((piece.address, piece.symbol.name, rel, why))
+                print(f"DATA  {piece.address:08x} {piece.symbol.name}: {why}   [{rel}]")
+            ck.compared.add((piece.tu.path, piece.symbol.name))
+        for item in libraries.items():
+            defined[item.row["address"]] = item.function
+            if why := libraries.why_not(item, judge.hashes):
+                other += 1
+                fails.append((item.row["address"], item.row["symbol"], item.unit, why))
+                print(f"LIBRARY  {item.row['address']:08x} {item.row['symbol']}: {why}   [{item.unit}]")
+        tus_built = [tu for tu, _ in built]
+        defined.update(dict.fromkeys(judge.constants(tus_built), False))
+        for address, name, why in judge.misplaced(tus_built):
+            other += 1
+            fails.append((address, name, progress.SYMBOL_FILE, why))
+            print(f"ROW  {address:08x} {name}: {why}   [{Path(progress.SYMBOL_FILE).relative_to(match.ROOT)}]")
+        written = symbols.placed()
+        for row in [*results.rows(), *results.rows("data")] if results._instead is None else ():
+            address = int(row["address"], 16)
+            if row["status"] == "exact" and address not in written and address not in defined:
+                other += 1
+                why = "matching.json calls it exact, but neither src/ nor a library has it: tools/decomp.py results"
+                fails.append((address, row["symbol"], "matching.json", why))
+                print(f"ROW  {address:08x} {row['symbol']}: {why}")
         for tu, ok in built:
             for addr, name in ok:
-                for off, msg in ck.numbers(tu, addr, name) if judge else ck.check(tu, addr, name, False):
+                for off, msg in ck.numbers(tu, addr, name):
                     good -= 1
                     bad += 1
                     rel = tu.src.relative_to(match.ROOT)
@@ -433,38 +422,11 @@ def verify(argv, orig=None, found=None):
                 bad += 1
                 fails.append((addr, name, rel, why))
                 print(f"DIFF  {addr:08x} {name}: {why}   [{reloccheck.location(tu.src, addr)}]")
-        for tu, va, name, _, msg in ck.vtables() if not judge else ():
-            other += 1
-            fails.append((va, name, tu.src.relative_to(match.ROOT), msg))
-            print(f"VTABLE  {msg}   [{tu.src.relative_to(match.ROOT).as_posix()}]")
-        for a, n in orig.gaps([(start, end) for group in (placed, *apart.values()) for fs in group.values()
+        for a, n in judge.gaps([(start, end) for group in (placed, *apart.values()) for fs in group.values()
                                for start, end, _ in fs]) if match.COMPLETE else ():
             other += 1
             fails.append((a, "-", "gap", f"{n} B of game code that no matched function has"))
             print(f"GAP   {a:08x} {n:5d} B  no matched function has this code")
-        for t, (tu, at, name, _) in sorted(ck.files.items()):
-            pin = f"{version}:{t:x}"  # the address: only the original's own __FILE__ operands may be one
-            rel = tu.src.relative_to(match.ROOT).as_posix()
-            if found is not None:
-                found.add(("file", pin, rel, name))
-            elif ("file", pin) not in pins:
-                other += 1
-                why = (f"__FILE__ is passed where the original has {t:#x}, which isn't known to be a __FILE__ "
-                       "(unchecked.tsv)")
-                fails.append((at, name, rel, why))
-                print(f"LINT  {rel}: {name}: {why}")
-        for (raw, t), (tu, at, name, off) in sorted(ck.loose.items(), key=lambda i: i[0]) if match.COMPLETE else ():
-            pin = f"{version}:{t:x}:{surface.stable(raw)}"
-            rel = tu.src.relative_to(match.ROOT).as_posix()
-            if found is not None:
-                found.add(("ref", pin, rel, tu.dem.get(raw, tu.dem.get(raw.split()[0], raw))))
-            elif ("ref", pin) not in pins:
-                other += 1
-                shown = tu.dem.get(raw, tu.dem.get(raw.split()[0], raw))
-                why = (f"+{off:#x}: the original has {f'{t:#x}' if t else 'nothing known'} here; no annotation says "
-                       f"that is {shown}, and it is no pair of unchecked.tsv")
-                fails.append((at, name, rel, why))
-                print(f"LINT  {rel}: {name}: {why}")
         try:
             for src in surface.moved([tu for tu, _ in built]):
                 other += 1
@@ -511,11 +473,7 @@ def verify(argv, orig=None, found=None):
                 other += 1
                 fails.append((0, "-", rel, w))
                 print(f"LINT  {w}")
-        s = ck.stats
-        if not judge:
-            print(f"relocation targets: {s['checked']} symbol, {s['const']} constant, {s['string']} string checked; "
-                  f"{s['unverified']} unverified, {s['ambiguous']} ambiguous, {s['file']} __FILE__ skipped")
-    line = f"{good} functions match the {'hashes' if judge else 'manifest'}, {bad} differ"
+    line = f"{good} functions match the hashes, {bad} differ"
     if other:
         line += f", {other} lint/layout/duplicate problem(s)"
     if stubs:
@@ -535,8 +493,7 @@ def verify(argv, orig=None, found=None):
 
 def allow():
     found = set()
-    for _ in manifest.versions():
-        verify([], found=found)
+    verify([], found=found)
     with open(manifest.UNCHECKED, "w") as out:
         out.write("# kind\tdigest\tfile\tname   what src/ compiles that nothing compares with the original; "
                   "docs/manifest.md\n# regenerate: tools/manifest.py allow (never automatically: "
@@ -548,36 +505,15 @@ def allow():
     print(f"manifest: {len(rows_)} entries -> {manifest.UNCHECKED.relative_to(match.ROOT)}")
 
 
-def versions():
-    """Each build of the game in turn, with match set to it."""
-    yield from manifest.DATA
-
-
-def record(version):
-    """Write DATA[version], from the exe that match.open_exe() gives."""
-    orig = Recording(version)
-    if verify([], orig, found=set()):  # what's unpinned is verify's and `allow`'s business
-        print(f"manifest: src/ has problems (above): {version}'s data may lack what they hide", file=sys.stderr)
-    if not orig.vars:
-        match.die(f"manifest.py generate: src/ didn't build, so {manifest.DATA[version].name} is left as it was")
-    orig.imports, orig.rtti  # read them before writing
-    orig.write()
-
-
 def generate():
-    if getattr(manifest, "HASHES", None):
-        retail.write()
-        return
-    generate_manifest()
-    for version in manifest.versions():
-        record(version)
+    retail.write()
 
 
 def run():
-    """The command of a game with one build."""
+    """The command of a game."""
     command, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else (None, [])
     if command == "generate" and not args:
-        manifest.generate()
+        generate()
     elif command == "allow" and not args:
         allow()
     elif command == "verify" and not {a for a in args if a.startswith("-")} - {"-s"}:

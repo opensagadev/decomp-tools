@@ -3,7 +3,7 @@
     sagapc_match [-o hits.tsv] [--names]
 
 saga-pc (TCS PC, same engine, VC8 SP1) names and sources nearly all of its functions. This compiles each
-of its units with its own flags (/O2 /Gy /GS /MT) into build/sagapc/, then tests every function against manifest.tsv
+of its units with its own flags (/O2 /Gy /GS /MT) into build/sagapc/, then tests every function against build/manifest.tsv
 with manifest.check(): the same test CI runs on src/. A hit at an address means saga-pc's source compiles to our
 original's bytes there, relocations masked: a name, a source and a free match.
 

@@ -15,7 +15,7 @@ address. counting.py does the counting, and the tools here read from it:
     THUNKS                      the range of the incremental-link jmp thunks
     DATA_LO                     where the data starts: past the end of .text
     BUILT_AT                    the folder the original was built in, as its __FILE__ strings start
-    SYMBOLS                     the folder of confirmed.txt, rejected.txt, skip.txt, manifest.tsv, link.tsv and data.tsv
+    SYMBOLS                     the folder of confirmed.txt, rejected.txt, skip.txt, link.tsv and data.tsv
     LINKMAP                     where `linkmap`'s table is kept
     NOTES                       the folder with a note per function, named ADDRESS.md
     COMPILER_NOTES              the folder with what the game's repository knows about the compiler, as people read it
