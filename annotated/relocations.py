@@ -502,8 +502,6 @@ class Checker:
             if wrong := self.misfit(tu, to, (got - addend) & 0xffffffff, exp):
                 bad.append(f"{slot} has {got:#x}: {wrong}")
                 continue
-            if len(exp) != 1 and not to.name.startswith("__imp_"):
-                self.loose.setdefault((to.name, (got - addend) & 0xffffffff), (tu, va, name, off))
             if to.type != 32 and not to.name.startswith(COMPILER):
                 more += [(t, s, (got - addend) & 0xffffffff) for t, s in self.definitions(tu, to)]
         if ours != theirs and not (sym in tu.runtime and not any(ours)):
@@ -596,8 +594,6 @@ class Checker:
             if raw in reloccheck.CRT:  # check() judges every operand against its one address
                 continue
             copies = self.copies.get((_, raw), ())
-            first = next(iter(bases.values()))[0]
-            tu, shown_as = first[0], first[4]
             if raw in ABSOLUTE:
                 continue
             if len(bases) == 1:
