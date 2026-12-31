@@ -3,7 +3,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from annotated.symbols import rethunked
+from compare.recorded import digest
 from mapped import symbols
+from vc8.placed import thunk
 
 
 def rows(*entries):
@@ -62,6 +65,26 @@ class CheckTests(unittest.TestCase):
             self.assertEqual(symbols.differences(symbols.load(path, units=True), wanted), [])
             with self.assertRaisesRegex(ValueError, "required columns"):
                 symbols.load(path)
+
+
+class ThunkTests(unittest.TestCase):
+    PUBLISHED = rows((0x100, "@ILT+0(_old)", 5), (0x105, "@ILT+5(_other)", 5), (0x9000, "__real@3f800000", None))
+
+    def names(self, functions, before, used, hashes):
+        return {(r["address"], r["symbol"]) for r in rethunked(self.PUBLISHED, functions, before, used, hashes)}
+
+    def test_a_thunk_follows_its_function_to_a_new_name(self):
+        functions = rows((0x1000, "_new", 16), (0x2000, "_other", 16))
+        self.assertEqual(self.names(functions, {"_old", "_other"}, {"_new", "_other"}, {0x100: digest(thunk(0x100, 0x1000))}),
+                         {(0x100, "@ILT+0(_new)"), (0x105, "@ILT+5(_other)"), (0x9000, "__real@3f800000")})
+
+    def test_a_new_second_name_that_is_called_has_the_thunk_too(self):
+        functions = rows((0x1000, "_old", 16), (0x2000, "_other", 16), (0x2000, "_alias", None), (0x2000, "_unused", None))
+        self.assertEqual(self.names(functions, {"_old", "_other"}, {"_alias"}, {}),
+                         {(0x100, "@ILT+0(_old)"), (0x105, "@ILT+5(_other)"), (0x105, "@ILT+5(_alias)"), (0x9000, "__real@3f800000")})
+
+    def test_a_thunk_stays_when_nothing_fits(self):
+        self.assertIn((0x100, "@ILT+0(_old)"), self.names(rows((0x2000, "_other", 16)), set(), set(), {}))
 
 
 if __name__ == "__main__":

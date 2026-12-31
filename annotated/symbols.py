@@ -30,7 +30,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from vc8.coff import steady
-from vc8.placed import is_published
+from vc8.placed import THUNK, is_published, thunk
 from mapped.symbols import Map, differences, load, problems, unit_of as unit_of_row, write
 
 STATIC, EXTERNAL, FUNCTION = 3, 2, 32  # as an object file has them
@@ -380,9 +380,54 @@ def updated(rows, drop=False, second=None):
                 out.append(r)
         else:
             notes.append(f"{address:#010x} {r['symbol']} is gone")
-    out += foreign + published
+    out += foreign
+    out += rethunked(published, out, {r["symbol"] for r in rows}, called(tus), thunk_hashes())
     unclear = {(unit_of(tu.src), s.name) for key, found in uses.items() if key not in where for tu, s in found[:1]}
     return sorted(out, key=lambda r: (r["address"], r["symbol"])), places, unclear, lost, notes
+
+
+def called(tus):
+    """The names of the functions that code of ours refers to."""
+    return {key_of(tu, r.symbol) for tu in tus for sec in tu.secs for r in sec.relocations if r.symbol.type == FUNCTION}
+
+
+def thunk_hashes():
+    """{address: hash} of what the published hashes have 5 bytes of, as a thunk has."""
+    import manifest
+    from compare import recorded
+    path = getattr(manifest, "HASHES", None)
+    return {address: digest for (address, size), digest in recorded.load(path).items() if size == 5} if path and path.is_file() else {}
+
+
+def rethunked(published, rows, before, used, hashes):
+    """The rows of literals, imports and thunks once functions have new names. rows: all the others, before: the names that
+    those had, used: the names that src/ calls. A thunk goes to the address that its hash fits."""
+    from compare.recorded import digest
+    at, names, out, targets, fresh = defaultdict(set), defaultdict(set), [], {}, set()
+    for r in rows:
+        at[r["symbol"]].add(r["address"])
+        names[r["address"]].add(r["symbol"])
+    lost = {}
+    for r in published:
+        name = r["symbol"].partition("(")[2][:-1] if r["symbol"].startswith(THUNK) else None
+        if name and name not in at:
+            lost.setdefault(r["address"], []).append(r)
+            continue
+        out.append(r)
+        if name and len(at[name]) == 1:
+            targets[next(iter(at[name]))] = r["address"], r["symbol"].partition("(")[0]
+    for address, old in lost.items():
+        target = next((a for a in names if a != address and digest(thunk(address, a)) == hashes.get(address)), None)
+        if target is None:
+            out += old
+        else:
+            targets[target] = address, old[0]["symbol"].partition("(")[0]
+            fresh.add(target)
+    have = {r["symbol"].partition("(")[2][:-1] for r in out if r["symbol"].startswith(THUNK)}
+    for target, (address, number) in targets.items():
+        out += [row_of(address, f"{number}({name})", 5, "") for name in names[target] & used - have
+                if target in fresh or name not in before]
+    return out
 
 
 def fits_between(address, units, home):
