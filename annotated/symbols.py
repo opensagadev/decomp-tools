@@ -30,7 +30,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from vc8.coff import steady
-from vc8.placed import THUNK, is_published, thunk
+from vc8.placed import is_published, rethunked
 from mapped.symbols import Map, differences, load, problems, unit_of as unit_of_row, write
 
 STATIC, EXTERNAL, FUNCTION = 3, 2, 32  # as an object file has them
@@ -397,37 +397,6 @@ def thunk_hashes():
     from compare import recorded
     path = getattr(manifest, "HASHES", None)
     return {address: digest for (address, size), digest in recorded.load(path).items() if size == 5} if path and path.is_file() else {}
-
-
-def rethunked(published, rows, before, used, hashes):
-    """The rows of literals, imports and thunks once functions have new names. rows: all the others, before: the names that
-    those had, used: the names that src/ calls. A thunk goes to the address that its hash fits."""
-    from compare.recorded import digest
-    at, names, out, targets, fresh = defaultdict(set), defaultdict(set), [], {}, set()
-    for r in rows:
-        at[r["symbol"]].add(r["address"])
-        names[r["address"]].add(r["symbol"])
-    lost = {}
-    for r in published:
-        name = r["symbol"].partition("(")[2][:-1] if r["symbol"].startswith(THUNK) else None
-        if name and name not in at:
-            lost.setdefault(r["address"], []).append(r)
-            continue
-        out.append(r)
-        if name and len(at[name]) == 1:
-            targets[next(iter(at[name]))] = r["address"], r["symbol"].partition("(")[0]
-    for address, old in lost.items():
-        target = next((a for a in names if a != address and digest(thunk(address, a)) == hashes.get(address)), None)
-        if target is None:
-            out += old
-        else:
-            targets[target] = address, old[0]["symbol"].partition("(")[0]
-            fresh.add(target)
-    have = {r["symbol"].partition("(")[2][:-1] for r in out if r["symbol"].startswith(THUNK)}
-    for target, (address, number) in targets.items():
-        out += [row_of(address, f"{number}({name})", 5, "") for name in names[target] & used - have
-                if target in fresh or name not in before]
-    return out
 
 
 def fits_between(address, units, home):

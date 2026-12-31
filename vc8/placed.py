@@ -38,6 +38,37 @@ def thunk(address, target):
     return b"\xe9" + struct.pack("<I", (target - address - 5) & 0xffffffff)
 
 
+def rethunked(published, rows, before, used, hashes):
+    """The rows of literals, imports and thunks once functions have new names. rows: all the others, before: the names that
+    those had, used: the names that src/ calls. A thunk goes to the address that its hash fits."""
+    from compare.recorded import digest
+    at, names, out, targets, fresh = defaultdict(set), defaultdict(set), [], {}, set()
+    for r in rows:
+        at[r["symbol"]].add(r["address"])
+        names[r["address"]].add(r["symbol"])
+    lost = {}
+    for r in published:
+        name = r["symbol"].partition("(")[2][:-1] if r["symbol"].startswith(THUNK) else None
+        if name and name not in at:
+            lost.setdefault(r["address"], []).append(r)
+            continue
+        out.append(r)
+        if name and len(at[name]) == 1:
+            targets[next(iter(at[name]))] = r["address"], r["symbol"].partition("(")[0]
+    for address, old in lost.items():
+        target = next((a for a in names if a != address and digest(thunk(address, a)) == hashes.get(address)), None)
+        if target is None:
+            out += old
+        else:
+            targets[target] = address, old[0]["symbol"].partition("(")[0]
+            fresh.add(target)
+    have = {r["symbol"].partition("(")[2][:-1] for r in out if r["symbol"].startswith(THUNK)}
+    for target, (address, number) in targets.items():
+        out += [{"address": address, "symbol": f"{number}({name})", "size": 5, "ctype": "", "unit": ""} for name in names[target] & used - have
+                if target in fresh or name not in before]
+    return out
+
+
 def key_of(unit, symbol):
     """The name of a symbol in the symbol file. A float constant is the same in every unit."""
     name = coff.steady(symbol.name)

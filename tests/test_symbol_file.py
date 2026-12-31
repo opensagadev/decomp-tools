@@ -3,10 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from annotated.symbols import rethunked
 from compare.recorded import digest
 from mapped import symbols
-from vc8.placed import thunk
+from vc8.placed import rethunked, thunk
 
 
 def rows(*entries):
