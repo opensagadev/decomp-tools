@@ -22,7 +22,7 @@ A game's tools/manifest.py names the file as HASHES. Then `verify` judges by it 
 annotated/hashes.py writes, with an address for each operand, is only a help for the tools: it stays in build/.
 """
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import sys
 
 import match
@@ -152,16 +152,18 @@ class Judge:
 
 def published(rows, pieces, exe, ours):
     """The rows for the literals, imports and thunks that the pieces use. ours: constants()"""
-    known, seen, out = Addresses(rows), defaultdict(set), []
+    known, seen, out = Addresses(rows), defaultdict(Counter), []
     for piece in pieces:
         for key, address in (piece.named_by(exe.image.read(piece.address, piece.size)) or {}).items():
             if key in ours and exe.image.read(address, ours[key].size) != ours[key].code:
                 continue
             if key.startswith(IMPORT) and exe.imports.get(address, "").encode() != import_name(key):
                 continue
-            seen[key].add(address)
+            seen[key][address] += 1
     for key, found in seen.items():
-        for address in found if len(found) == 1 else ():
+        # the linker keeps one copy of a literal: the few that read an equal value elsewhere have a variable there
+        (address, most), *others = found.most_common(2)
+        for address in [address] if not others or others[0][1] < most else ():
             if key in ours or key.startswith(IMPORT):
                 out.append(symbols.row_of(address, key, 0, ""))
             elif (function := exe.thunk(address)) != address and function in known.at.get(key, ()):
