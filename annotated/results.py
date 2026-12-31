@@ -127,7 +127,7 @@ def linked():
     from vc8 import project
     if own := project.game.executable:
         ours = own.read_bytes() if own.is_file() else b""
-        return ours if b".rsrc" in ours[:0x400] else None  # without its resources the number says how it was linked
+        return ours if b".rsrc" in ours[:0x400] or ours and not project.game.executable_has_resources else None
     import match
     from annotated import link
     out = match.BUILD / progress.EXE.name

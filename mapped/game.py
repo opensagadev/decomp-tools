@@ -18,6 +18,7 @@ class Game(project.Game):
     symbols = "config/symbols.csv"
     symbols_have_units = False  # whether that file has the column `unit`
     executable = None           # our linked program, absolute; its .map file stands beside it
+    executable_has_resources = True  # False: it never has any. Else one without them is an unfinished link, and not measured
     provisional = "original_"   # starts the names that `unmapped` gives to what only the linker names
 
     # the original's link
