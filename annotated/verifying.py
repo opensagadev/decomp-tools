@@ -30,7 +30,7 @@ import match
 import progress
 import reloccheck
 
-from annotated import libraries, retail, surface, symbols
+from annotated import libraries, made, retail, surface, symbols
 from annotated.hashes import *  # noqa: F403
 from annotated.hashes import known_starts
 
@@ -384,6 +384,14 @@ def verify(argv, found=None):
                 other += 1
                 fails.append((item.row["address"], item.row["symbol"], item.unit, why))
                 print(f"LIBRARY  {item.row['address']:08x} {item.row['symbol']}: {why}   [{item.unit}]")
+        for item in made.items():
+            defined[item.address] = False
+            if why := made.why_not(item, judge.hashes):
+                other += 1
+                fails.append((item.address, item.symbol, item.unit, why))
+                print(f"MADE  {item.address:08x} {item.symbol}: {why}   [{item.unit}]")
+        if absent := sum(item.data is None for item in made.items()):
+            print(f"not compared: {absent} variables that another tool than the compiler makes, which is not installed here")
         tus_built = [tu for tu, _ in built]
         defined.update(dict.fromkeys(judge.constants(tus_built), False))
         for address, name, why in judge.misplaced(tus_built):

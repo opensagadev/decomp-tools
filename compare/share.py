@@ -8,8 +8,8 @@ Every byte that .text, .rdata and .data have in the file counts once, whether th
 holds it. Not counted are
 
     - what no source file or library holds, because the linker makes it: the import tables, the debug record, the table of
-      exception handlers and the like (`tables`), and the int3 bytes that it leaves for functions to grow into when it links
-      incrementally
+      exception handlers and the like (`tables`), and what it leaves for things to grow into when it links incrementally:
+      int3 bytes between functions, and in .rdata, in front of the debug record, zeros of 3/16 of what is before them
     - the padding between two things: the bytes that bring the next one to its alignment (padding())
     - memory that starts as zero and has no bytes in the file, and the zeros that fill the last block of a section in it
 
@@ -23,6 +23,7 @@ import struct
 CODE = 0x20  # IMAGE_SCN_CNT_CODE
 ALIGNMENT = 16
 ROOM = re.compile(rb"\xcc{17,}")  # 16 can stand inside a function, in front of its handler
+DEBUG = 6  # IMAGE_DIRECTORY_ENTRY_DEBUG
 
 
 def number(value):
@@ -85,8 +86,23 @@ def of_exe(pe, tables):
             parts[kind].append((start, start + size - len(last) + len(last.rstrip(b"\0"))))
             if kind == "code":
                 room += [(start + m.start(), start + m.end()) for m in ROOM.finditer(pe.read_va(start, size))]
+    if room:
+        room += data_room(pe)
     parts["linker"] = merged([*((address, address + size) for address, size in tables), *room])
     return {name: [[f"{edge:#010x}" for edge in pair] for pair in ranges] for name, ranges in parts.items()}
+
+
+def data_room(pe):
+    """[(start, end)] of the zeros that an incremental link leaves in .rdata, in front of the debug record."""
+    rva, size = pe.directories[DEBUG] if len(pe.directories) > DEBUG else (0, 0)
+    record = struct.unpack("<I", pe.read_va(pe.image_base + rva + 20, 4))[0] if size else 0
+    for section in pe.sections:
+        if section["name"] == ".rdata" and section["virtual_address"] < record < section["virtual_address"] + section["raw_size"]:
+            start = pe.image_base + section["virtual_address"]
+            used = len(pe.read_va(start, record - section["virtual_address"]).rstrip(b"\0"))
+            low = start + (used + ALIGNMENT) // ALIGNMENT * ALIGNMENT  # the last thing may end in a zero
+            return [(low, pe.image_base + record)] if pe.image_base + record - low > used // 8 else []
+    return []
 
 
 def padding(ranges, code):

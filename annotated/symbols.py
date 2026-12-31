@@ -29,6 +29,7 @@ from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from annotated import made
 from vc8.coff import steady
 from vc8.placed import is_published, rethunked
 from mapped.symbols import Map, differences, load, problems, unit_of as unit_of_row, write
@@ -340,12 +341,17 @@ def updated(rows, drop=False, second=None):
     owners = Map([row_of(a, key, (a, key) in sized or 0, old.unit.get(key)) for key, addresses in where.items()
                   for a in addresses]).owners(
         {unit_of(tu.src): [(s.name, s.storage_class == STATIC) for s in tu.obj.symbols if is_function(s)] for tu in tus})
-    lost = []
+    lost, compiled = [], {(item.address, item.symbol): item for item in made.items()}
+    listed = {(r["address"], r["symbol"]): r for r in rows if r["size"]} if compiled else {}
     for key, addresses in where.items():
         tu, s = (defined.get(key) or uses[key])[0]
         for address in addresses:
             if (address, key) in library:
                 out.append(library[address, key])
+                continue
+            if item := compiled.get((address, key)):  # where it can't be made its row stays as it is
+                out.append(listed.get((address, key), row_of(address, key, 0, "")) if item.data is None else
+                           row_of(address, key, len(item.data), item.unit, ctype.get((address, key))))
                 continue
             size, unit = 0, ""
             if s.type != FUNCTION:

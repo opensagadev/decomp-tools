@@ -10,7 +10,7 @@ compare/recorded.py has the file's form: address, size and hash. It has a row fo
     - each length that a function of the game can have at each start (annotated/hashes.py), so a new match has its row
       before anybody writes it, and the length that each function of src/ has
     - each variable that src/ defines
-    - each library function and variable that has a size in the symbol file
+    - each library function and variable that has a size in the symbol file, and each variable of annotated/made.py
     - each literal, import and thunk that the symbol file has a row for. An import's hash is that of its name
 
 An address comes from the symbol file only. There the names that have no annotation have rows too: string literals and
@@ -28,7 +28,7 @@ import sys
 import match
 import progress
 import reloccheck
-from annotated import libraries, symbols
+from annotated import libraries, made, symbols
 from compare import recorded
 from mapped.symbols import library_of
 from vc8.placed import IMPORT, THUNK, UNPOOLED, Addresses, Piece, is_constant, is_published, key_of, locators, thunk
@@ -211,6 +211,7 @@ def write():
     found += kept
     symbols.write(progress.SYMBOL_FILE, sorted(rows, key=lambda r: (r["address"], r["symbol"])) + inlined)
     extents = {(address, size) for address, sizes in exe.man.items() for size in sizes} | {(p.address, p.size) for p in [*written, *data]}
+    extents |= {(item.address, len(item.data)) for item in made.items() if item.data is not None}
     extents |= jumps | {(r["address"], r["size"]) for r in [*found, *library.values()] if r["size"] and not r["symbol"].startswith(IMPORT)}
     imports = {(r["address"], 4): import_name(r["symbol"]) for r in found if r["symbol"].startswith(IMPORT)}
     recorded.record(manifest.HASHES, exe.image, extents, imports)

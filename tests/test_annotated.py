@@ -150,6 +150,15 @@ class AnnotatedTests(unittest.TestCase):
         self.assertIn("yours doesn't", hashes.check(entries, code, [1]))
         self.assertIn("could be 14 B", hashes.check(entries, code[:-1], [1, 9]))
 
+    def test_a_made_variable_is_compared_only_where_it_can_be_made(self):
+        from annotated import made
+        from compare import recorded
+        hashes = {(0x2000, 4): recorded.digest(b"abcd")}
+        self.assertIsNone(made.why_not(made.Made(0x2000, "?a@@3PAIA", "a.hlsl", b"abcd"), hashes))
+        self.assertIsNone(made.why_not(made.Made(0x2000, "?a@@3PAIA", "a.hlsl", None), hashes))
+        self.assertIn("not the original's", made.why_not(made.Made(0x2000, "?a@@3PAIA", "a.hlsl", b"abce"), hashes))
+        self.assertIn("no hash", made.why_not(made.Made(0x2000, "?a@@3PAIA", "a.hlsl", b"abc"), hashes))
+
     def test_branches_no_build_takes_are_found(self):
         sys.modules["reloccheck"].match = sys.modules["match"]
         sys.modules["manifest"].OTHER_BUILDS, sys.modules["manifest"].PRAGMAS = {"OTHER_BUILD"}, set()

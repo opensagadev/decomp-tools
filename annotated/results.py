@@ -61,7 +61,7 @@ def differing():
     with contextlib.redirect_stdout(out):
         manifest.verify([])
     lines = out.getvalue().splitlines()
-    words = ("LINT", "DUP", "LAYOUT", "GAP", "ROW", "LIBRARY")
+    words = ("LINT", "DUP", "LAYOUT", "GAP", "ROW", "LIBRARY", "MADE")
     if other := [line for line in lines if re.match(rf"(?:{'|'.join(words)}) ", line)]:
         sys.exit("\n".join(other) + "\nresults: fix these first; matching.json is as it was")
     return tuple({int(found[1], 16) for line in lines if (found := re.match(rf"{word}\s+([0-9a-f]{{8}}) ", line))}
