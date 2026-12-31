@@ -19,6 +19,22 @@ are common symbols, which the linker places.
 `.data` holds the initialised variables in definition order, behind them the constructed ones whose constructor was
 folded to constants.
 
+## Float constants: a literal or a named one
+
+A function can match while its constant lies elsewhere. A literal is `__real@xxxxxxxx`, one copy for the whole exe,
+at the first object that has it. `static const f32 kName = 0.5f;` is the file's own copy, in `.rdata` among the
+file's other constants. So a function whose original reads a value at an address of its own had a named constant.
+
+VC8 keeps one copy per 4-byte value and file, and the first plain read decides which `[confirmed]`:
+
+- a named constant is read first: every later literal of that value in the file reads the named one too;
+- a literal is read first: the named one is never read, and every read goes to `__real@`.
+
+So one name at the file's first read of the value moves all of them, also those still written as literals (LB1
+`batman/unk_004782f0.cpp`: 0.5 at `0x85898c`). An argument (`s(0.5f)`) is a read too. A value the compiler folds into
+another is none: `x * (double)0.5f` reads the 8-byte `__real@3fe0000000000000`. Named constants no code reads still
+take their 4 bytes in the original (`0x85f67c`, 0.6), so a gap between two of them is no sign of a wrong order.
+
 ## The hash
 
 Read from `c1xx.dll`: the hash of the name table, over the plain name (`counter`, not `?counter@@3HA`).
