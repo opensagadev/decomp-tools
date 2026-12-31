@@ -41,6 +41,14 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertIn(b"danish!Penglish", section)
 
+    def test_the_section_ends_on_a_multiple_of_4(self):
+        self.assertEqual(len(resources.write({(resources.MANIFEST, 1, 0x409): b"sixsix"}, RVA)) % 4, 0)
+
+    def test_the_neutral_icon_group_is_the_one_of_the_builders_language(self):
+        found = {**self.found, (resources.GROUP_ICON, 101, 0x809): b"british"}
+        self.assertEqual(resources.with_neutral_copies(found, 0x809)[resources.GROUP_ICON, 101, 0x400], b"british")
+        self.assertEqual(resources.with_neutral_copies(found, 0x809)["DATA", "__GDF_XML", 0x400], b"english")
+
     def test_named_resources_and_the_icon_get_a_neutral_copy(self):
         added = resources.with_neutral_copies(self.found).keys() - self.found.keys()
         self.assertEqual(added, {(resources.ICON, 1, 0x400), ("DATA", "__GDF_XML", 0x400),

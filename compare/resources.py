@@ -12,6 +12,7 @@ ICON, GROUP_ICON, MANIFEST = 3, 14, 24
 NEUTRAL, AMERICAN = 0x400, 0x409
 CODE_PAGE = 1252
 PADDING = b"PADDINGXXPADDING"
+LANGUAGES = {0x406: "danish", 0x407: "german", 0x409: "english", 0x40a: "spanish", 0x40c: "french", 0x410: "italian"}
 
 
 def read(pe):
@@ -80,15 +81,17 @@ def write(resources, rva):
         data += PADDING[:-len(data) % 4]
         out += struct.pack("<IIII", rva + start + len(data), len(resources[leaf]), CODE_PAGE, 0)
         data += resources[leaf]
+    data += PADDING[:-len(data) % 4]
     return bytes(out + text + bytes(start - offset) + data)
 
 
-def with_neutral_copies(resources):
-    """Add the language-neutral copy of every named resource and of the icon."""
+def with_neutral_copies(resources, language=AMERICAN):
+    """Add the language-neutral copy of every named resource and of the icon. language: that of the computer the original was
+    built on, whose resources Windows takes first; what has none in it is copied from the American English one."""
     result = dict(resources)
-    for (kind, name, language), data in resources.items():
-        if (isinstance(kind, str) or kind == GROUP_ICON) and language == AMERICAN:
-            result[kind, name, NEUTRAL] = data
+    for kind, name, _ in resources:
+        if (kind == GROUP_ICON or isinstance(kind, str)) and (kind, name, AMERICAN) in resources:
+            result[kind, name, NEUTRAL] = resources.get((kind, name, language), resources[kind, name, AMERICAN])
     first = min((key for key in resources if key[0] == ICON), default=None)
     if first:
         result[(*first[:2], NEUTRAL)] = resources[first]
@@ -104,7 +107,8 @@ def checksum(data, field):
     return total + len(data)
 
 
-def finish(path, manifest):
+def finish(path, manifest, language=AMERICAN):
+    """language: with_neutral_copies()"""
     pe = PE(path)
     header = pe.pe_offset + 24 + len(pe.optional)
     index = next((i for i, section in enumerate(pe.sections) if section["name"] == ".rsrc"), None)
@@ -112,7 +116,7 @@ def finish(path, manifest):
     if index is not None:
         if index != len(pe.sections) - 1:
             raise ValueError("The resource section must be the last one")
-        resources = with_neutral_copies(read(pe))
+        resources = with_neutral_copies(read(pe), language)
         resources[MANIFEST, 1, AMERICAN] = manifest.read_bytes().rstrip(b"\n").replace(b"\n", b"\r\n")
         alignment, file_alignment = struct.unpack_from("<II", pe.optional, 32)
         entry = header + 40 * index
@@ -144,3 +148,16 @@ def icon_file(resources, group, language=AMERICAN):
         head += entry[:12] + struct.pack("<I", 6 + 16 * count + len(images))
         images += image
     return bytes(head) + images
+
+
+def extract(pe, folder, icon):
+    """Take the files that a .rc of a game in the Games Explorer names out of the original: the icon with number 101, as `icon`, and
+    the box picture and the descriptions. They are not ours to publish, so they come from the owner's own exe. Returns
+    read(pe), for what else the game has."""
+    found = read(pe)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / icon).write_bytes(icon_file(found, 101))
+    (folder / "thumbnail.png").write_bytes(found["DATA", "__GDF_THUMBNAIL", AMERICAN])
+    for language, name in LANGUAGES.items():
+        (folder / f"gdf_{name}.xml").write_bytes(found["DATA", "__GDF_XML", language])
+    return found
