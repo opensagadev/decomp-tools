@@ -12,7 +12,7 @@ Loop guards, rotation, unrolling, search loops, and switch/case lowering.
   register or x87 allocation instead. Rule: c2scope
   [`layout.md`](https://github.com/NoahBPeterson/c2scope/blob/main/docs/c2/layout.md) 6a.
 - [confirmed] **The same statement before the loop and at its end** removes the pad and moves the
-  scratch registers one step on (0x592b00, exact): `c = Read(); for (;;) { ...; if (Eof() || done)
+  scratch registers one step on (0x592ae0, exact): `c = Read(); for (;;) { ...; if (Eof() || done)
   break; c = Read(); }`, not `do { c = Read(); ... } while (!Eof() && !done);`. VC8 merges the two
   reads only after it has picked registers and placed the padding.
 - [confirmed] **A twin's extra guard before a `for`** (`if (first && 0 < count) for (i = 0;
@@ -31,8 +31,8 @@ Loop guards, rotation, unrolling, search loops, and switch/case lowering.
 - [confirmed] **A search whose miss returns directly** is
   `for (...) if (c) goto found; return; found:`.
 - [confirmed] **`mov eax, [x]; sub eax, N; jne` around one body** is a `switch` with a second
-  case that does nothing but isn't empty: `case 5: return;` (0x705460) or a call that inlines
-  to nothing (0x6feed0). One case alone, or `case 5: break;`, gives `cmp [x], N`.
+  case that does nothing but isn't empty: `case 5: return;` (0x705430) or a call that inlines
+  to nothing (0x6feea0). One case alone, or `case 5: break;`, gives `cmp [x], N`.
 - [confirmed] **Jump-table switches can match**: write the case bodies in jump-target
   address order.
 - [confirmed] **Progress-bit loops** that matched four times:
@@ -68,10 +68,10 @@ Loop guards, rotation, unrolling, search loops, and switch/case lowering.
   saga's MIN/MAX macro (terrain.c).
 - [confirmed] **Index the array each time** (`arr[i].field`), with no element pointer or
   running offset: VC8 builds the original's induction variables itself (0x4e5e80,
-  0x612c20, 0x637880, 0x65f0d0).
+  0x612bf0, 0x637850, 0x65f0a0).
 - [confirmed] **`(n + 1 < K) ? n + 1 : K` gives `jl`; `(n + 1 > K) ? K : n + 1` gives
-  `jle`** (0x58c100).
+  `jle`** (0x58c0e0).
 - [confirmed] **A trip limit belongs in the loop condition**: `while (t <= end && ++i < 100)`
   gives the same branches as `while (t <= end) { if (++i >= 100) break; ... }` but another
-  register to a pointer used inside the loop (0x57c890: `edi` for the wrong parameter until
+  register to a pointer used inside the loop (0x57c870: `edi` for the wrong parameter until
   the limit moved).

@@ -38,8 +38,8 @@ How the matching tools of games with address annotations (`annotated/`) behave, 
 - [confirmed] **A STUB marker binds to the next non-preprocessor line**: put it directly
   above the definition (or above its `#if 0`); match.py warns otherwise.
 - [confirmed] **Function starts the tools miss**: after a jump table (no int3 gap,
-  0x563210) and after a function ending flush on a 16-byte boundary
-  (0x578d70); lb1's `rng` can also report a mid-function start (0x566a40).
+  0x5631f0) and after a function ending flush on a 16-byte boundary
+  (0x578d50); lb1's `rng` can also report a mid-function start (0x566a20).
   Check the disassembly before trusting a start.
 - [confirmed] **Prototype linkage**: a function that a build with symbols shows unmangled (`_NuFsqrt`) is
   C; declare it `extern "C"` in C++ headers, not a C++ prototype. Moving

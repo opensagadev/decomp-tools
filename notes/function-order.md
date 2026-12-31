@@ -29,23 +29,23 @@ except in a circle, or where what we take for one unit is not one.
 one through which the **last written** function enters the circle: the one it calls, or itself if it is `A` or `B`. So
 for `A` before `B`, write every other caller of `A` above `B`, which leaves `B` itself as the last one.
 
-Seen on lb1's 0x6b7110 (`AIMoveInstruction`) and 0x6b71e0 (`AIFormationFollow`). `B` came out too early, wherever it was
-written, for as long as a third function that calls `A` (0x6bc410) stood below it. With 0x6bc410 above both and `B`
-right before 0x6b7360 the order is the original's. [confirmed on this pair, by some 30 trials]
+Seen on lb1's 0x6b70e0 (`AIMoveInstruction`) and 0x6b71b0 (`AIFormationFollow`). `B` came out too early, wherever it was
+written, for as long as a third function that calls `A` (0x6bc3e0) stood below it. With 0x6bc3e0 above both and `B`
+right before 0x6b7330 the order is the original's. [confirmed on this pair, by some 30 trials]
 
 That settles the order of the two only. For both to come out in a later round, `A` also has to stand above a function
 outside the circle that it calls.
 
 ## Members of templates
 
-Proven on a unit with a list template and six users of it (lb1, 0x590be0..0x593470, 122 functions in order).
+Proven on a unit with a list template and six users of it (lb1, 0x590bc0..0x593450, 122 functions in order).
 [confirmed]
 
 - The used members of a template that call nothing missing come at the end of round 0, grouped by class: the classes in
   the order in which they were instantiated, the members of one in the order in which the class declares them. Deriving
   from `List<A>` instantiates it, so the order of two such declarations is the order of the two groups.
-- A member that only another member's body needs is found in a second pass and comes behind all groups (0x591f20).
-- A member that calls something late comes at the end of the round in which that is out (0x592590).
+- A member that only another member's body needs is found in a second pass and comes behind all groups (0x591f00).
+- A member that calls something late comes at the end of the round in which that is out (0x592570).
 - An implicit `operator=` stands where the first function using it is written, even when that is an inline function that
   is never emitted itself. An implicit constructor does the same with a constructor in a class.
 
@@ -53,7 +53,7 @@ Proven on a unit with a list template and six users of it (lb1, 0x590be0..0x5934
 
 The rule above is the optimiser's (`/Og`, part of `/O2`). It is the option on the command line that counts:
 `#pragma optimize("", off)` changes the code of a function but not the order. Found in five files of lb1
-(0x58f670..0x590bb0 and 0x73bbc0..0x73cb00), where every function already matched with the pragma. [confirmed]
+(0x58f650..0x590b90 and 0x73bb90..0x73cad0), where every function already matched with the pragma. [confirmed]
 
 - With `/Od` the compiler streams: functions come out in written order whatever they call, and nothing waits.
 - Each function is followed by the inline functions, members and header statics it is the first to use, depth first.
@@ -103,7 +103,7 @@ AIBugPit.cpp, 481 functions]
 ## Constructors, destructors and virtual functions
 
 Where a class's members come out says how they were written. From small test files with all 72 spellings of a constructor
-and a destructor, and the filter classes of lb1 (0x7293f0..0x7294f0, 0x734de0..0x738b70). [confirmed]
+and a destructor, and the filter classes of lb1 (0x7293a0..0x7294a0, 0x734d90..0x738b20). [confirmed]
 
 - A virtual function, constructor or destructor **that nothing has used yet** when the compiler reaches it waits a round,
   even if it calls nothing. A vtable counts as a use only once a constructor that sets it is compiled.
@@ -114,7 +114,7 @@ and a destructor, and the filter classes of lb1 (0x7293f0..0x7294f0, 0x734de0..0
 - The pattern "constructor and `~D` of each class in turn, then all `scalar deleting destructor`s together": both are
   implicit in the derived class, the base has its destructor in the class, and one function creates all of them.
 - A constructor and destructor that wait together, behind later functions, though they call nothing: both are bodies in
-  the class, and the class is used later on. So is a virtual function in that place (lb1 0x708100, 0x72a160, 0x72a1c0).
+  the class, and the class is used later on. So is a virtual function in that place (lb1 0x7080d0, 0x72a110, 0x72a170).
 - The compiler puts the `scalar deleting destructor` where the first `delete` stands, so its place names that function.
 - Members of a class template with the body in the class come out in round 0, those defined below the class one round
   later.
@@ -144,7 +144,7 @@ An object also holds functions that nothing refers to, and the linker keeps them
 - Every function that is inlined into a function of the object leaves a copy of its own: a `static` one always, an
   `inline` one or a body in a class once per program, in the first object that has it.
 - A constructor in the original that no code calls: a `static T x(1.0f, 0.0f);` with constant arguments that nobody
-  reads. VC8 drops the variable and its start-up code and keeps the constructor's copy (lb1 0x528d70, the 16-float
+  reads. VC8 drops the variable and its start-up code and keeps the constructor's copy (lb1 0x528d50, the 16-float
   constructor of `D3DXMATRIX`). A function that nobody calls (`static`, `inline` or in a class) leaves nothing behind,
   the functions it calls included.
 
@@ -177,5 +177,5 @@ inlined. [confirmed]
 Each group between commas is one round (`twice` ends round 0, and the last row has one group only). In the first row `b2` and `b4` wait twice: in round 1
 `b3` comes out, which lets `b2` out in round 2, and `b4` is written below `b2`, so it follows in the same round.
 
-On real code the rule explains every place in a unit of 1,292 functions (lb1 0x6fce70..0x73bbb0), and 634 of 634 places
+On real code the rule explains every place in a unit of 1,292 functions (lb1 0x6fce40..0x73bb80), and 634 of 634 places
 in four smaller files. [confirmed]

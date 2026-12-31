@@ -8,7 +8,7 @@ Parser keyword tables, condition tables, gizmo registration and how to name the 
 - [confirmed] **Callbacks that differ only by a field offset: the keyword names
   them, not the saga-pc twin** (`sagapc_match` can be wrong
   there). Batman's `SOCK_s` has the tilt block 0xC below saga-pc's, so saga-pc's
-  `SockCamATSTTILT`/`RATE` are byte-identical to 0x00680ad0/0x00680af0, which
+  `SockCamATSTTILT`/`RATE` are byte-identical to 0x00680aa0/0x00680ac0, which
   the exe registers as `CamTiltHeight`/`ManCam_MAX_X`. A comparison of bytes cannot
   see the mix-up.
 - [confirmed] **Condition tables**: {keyword, condition, init} triples.

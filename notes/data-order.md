@@ -2,7 +2,7 @@
 
 Code can match in every byte while the variables behind it lie elsewhere. Where VC8 puts a file's variables follows
 from the source, so the addresses in the exe say in which order a file defined them, how, and sometimes what they were
-called. Measured on small test files and checked on LEGO Batman (Steam build).
+called. Measured on small test files and checked on LEGO Batman.
 
 ## The order inside `.bss`
 

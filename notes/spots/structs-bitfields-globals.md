@@ -29,16 +29,16 @@ Bitfield insert sequences, flag words, global-vs-static behaviour and struct lay
 - [confirmed] **`if (b) x = 1; if (!b) y = 1;`** extracts a bitfield into a register; one
   `if`/`else` gives a plain test.
 - [confirmed] **`bitfield |= (u8)v`** gives the or/xor/and/xor insert.
-- [confirmed] **Neighbouring globals with rescheduled stores are one struct** (0xadf648, 0xf4 bytes); index a global array directly
+- [confirmed] **Neighbouring globals with rescheduled stores are one struct** (0xade648, 0xf4 bytes); index a global array directly
   (`((T *)g)[i].f`), not through a local pointer.
 - [confirmed] **The global is a file static**: many single-store scheduling, base/index
   swap and `add eax, off` diffs vanish once one global is `static`. The Mac
   nm marks those as local `b`/`d` (curr_dat, LEVELOBJECTMAX,
   pCurrentLoadDataMap, the traffic parse globals).
 - [confirmed] **`xor reg,reg` then several stores of it is `memset` of a small struct**,
-  even for 8 or 12 bytes; per-field zeros store immediates (0x5f0480, 0x504cf0,
-  0x4ab260, 0x6aefa0).
+  even for 8 or 12 bytes; per-field zeros store immediates (0x5f0450, 0x504cf0,
+  0x4ab260, 0x6aef70).
 - [confirmed] **A vector copied through integer registers is a struct copy**, not
-  per-element float assignments (0x667ba0, 0x6298d0, 0x524140).
+  per-element float assignments (0x667b70, 0x6298a0, 0x524100).
 - [confirmed] **`shr 23; test 1` on a flags word is a `u32 : 1` bitfield test**, not a
-  local `(flags >> 23) & 1`, when nothing else reads the shifted value (0x5a9860).
+  local `(flags >> 23) & 1`, when nothing else reads the shifted value (0x5a9840).

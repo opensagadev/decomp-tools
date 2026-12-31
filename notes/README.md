@@ -8,7 +8,7 @@ the original, or that a statement, local or block is shaped differently, usually
 differing instruction.
 
 Two sets of pages answer two questions. The functions and addresses in the first set are from LEGO Star Wars: The
-Complete Saga (saga-pc), those in `spots/` from LEGO Batman (lb1, Steam build), unless an entry names another game. All
+Complete Saga (saga-pc), those in `spots/` from LEGO Batman (lb1), unless an entry names another game. All
 games were built with the same compiler, so a rule from one holds in the others; a struct layout or a name does not.
 
 ## Why the compiler does it

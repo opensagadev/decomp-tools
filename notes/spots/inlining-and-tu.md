@@ -8,8 +8,8 @@ Same-TU inlining, header statics, what VC8 knows about the rest of the TU, and T
 
 - [confirmed] **Calls whose result is thrown away (`call NuVecDistSqr; fstp st(0)`) in the middle of a loop**:
   a big function of the same file inlined with NULL for its outputs. Call that function and mark it
-  `__forceinline`; a forwarding wrapper around a shared body adds an `fstp`/`fld` pair (0x0065f4b0 inlines
-  0x0065f200 twice).
+  `__forceinline`; a forwarding wrapper around a shared body adds an `fstp`/`fld` pair (0x0065f480 inlines
+  0x0065f1d0 twice).
 - [confirmed] **Callees from another file that appear inlined** (`NuStrCpy`, small file
   readers) match when copied in as a `static inline` helper or an open-coded
   loop; large ones need `__forceinline`.
@@ -36,19 +36,19 @@ Same-TU inlining, header statics, what VC8 knows about the rest of the TU, and T
 
 ## empty debug functions and varargs hooks
 
-- [confirmed] **An empty static debug function** (0x6a10a0, varargs hooks too) vanishes
+- [confirmed] **An empty static debug function** (0x6a1070, varargs hooks too) vanishes
   from callers, even through an inline helper, unless an earlier call in the file
   passes it a pointer. Then its calls are kept, with or without arguments, and VC8
   knows it clobbers nothing (LoadGizmoSys; the earlier real caller is
-  RegisterGizmoTypes 0x5bbb40). Declare it `static void F(...) {}`. Declaring it
+  RegisterGizmoTypes 0x5bbb20). Declare it `static void F(...) {}`. Declaring it
   `extern` keeps the call but loses that knowledge (eax dies).
 - [confirmed] **An empty callee (bare `ret`) that keeps its call and clobbers nothing**
   is such a hook, called once with a pointer by an unannotated function above the
-  caller (0x718570 with 0x6fceb0, 0x6cb1e0, 0x6b19c0). No sink global or volatile
+  caller (0x718520 with 0x6fce80, 0x6cb1b0, 0x6b1990). No sink global or volatile
   store is needed.
 - [confirmed] **Identical empty functions may be folded by the linker (ICF)**: declare
   one extern (call kept) and define another in the TU (caller keeps its
-  registers); matched 0x6d07b0.
+  registers); matched 0x6d0780.
 
 ## what VC8 knows about the rest of the file
 
@@ -68,7 +68,7 @@ Same-TU inlining, header statics, what VC8 knows about the rest of the TU, and T
 
 ## what the exe says about `static` and order
 
-- [confirmed] **A thunk means external, none means `static`** (below 0x51c5a0, Steam). The exe was linked
+- [confirmed] **A thunk means external, none means `static`** (below 0x51c560 in lb1). The exe was linked
   incrementally: each external function there has a `jmp` at 0x401005..0x402996, and calls from other
   files go through it; a `static` one has none and is called directly. So 0x4208f0 is external and its
   callee 0x420680 `static`. A direct call from another of our files to a `static` one means the two files
@@ -95,7 +95,7 @@ Same-TU inlining, header statics, what VC8 knows about the rest of the TU, and T
   and C++ TUs wants `struct tag` parameter types (NuVecNorm).
 - [confirmed] **A 10-byte `mov eax, offset global; jmp copy`** is `NuMtxCopyInline(dst, global)`
   with `dst` passed on untouched in `ecx`. So the function itself takes `dst` in `ecx`: a
-  member function (0x00499ff0), `__fastcall` (0x005c71c0, and 0x00728910 with `NuMtxCopyRaw`),
+  member function (0x00499ff0), `__fastcall` (0x005c71a0, and 0x007288c0 with `NuMtxCopyRaw`),
   or a `static __declspec(noinline)` with an `Unk_InlineUser_` caller (0x00426fc0, 0x004fe0b0).
 - [confirmed] **One inline constructor, two bodies**: a base constructor defined `inline` in its own
   .cpp is inlined there and called from every other file, so the derived constructor's copies
@@ -109,28 +109,28 @@ The bodies are in `$VC8/include` (`vector`, `xutility`, `xmemory`, `memory`, `xs
 Do not write them by hand: one explicit instantiation under the annotation matches.
 
 - [confirmed] **Members, protected ones too**:
-  `template bool std::vector<T *>::_Buy(unsigned int);` (0x006a0800), `basic_string::_Tidy`
-  (0x0069efa0), `basic_string::_Inside` (0x0069de00).
+  `template bool std::vector<T *>::_Buy(unsigned int);` (0x006a07d0), `basic_string::_Tidy`
+  (0x0069ef70), `basic_string::_Inside` (0x0069ddd0).
 - [confirmed] **A 46 to 62 byte helper around `memmove_s`** is a copy algorithm: with `jle`
-  `stdext::unchecked_copy` (0x0069dfa0) or `stdext::_Unchecked_move_backward` (0x006f6c30),
+  `stdext::unchecked_copy` (0x0069df70) or `stdext::_Unchecked_move_backward` (0x006f6c00),
   with `je` an uninitialized copy or move.
 - [confirmed] **Two identical checked-iterator constructors** are `_Vector_const_iterator` and
-  `_Vector_iterator`: instantiate one of each (0x0069e4e0, 0x0069eff0).
+  `_Vector_iterator`: instantiate one of each (0x0069e4b0, 0x0069efc0).
 - [confirmed] **Several copies of one algorithm in a file** need a local struct of the same
-  size for each address (0x006f6c30, 0x006f6c70).
+  size for each address (0x006f6c00, 0x006f6c40).
 - [confirmed] **A forwarder that loads an argument early only to fill a tag slot**
   (`mov ecx, [dest]`) is the inlined chain: call an inline wrapper with `_Move_cat(dest)`,
-  which takes `T *const &`, as an unused argument (0x006fb740, 0x006fb770, 0x006fa5d0).
+  which takes `T *const &`, as an unused argument (0x006fb710, 0x006fb740, 0x006fa5a0).
 - [confirmed] **A 7-byte `push ecx; mov al, [esp+3]; pop ecx; ret`** returns an empty tag struct
-  nobody set: instantiate `std::_Ptr_cat<T *, T *>` (0x0069df40, 0x0069df90) or `std::_Move_cat`
-  (0x0069e040). With no STL type known, `struct Cat {}; Cat f(void) { Cat c; return c; }`
-  gives the same bytes (0x006f3440, 0x006f3450).
+  nobody set: instantiate `std::_Ptr_cat<T *, T *>` (0x0069df10, 0x0069df60) or `std::_Move_cat`
+  (0x0069e010). With no STL type known, `struct Cat {}; Cat f(void) { Cat c; return c; }`
+  gives the same bytes (0x006f3410, 0x006f3420).
 
 ## translation unit boundaries
 
 - [confirmed] **A `__forceinline` wrapper lays out differently** from the same body
   written in place (AIMoveInstruction).
-- [confirmed] **Unity TUs**: one translation unit (0x6d24b0..0x6e1b86) holds what saga splits into
+- [confirmed] **Unity TUs**: one translation unit (0x6d2480..0x6e1b56) holds what saga splits into
   nufile, nufpar, implode, nufilepak, nuqt, nurdp, nuheap and the pad code.
   Static helpers' conventions only match with all their callers in that file. Expect
   more engine code to be built this way: check "called by" in `brief` before

@@ -1224,13 +1224,13 @@ Shapes where no natural source change was found, or only an unnatural one. Entri
 
 - [confirmed] **The two languages compile `a * b + c * d` in different operand orders.** A C file built as
   C++ (or the reverse) matches nearly everything and leaves a handful of big float functions with swapped
-  operands that no spelling fixes [lb1 0x566b60, 0x5690c0, 0x574480 and five more: all matched at once when
+  operands that no spelling fixes [lb1 0x566b40, 0x5690a0, 0x574460 and five more: all matched at once when
   the file became C].
 - [confirmed] **A symbol list settles it.** In the Mac build a C function is `_Name`, a C++ one `__Z...`,
   statics included. If every function of a file has a plain name, rename it to `.c` before permuting.
 - [confirmed] **An empty variadic function vanishes with its calls.** Retail that still pushes arguments to
   a one-byte `ret` had a body with its output compiled out; a store to its own parameter keeps the calls
-  [lb1 0x557d10].
+  [lb1 0x557cf0].
 - [confirmed] **A zero read from memory can be a loop's first test.** `fcomp qword [0.0]` before a
   `do ... while (elapsed < life)` is `while (elapsed < life)` with `elapsed = 0.0f` propagated into the
-  copied test [lb1 0x580ce0].
+  copied test [lb1 0x580cc0].
