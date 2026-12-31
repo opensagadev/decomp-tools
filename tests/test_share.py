@@ -1,4 +1,5 @@
 """The shares of a program that are matched (compare/share.py)."""
+import struct
 import types
 import unittest
 
@@ -35,9 +36,19 @@ class ShareTests(unittest.TestCase):
 
     def test_the_room_between_incrementally_linked_functions_does_not_count(self):
         data = b"\x90" * 0x10 + b"\xcc" * 0x20 + b"\x90" * 0x1d + b"\xcc" * 3
-        pe = types.SimpleNamespace(image_base=0x400000, optional=bytes(36) + (512).to_bytes(4, "little"), read_va=lambda va, size: data[va - 0x401000:][:size], sections=[
+        pe = types.SimpleNamespace(image_base=0x400000, directories=[], optional=bytes(36) + (512).to_bytes(4, "little"), read_va=lambda va, size: data[va - 0x401000:][:size], sections=[
             {"name": ".text", "virtual_address": 0x1000, "raw_size": 0x50, "virtual_size": 0x50, "characteristics": 0x20}])
         self.assertEqual(share.of_exe(pe, [])["linker"], [["0x00401010", "0x00401030"]])
+
+    def test_the_room_in_the_data_of_an_incremental_link_ends_at_the_debug_record(self):
+        used, room, record = b"text" * 100 + b"end\0", b"\0" * 76, b"RSDS"
+        data = used + room + record
+        directory = struct.pack("<IIHHIIII", 0, 0, 0, 0, 2, 4, 0x1000 + len(used + room), 0)
+        pe = types.SimpleNamespace(
+            image_base=0x400000, directories=[(0, 0)] * share.DEBUG + [(0x2000, 28)],
+            sections=[{"name": ".rdata", "virtual_address": 0x1000, "raw_size": len(data)}],
+            read_va=lambda va, size: (data + b"\0" * (0x1000 - len(data)) + directory)[va - 0x401000:][:size])
+        self.assertEqual(share.data_room(pe), [(0x401000 + 416, 0x401000 + len(used + room))])
 
     def test_a_byte_counts_once(self):
         done = share.share(self.PROGRAM, [row(0x1000, 0x20), row(0x1010, 0x10), row(0x1000, 0x20, False, 90.0)], [])
