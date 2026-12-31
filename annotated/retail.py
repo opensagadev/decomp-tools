@@ -124,6 +124,14 @@ class Judge:
             return str(error)
         return None if recorded.digest(ours) == wanted else "not the original's bytes, or an address in them is another one"
 
+    def gaps(self, placed):
+        """[(address, length)] of the game's functions that placed, [(start, end)], does not have."""
+        from annotated.hashes import holes, within  # it imports the game's manifest.py, which imports this module
+        have = sorted([*placed, *((row["address"], row["address"] + (row["size"] or 1)) for row in self.rows if library_of(row))])
+        empty = holes(have)
+        return [(address, min(sizes)) for address, sizes in sorted(self.lengths.items())
+                if address not in progress.LIBRARY and within(empty, address, address + min(sizes))]
+
     def constants(self, tus):
         """The addresses of the literals and thunks of the symbol file that src/ has."""
         ours = constants(tus)

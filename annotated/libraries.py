@@ -14,7 +14,7 @@ from compare.archive import prepare_member
 from compare.binary import COFF, BinaryError, ObjectAnalysis, PreparedBindings, compared_data, relocate_function
 from mapped.symbols import bindings_for, library_of
 from vc8 import project
-from vc8.placed import IMPORT, locators
+from vc8.placed import IMPORT, is_constant, locators
 
 HANDLERS = "___safe_se_handler_table"
 
@@ -50,7 +50,9 @@ def items():
         bindings.setdefault(HANDLERS[:-5] + "count", handlers // 4)  # the linker's: a number, not an address
     prepared, out, pointers = PreparedBindings(bindings), [], locators(rows)
     for obj, names in members().values():
-        inside = labels(obj, bindings)
+        # its own copy of a literal, which src/ can have too, at another address
+        own = {name: at[name]["address"] for name in names if name not in bindings and is_constant(name)}
+        inside = labels(obj, bindings) | own
         known = PreparedBindings(bindings | inside) if inside else prepared
         kinds = {s["name"]: bool(s["type"] & 0x20) for s in obj.defined_symbols()}
         for name in names:

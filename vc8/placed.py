@@ -49,7 +49,10 @@ class Addresses:
 
     def __init__(self, rows):
         self.at, self.thunks = defaultdict(set), {}
+        ours = {row["symbol"] for row in rows if is_constant(row["symbol"]) and not row.get("unit")}
         for row in rows:
+            if row.get("unit") and row["symbol"] in ours:
+                continue  # a library's own copy of a literal that src/ has too
             if row["symbol"].startswith(THUNK):
                 self.thunks[row["symbol"].partition("(")[2][:-1]] = row["address"]
             else:
@@ -102,7 +105,9 @@ class Piece:
         for at, symbol, relative, addend in self.relocations:
             if symbol.section_idx > 0 and symbol.section_idx == self.symbol.section_idx:
                 target = self.address + symbol.value - self.symbol.value
-                if self.symbol.type != coff.FUNCTION:  # the original can have more room between two variables of a file
+                # the original can have more room between two variables of a file, and an incremental link lets a function
+                # that has a thunk call itself through it
+                if self.symbol.type != coff.FUNCTION or relative and symbol.name == self.symbol.name:
                     with contextlib.suppress(LookupError):
                         target = find(self.unit, symbol)
             else:

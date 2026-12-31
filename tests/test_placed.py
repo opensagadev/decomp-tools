@@ -54,6 +54,18 @@ class PlacedTests(unittest.TestCase):
         thunk = Addresses(rows((0x2000, "_called"), (0x100a, "@ILT+5(_called)")))
         self.assertEqual(self.operands(piece((CALLED, coff.DIR32, 0)).filled(thunk.find)), [0x100a])
 
+    def test_a_function_calls_itself_through_its_thunk_if_it_has_one(self):
+        ours = piece((F, coff.REL32, 0))
+        direct, through = rows((0x1000, F.name)), rows((0x1000, F.name), (0x100a, f"@ILT+5({F.name})"))
+        self.assertEqual(self.operands(ours.filled(Addresses(direct).find)), [0x1000 - 0x1005 & 0xffffffff])
+        self.assertEqual(self.operands(ours.filled(Addresses(through).find)), [0x100a - 0x1005])
+
+    def test_a_librarys_copy_of_a_literal_is_not_ours(self):
+        text = coff.Symbol("??_C@_02@ab?$AA@", 0, 2, 0, coff.EXTERNAL)
+        ours, theirs = ({"address": a, "symbol": text.name, "unit": unit} for a, unit in ((0x2000, ""), (0x3000, "x.lib:a.obj")))
+        self.assertEqual(Addresses([ours, theirs]).find("a.cpp", text), 0x2000)
+        self.assertEqual(Addresses([theirs]).find("a.cpp", text), 0x3000)
+
     def test_a_thunk_jumps_to_its_function(self):
         self.assertEqual(thunk(0x100a, 0x2000), b"\xe9\xf1\x0f\0\0")
         self.assertEqual(thunk(0x2000, 0x100a), b"\xe9\x05\xf0\xff\xff")
