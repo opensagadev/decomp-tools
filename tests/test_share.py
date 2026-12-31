@@ -50,6 +50,15 @@ class ShareTests(unittest.TestCase):
             read_va=lambda va, size: (data + b"\0" * (0x1000 - len(data)) + directory)[va - 0x401000:][:size])
         self.assertEqual(share.data_room(pe), [(0x401000 + 416, 0x401000 + len(used + room))])
 
+    def test_the_room_at_the_end_of_data_does_not_count(self):
+        def room(zeros):
+            data = b"text" * 100 + b"\0" * zeros
+            return share.data_room(types.SimpleNamespace(image_base=0x400000, directories=[], sections=[
+                {"name": ".data", "virtual_address": 0x3000, "raw_size": len(data), "virtual_size": 0x9000}],
+                read_va=lambda va, size: data[va - 0x403000:][:size]))
+        self.assertEqual(room(96), [(0x403000 + 416, 0x403000 + 496)])
+        self.assertEqual(room(48), [])
+
     def test_a_byte_counts_once(self):
         done = share.share(self.PROGRAM, [row(0x1000, 0x20), row(0x1010, 0x10), row(0x1000, 0x20, False, 90.0)], [])
         self.assertEqual(done["exact_match_bytes"], 0x20)
