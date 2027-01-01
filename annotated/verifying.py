@@ -389,6 +389,8 @@ def verify(argv, found=None):
         known_wrong = results.unfinished()
         defined.clear()
         differing.clear()
+        for _, ok in built:
+            defined.update(dict.fromkeys((addr for addr, _ in ok), True))
         for piece in retail.variables([tu for tu, _ in built], judge.rows):
             defined[piece.address] = False
             if why := judge.why_not(piece):
@@ -420,7 +422,8 @@ def verify(argv, found=None):
             other += 1
             fails.append((address, name, progress.SYMBOL_FILE, why))
             print(f"ROW  {address:08x} {name}: {why}   [{Path(progress.SYMBOL_FILE).relative_to(match.ROOT)}]")
-        written = symbols.placed()
+        # placed() has only the game's code; outside it, what src/ has is what was compared
+        written = symbols.placed().keys() | {addr for _, ann in todo for addr, _, _ in ann}
         for row in [*results.rows(), *results.rows("data")] if results._instead is None else ():
             address = int(row["address"], 16)
             if row["status"] == "exact" and address not in written and address not in defined:
