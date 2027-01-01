@@ -43,8 +43,12 @@ BUDGET = ROOT / "config/standalone-budget.json"
 KEY = "non-standalone"
 # Bump when the cached result or its key changes meaning.
 FORMAT = 1
-LANGUAGES = {"c": ["-x", "c", "-std=c89"], "c++": ["-x", "c++", "-std=c++98", "-fdelayed-template-parsing"]}
+LANGUAGES = {"c": "src/standalone_check.c", "c++": "src/standalone_check.cpp"}  # the made-up unit that includes the header
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
+
+
+def language_flags(language):
+    return [*GAME.analysis_language(LANGUAGES[language]), *(["-fdelayed-template-parsing"] if language == "c++" else [])]
 
 
 def module_headers(root=ROOT):
@@ -64,7 +68,7 @@ def compile_all(flags, language):
     from . import layoutcheck
     ci = layoutcheck.cindex()
     unit = str(ROOT / "src/all_headers_check.c")
-    tu = ci.Index.create().parse(unit, args=[*flags, *LANGUAGES[language]],
+    tu = ci.Index.create().parse(unit, args=[*flags, *language_flags(language)],
                                  unsaved_files=[(unit, all_headers_source())],
                                  options=ci.TranslationUnit.PARSE_SKIP_FUNCTION_BODIES)
     errors = [f"{relative(d.location.file)}:{d.location.line}: {d.spelling}" for d in tu.diagnostics
@@ -132,7 +136,7 @@ class Clang:
         ci = layoutcheck.cindex()
         from . import unitcache  # noqa: PLC0415
         # The worktree's own path is no input: worktrees share the cache.
-        common = unitcache.portable([clang_version(ci), self.flags, LANGUAGES])
+        common = unitcache.portable([clang_version(ci), self.flags, *map(language_flags, LANGUAGES)])
         self.common = hashlib.sha256(common.encode()).hexdigest()
 
     def compile(self, header, language, error_limit=1):
@@ -146,9 +150,9 @@ class Clang:
 def compile_header(header, flags, language, error_limit=1):
     from . import layoutcheck
     ci = layoutcheck.cindex()
-    unit = str(ROOT / "src/standalone_check.c")
+    unit = str(ROOT / LANGUAGES[language])
     source = f'#include "{header}"\n#include "{header}"\n'
-    tu = ci.Index.create().parse(unit, args=[*flags, *LANGUAGES[language], f"-ferror-limit={error_limit}"],
+    tu = ci.Index.create().parse(unit, args=[*flags, *language_flags(language), f"-ferror-limit={error_limit}"],
                                  unsaved_files=[(unit, source)],
                                  options=ci.TranslationUnit.PARSE_SKIP_FUNCTION_BODIES)
     errors = [f"{relative(d.location.file)}:{d.location.line}: {d.spelling}" for d in tu.diagnostics
