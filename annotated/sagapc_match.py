@@ -26,6 +26,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import manifest
@@ -69,6 +70,7 @@ def build():
     return {u: o for u, o in built.items() if o}
 
 
+@lru_cache(maxsize=None)
 def short(name):
     """'int __cdecl Ns::Fn(int)' or '_Fn' -> 'Ns::Fn' / 'Fn', as our names read."""
     return re.sub(r".*?(\b[\w:~]+)\s*\(.*", r"\1", name).lstrip("_").split("@")[0]

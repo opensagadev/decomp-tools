@@ -38,7 +38,7 @@ import source
 import vc8
 
 TOOLS = ("brief", "committed", "copies", "disasm", "fuzzy", "ghidra_known", "ghidra_status", "libmatch", "like", "link", "linkmap", "linkstat",
-         "namecheck", "new", "order", "permute", "protos", "results", "retail", "saga", "sagapc_match", "selfcheck", "shaders", "short", "siblings",
+         "namecheck", "new", "order", "permute", "port", "protos", "results", "retail", "saga", "sagapc_match", "selfcheck", "shaders", "short", "siblings",
          "spell", "statics", "symbols", "targets", "tiny", "twindiff", "twinmap", "units", "vtable")
 
 # modules that are commands: commands/, or a game's own file of the name in tools/
