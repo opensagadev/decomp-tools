@@ -22,7 +22,7 @@ def main(argv):
         sys.exit(__doc__)
     toolchain, source = map(Path, argv)
     names = [name for c in compilers.COMPILERS.values() for name in (f"{c.folder}/include", f"{c.sdk}/Include")]
-    dirs = [d for name in ("dxsdk/Include", "dxsdk-apr2006/Include", *names) if (d := toolchain / name).is_dir()]
+    dirs = [d for name in ("dxsdk/Include", *names) if (d := toolchain / name).is_dir()]
     wanted = set()
     for d in dirs + [source]:
         for f in d.rglob("*"):

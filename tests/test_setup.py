@@ -71,6 +71,39 @@ class SetupTests(unittest.TestCase):
         self.assertFalse((self.target / "msvc8/include/extra.h").exists())
         self.assertEqual((self.target / "msvc8/bin/cl.exe").read_bytes(), b"compiler")
 
+    def test_sources_fetches_what_is_missing_and_then_says_nothing(self):
+        self.compiler()
+        self.pins["msvc8"]["source"] = True
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            setup.sources(self.target, "msvc8")
+            first = said.getvalue()
+            setup.sources(self.target, "msvc8")
+        self.assertIn("Installed compiler", first)
+        self.assertEqual(said.getvalue(), first)
+        self.assertEqual(self.found(), {"msvc8/bin/cl.exe", "msvc8/include/a.h", "msvc8/include/sys/b.h"})
+
+    def test_sources_replaces_another_version_in_the_same_folder(self):
+        self.compiler()
+        self.pins["lib-1"] = self.pins.pop("msvc8") | {"folder": "lib", "source": True}
+        self.pins["lib-2"] = {**self.pins["lib-1"], "trees": {}, "files": {
+            "b.c": {"from": "VC/bin/other.exe", "sha256": digest(b"not wanted")}}}
+        with contextlib.redirect_stderr(io.StringIO()):
+            setup.sources(self.target, "lib-1")
+            self.assertEqual(setup.sources(self.target, "lib-2"), self.target)
+        self.assertEqual(self.found(), {"lib/b.c"})
+
+    def test_a_game_gets_its_compiler_and_the_sources_of_its_libraries(self):
+        self.compiler()
+        self.pins["lib-1"] = {**self.pins["msvc8"], "folder": "lib", "source": True}
+        game = self.target.parent / "game"
+        (game / "tools").mkdir(parents=True)
+        (game / "tools/settings.py").write_text('COMPILER = "vc8-sp1"\nLIBRARIES = ["lib-1"]\n')
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            setup.main([str(self.target), "--game", str(game)])
+        self.assertEqual({path.name for path in self.target.iterdir()}, {"msvc8"})
+        self.assertTrue((game / "src/lib/lib/bin/cl.exe").is_file())
+
     def test_wrong_content_leaves_the_installed_part_alone(self):
         self.compiler()
         setup.install("msvc8", self.target)

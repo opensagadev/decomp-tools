@@ -23,7 +23,7 @@ from pathlib import Path
 import manifest
 import match
 import reloccheck
-from vc8 import coff
+from vc8 import coff, setup
 
 SECTIONS = {".text", ".text$x", ".xdata$x", ".rdata", ".rdata$r", ".data", ".bss", ".drectve", ".sxdata"}
 DIRECTIVES = {'/DEFAULTLIB:"LIBCMT"', '/DEFAULTLIB:"OLDNAMES"', '/DEFAULTLIB:"uuid.lib"', '/DEFAULTLIB:"libcpmt"'}
@@ -138,6 +138,12 @@ def branches(text, cpp):
     return out
 
 
+def known(path):
+    """Whether a file below src/ is a library's that vc8/setup.py fetched, or one that manifest.ALLOWED pins."""
+    pin = setup.FETCHED.get(path.resolve()) or manifest.ALLOWED.get(path.relative_to(match.ROOT).as_posix())
+    return pin is not None and path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == pin
+
+
 def stray(path):
     """Why a file has no place where it is, or None: src/ holds C and C++ under
     the names every check looks for, manifest.ONLY_NOTES notes, neither a tool's
@@ -147,7 +153,7 @@ def stray(path):
     top = top.relative_to(match.ROOT).as_posix()
     if path.is_symlink():
         return f"{rel.as_posix()}: no symlinks in {top}/"
-    if path.is_file() and manifest.ALLOWED.get(rel.as_posix()) == hashlib.sha256(path.read_bytes()).hexdigest():
+    if known(path):
         return None
     more = getattr(manifest, "OTHER_FILES", ()) if kinds is SOURCES else ()
     if any(p.startswith(".") for p in rel.parts) or not path.is_dir() and path.suffix not in (*kinds, *more):

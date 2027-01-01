@@ -1,5 +1,7 @@
 """The compilers that a game can have been built with, and what is different between them.
 
+    python3 vc8/compilers.py SETTINGS    # the folder of the compiler that a game's tools/settings.py names
+
 A game names its own once: `compiler_name` of its project.Game, or COMPILER in the tools/progress.py of a game with
 address comments. Without that it is Visual C++ 2005 SP1.
 """
@@ -32,3 +34,9 @@ def get(name):
     if name not in COMPILERS:
         raise SystemExit(f"unknown compiler {name}; there are {', '.join(COMPILERS)}")
     return COMPILERS[name]
+
+
+if __name__ == "__main__":
+    import runpy
+    import sys
+    print(get(runpy.run_path(sys.argv[1])["COMPILER"]).folder)

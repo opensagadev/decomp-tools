@@ -180,6 +180,11 @@ class AnnotatedTests(unittest.TestCase):
             for name, text, refused in (("COPYING", "terms", False), ("COPYING", "other", True), ("LICENSE", "terms", True)):
                 (root / "src" / name).write_text(text)
                 self.assertEqual(surface.stray(root / "src" / name) is not None, refused, (name, text))
+            fetched = (root / "src/LICENSE").resolve()
+            with patch.dict(surface.setup.FETCHED, {fetched: hashlib.sha256(b"terms").hexdigest()}):
+                self.assertIsNone(surface.stray(fetched))
+                fetched.write_text("changed")
+                self.assertIsNotNone(surface.stray(fetched))
 
     def test_annotations_name_the_function_below(self):
         from annotated import matching

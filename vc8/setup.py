@@ -1,24 +1,32 @@
 """Download the compiler of a game and what belongs to it, each part checked against vc8/toolchain.json.
 
-    python3 vc8/setup.py FOLDER [PART...]
+    python3 vc8/setup.py FOLDER [--game ROOT] [PART...]
 
-FOLDER gets one directory per part. A part that is already there and unchanged is left alone.
+--game stands for the compiler and the LIBRARIES that ROOT/tools/settings.py names. FOLDER gets one directory per part. A part that is already there and unchanged is left alone.
 
     msvc8          the compiler, linker and headers of Visual C++ 2005 SP1, with its Platform SDK
     msvc8-rtm      the compiler of the first release, for libraries that were built with it
     msvc71         the compiler, linker and headers of Visual C++ 2003, with its Platform SDK
     msvc71-sp1     the same of its service pack 1
     msvc8-runtime  libcmt.lib and libcpmt.lib of the security update KB971090 (needs 7-Zip)
-    dxsdk          headers and x86 libraries of the DirectX SDK of August 2007
+    dxsdk-aug2007  headers and x86 libraries of the DirectX SDK of August 2007, in dxsdk/
     dxsdk-apr2006  the same of April 2006, for a game that imports d3dx9_30.dll (needs 7-Zip)
+    nvapi          NVIDIA's nvapi.lib and its license
+    d3dx9          Microsoft's shader compiler, two DLLs in their cabinets (100 MB to download; needs 7-Zip)
     wibo           bin/wibo, which runs the compiler on Linux
     objdiff        bin/objdiff-cli, which compares two objects
+    libogg-1.1.3, libvorbis-1.2.0
+                   the sources of a library that games were built with, from Xiph.Org's repositories. They go into
+                   ROOT/src/lib
 
-Without a PART it installs msvc8, dxsdk and wibo. Needs git, but no Python packages.
+Without a PART or a game it installs msvc8, dxsdk-aug2007 and wibo. Needs git, but no Python packages. A game's match.py calls
+sources() too, so that nothing is compiled without them.
 """
 import argparse
 import hashlib
 import json
+import os
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,8 +34,13 @@ import sys
 import tempfile
 import time
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from vc8 import compilers  # noqa: E402  (needs the path above)
+
 PINS = Path(__file__).with_name("toolchain.json")
-DEFAULT = ("msvc8", "dxsdk", "wibo")
+DEFAULT = ("msvc8", "dxsdk-aug2007", "wibo")
+FETCHED = {}  # {path: sha256} of what sources() put below src/: the checks of a game's own source leave it alone
 
 
 def pins():
@@ -164,17 +177,59 @@ def install(name, target):
     print(f"Installed {part['name']} in {folder}")
 
 
+def sources(target, *names):
+    """Have those of these parts that are sources below target, and nothing else in their folders; returns target. Says
+    nothing when they are there. For a game's match.py, so several may run at once."""
+    names = [name for name in names if pins()[name].get("source")]
+    for name in names:
+        part = pins()[name]
+        FETCHED.update({(target / part.get("folder", name) / file).resolve(): pin["sha256"] for file, pin in part["files"].items()})
+
+    def missing():
+        return [name for name in names if changed(pins()[name], target / pins()[name].get("folder", name))]
+    if not missing():
+        return target
+    import contextlib
+    import fcntl
+    target.mkdir(parents=True, exist_ok=True)
+    lock = os.open(target, os.O_RDONLY)  # the folder itself: a game's src/ may hold no other file
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with contextlib.redirect_stdout(sys.stderr):
+            for name in missing():
+                shutil.rmtree(target / pins()[name].get("folder", name), ignore_errors=True)  # another version's files
+                install(name, target)
+    except (OSError, ValueError) as error:
+        sys.exit(f"setup: {error}")
+    finally:
+        os.close(lock)
+    return target
+
+
+def of_game(root):
+    """The parts that a game names in its tools/settings.py."""
+    settings = runpy.run_path(str(root / "tools/settings.py"))
+    return [compilers.get(settings["COMPILER"]).folder, *settings["LIBRARIES"]]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
     parser.add_argument("part", nargs="*", help="default: " + " ".join(DEFAULT))
+    parser.add_argument("--game", type=Path, metavar="ROOT", help="also what ROOT/tools/settings.py names")
     args = parser.parse_args(argv)
-    unknown = set(args.part) - set(pins())
+    parts = [*(of_game(args.game) if args.game else ()), *args.part] or DEFAULT
+    unknown = set(parts) - set(pins())
     if unknown:
         parser.error(f"unknown part {', '.join(sorted(unknown))}; there are {', '.join(pins())}")
     try:
-        for name in args.part or DEFAULT:
-            install(name, args.folder.resolve())
+        for name in parts:
+            if not pins()[name].get("source"):
+                install(name, args.folder.resolve())
+            elif not args.game:
+                parser.error(f"{name} goes into a game's src/lib: give --game")
+        if args.game:
+            sources(args.game / "src/lib", *parts)
     except (OSError, ValueError) as error:
         sys.exit(f"setup: {error}")
 

@@ -33,6 +33,7 @@ import reloccheck
 from annotated import libraries, made, retail, surface, symbols
 from annotated.hashes import *  # noqa: F403
 from annotated.hashes import known_starts
+from vc8 import setup
 
 # Source that CI compiles. File names reach a compiler command line, so keep
 # them boring. Hand-written machine code (inline asm, _emit, naked functions,
@@ -74,7 +75,7 @@ def lint(src, pins, found=None):
     rel = src.relative_to(match.ROOT).as_posix()
     if not SAFE_PATH.fullmatch(rel):
         return f"{rel}: file names may only use A-Z a-z 0-9 _ . / -"
-    if manifest.ALLOWED.get(rel) == hashlib.sha256(src.read_bytes()).hexdigest():
+    if surface.known(src):
         return None
     if src.suffix in (".hlsl", *getattr(manifest, "OTHER_FILES", ())):  # read by the shader compiler alone, which lint_expanded() checks
         return None
@@ -134,7 +135,7 @@ def lint_expanded(src, pins, found=None):
     norm = lambda p: os.path.realpath(p).lower() + "/"  # noqa: E731
     tools = tuple(norm(d) for d in (match.VC8, match.vc8_bin(src).parent, match.DXSDK, match.WINSDK6))
     root = norm(match.SRC)
-    allowed = {norm(match.ROOT / k) for k in manifest.ALLOWED}  # lint() already pinned their content
+    allowed = {norm(p) for p in (*(match.ROOT / k for k in manifest.ALLOWED), *setup.FETCHED)}  # lint() checked their content
     rel = src.relative_to(match.ROOT)
     # each asm line of a pinned function may come out of the preprocessor once
     pinned = Counter(line.strip() for f in pinned_asm(as_compiled(src.read_text(errors="replace")))
@@ -466,7 +467,8 @@ def verify(argv, found=None):
         for tu, _ in built:  # last: the checks above say which variables were compared
             rel = tu.src.relative_to(match.ROOT).as_posix()
             bad_links, unseen = surface.unchecked(tu, {m for _, _, m in tu.mangled()}, ck.compared, same)
-            unseen = unseen if match.COMPLETE else ()  # else what isn't annotated yet would all be here
+            # of an unfinished game what isn't annotated yet would all be here, of a library what the game doesn't use
+            unseen = unseen if match.COMPLETE and tu.src.resolve() not in setup.FETCHED else ()
             why = [f"{rel}: {w}" for w in bad_links]
             if found is not None:
                 found.update((kind, pin, rel, tu.dem.get(name, name)) for kind, pin, name in unseen)

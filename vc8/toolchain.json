@@ -287,8 +287,9 @@
       }
     }
   },
-  "dxsdk": {
+  "dxsdk-aug2007": {
     "name": "DirectX SDK (August 2007)",
+    "folder": "dxsdk",
     "git": {
       "url": "https://github.com/NovaRain/DXSDK_Collection",
       "commit": "61827822ad945fac5acb3123ab00c378654bfcd7"
@@ -306,6 +307,7 @@
   },
   "dxsdk-apr2006": {
     "name": "DirectX SDK (April 2006)",
+    "folder": "dxsdk",
     "package": {
       "url": "https://archive.org/download/dxsdk_apr2006/dxsdk_apr2006.exe",
       "sha256": "013157a7fe0ca24bda201bd408357bc1abd363dd3b1fbfa3bfe6764acbe1a729",
@@ -321,6 +323,41 @@
       "Lib/x86": {
         "from": "Lib/x86",
         "sha256": "141b9d6321ad3f57243291a4d9356d40753ca0d639540f323cd84163732d950c"
+      }
+    }
+  },
+  "nvapi": {
+    "name": "NVIDIA NVAPI",
+    "git": {
+      "url": "https://github.com/NVIDIA/nvapi",
+      "commit": "51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e"
+    },
+    "files": {
+      "x86/nvapi.lib": {
+        "from": "x86/nvapi.lib",
+        "sha256": "a978cfd614997950695475385ec9a455274c70175854cdfda86fcf3156c4f68e"
+      },
+      "License.txt": {
+        "from": "License.txt",
+        "sha256": "84726b60c17fe0f71f92a6c074c3d4087370886eba5d21ccc4ec55db37d6c8ba"
+      }
+    }
+  },
+  "d3dx9": {
+    "name": "Direct3D's HLSL compiler (DirectX End-User Runtimes, June 2010)",
+    "package": {
+      "url": "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe",
+      "sha256": "053f76dcbb28802e23341b6a787e3b0791c0fa5c8d4d011b1044172dbf89c73b",
+      "layers": []
+    },
+    "files": {
+      "AUG2007_d3dx9_35_x86.cab": {
+        "from": "AUG2007_d3dx9_35_x86.cab",
+        "sha256": "6891a70890d5b0bed82a41c47211690a73b24b6df331b83135ed647ff13b1aca"
+      },
+      "OCT2006_d3dx9_31_x86.cab": {
+        "from": "OCT2006_d3dx9_31_x86.cab",
+        "sha256": "fd8c9c23aea007aa92eca130446913ef04d9fc78e0e6fc3c49c25d210889de61"
       }
     }
   },
@@ -342,6 +379,222 @@
       "objdiff-cli": {
         "from": "https://github.com/encounter/objdiff/releases/download/v3.8.1/objdiff-cli-linux-x86_64",
         "sha256": "c8290281e82114bcc1a06ff73061110d3902a177822e750337de2537188e358f"
+      }
+    }
+  },
+  "libogg-1.1.3": {
+    "name": "libogg 1.1.3",
+    "source": true,
+    "version": "1.1.3",
+    "folder": "libogg",
+    "git": {
+      "url": "https://github.com/xiph/ogg",
+      "commit": "3daf430dd4186a450caaaa8bd19b3ef2942cfe40"
+    },
+    "files": {
+      "COPYING": {
+        "from": "COPYING",
+        "sha256": "d2ab5758336489da61c12cc5bb757da5339c4ae9001f9bb0562b4370249af814"
+      },
+      "include/ogg/ogg.h": {
+        "from": "include/ogg/ogg.h",
+        "sha256": "4304d4e2b0f14dd638c12a3956f98a2f421c13818c3ccc10d193c1f42edd65f4"
+      },
+      "include/ogg/os_types.h": {
+        "from": "include/ogg/os_types.h",
+        "sha256": "25a79ff58c49b429834d744141e27046579e107d4eeaa564e1d1a46d725ebac9"
+      },
+      "src/bitwise.c": {
+        "from": "src/bitwise.c",
+        "sha256": "70b22e3f514e3e2b7146136ba2116b37892ef31101d6a6d718d03003cd188f47"
+      },
+      "src/framing.c": {
+        "from": "src/framing.c",
+        "sha256": "fd9e6e8d7b35d9e83fe5b18c34a605aab9bf1805a950715352b528ac65746639"
+      }
+    }
+  },
+  "libvorbis-1.2.0": {
+    "name": "libvorbis 1.2.0",
+    "source": true,
+    "version": "1.2.0",
+    "folder": "libvorbis",
+    "git": {
+      "url": "https://github.com/xiph/vorbis",
+      "commit": "aa7deae7d778550e5e9e16d6318c72a1f5f42a99"
+    },
+    "files": {
+      "COPYING": {
+        "from": "COPYING",
+        "sha256": "045268414de7e90eb43968f749e99b9d463d64a4c3b2029087043e2686eccec6"
+      },
+      "include/vorbis/codec.h": {
+        "from": "include/vorbis/codec.h",
+        "sha256": "662c83da6d704a130f0f370bdd66e3bb29e9832ed925e3a7439493a144c5db00"
+      },
+      "include/vorbis/vorbisfile.h": {
+        "from": "include/vorbis/vorbisfile.h",
+        "sha256": "5477731db55d1ba3262f3905bb7a0bc7c81f07078b5287db00e078629f31a28d"
+      },
+      "lib/analysis.c": {
+        "from": "lib/analysis.c",
+        "sha256": "e49c56161e015a440688bbd5c8a7e86e2a7db53be6141dbe7b690a8d7f4c90ee"
+      },
+      "lib/backends.h": {
+        "from": "lib/backends.h",
+        "sha256": "8eb540b4380ab62e350cf4236cb271be7e0d0cee07f22037f953c35ab181fbc2"
+      },
+      "lib/bitrate.c": {
+        "from": "lib/bitrate.c",
+        "sha256": "c7e62362a00ac00790a23711133ec0f3341eefa5d21c8b4905ffe801b376a971"
+      },
+      "lib/bitrate.h": {
+        "from": "lib/bitrate.h",
+        "sha256": "32bd8cf6c2411adbf919bfc4fea31d2c05f064090ac44fba212249adfab20914"
+      },
+      "lib/block.c": {
+        "from": "lib/block.c",
+        "sha256": "e4ffefe8a4f9b96b0517d8f96a3a71931fc2fcfc2de61236c34bc7ca651d3e05"
+      },
+      "lib/codebook.c": {
+        "from": "lib/codebook.c",
+        "sha256": "45a1a065c6f6be3c9dfa68f5faf110b939ca9a15fba3c5148a1288f0793c7187"
+      },
+      "lib/codebook.h": {
+        "from": "lib/codebook.h",
+        "sha256": "3da558e712228be5797c76f0ed298356e23224317be66da657f4eb8dbaa32367"
+      },
+      "lib/codec_internal.h": {
+        "from": "lib/codec_internal.h",
+        "sha256": "3ec1ebbefe0eab12d0a42783e35d86e2e52e9324d29013000357b93cb0ac2545"
+      },
+      "lib/envelope.c": {
+        "from": "lib/envelope.c",
+        "sha256": "b03120d7b90cf6d346ced3ad10f0f54443a984924da536f015779cdbc64aaab6"
+      },
+      "lib/envelope.h": {
+        "from": "lib/envelope.h",
+        "sha256": "2a225a12cb9e428afb9fd19710c2e775428cd610652c9041a90f64f912778482"
+      },
+      "lib/floor0.c": {
+        "from": "lib/floor0.c",
+        "sha256": "77d9f359110f978983978fbcb465af56f04d12bcab8bb89c86f972ab6344aa9c"
+      },
+      "lib/floor1.c": {
+        "from": "lib/floor1.c",
+        "sha256": "3f54fb6a7a76e728c789638ff59cd0e7d23bed16f65b5835ee784fa3eeadadbc"
+      },
+      "lib/highlevel.h": {
+        "from": "lib/highlevel.h",
+        "sha256": "4392668a7b9cd6d5e4ef770a67a5f7fe79b6500e0bc83d64fca634e60ec1eff9"
+      },
+      "lib/info.c": {
+        "from": "lib/info.c",
+        "sha256": "c608271bbeec8ea9c651813b7531c912ab6a276b4f89b6f31f7372b9442bdd19"
+      },
+      "lib/lookup.c": {
+        "from": "lib/lookup.c",
+        "sha256": "c1af00d125d512191dfaf2d71940c7dd5613f1cd083305eacd3aeea0513a232e"
+      },
+      "lib/lookup.h": {
+        "from": "lib/lookup.h",
+        "sha256": "75910c7ffbc565a85a41d50310fb5698020ec72f420e1663d59ccfdb7c70f4d9"
+      },
+      "lib/lookup_data.h": {
+        "from": "lib/lookup_data.h",
+        "sha256": "23909e39dd8b5da5d04bb1629f6283c9f5d5c31ebf9c95b61ebc73f053309b58"
+      },
+      "lib/lpc.c": {
+        "from": "lib/lpc.c",
+        "sha256": "6a1e6928c6143f075af29f1dac28a1b1639dd12fe71795983b0bad059ad50d96"
+      },
+      "lib/lpc.h": {
+        "from": "lib/lpc.h",
+        "sha256": "052622c6d65c01a15e73657b0093c2e50b0ced9212d174c74bbf1558dc8bde03"
+      },
+      "lib/lsp.c": {
+        "from": "lib/lsp.c",
+        "sha256": "9b718dd7bfb3690620c0dccf7ea1381b03850128f2bb308ae9263588ba7c40e1"
+      },
+      "lib/lsp.h": {
+        "from": "lib/lsp.h",
+        "sha256": "ed2576d492c49cee4be900d28a3d191e95ae8812c7d2f8aa7331c427a476dff1"
+      },
+      "lib/mapping0.c": {
+        "from": "lib/mapping0.c",
+        "sha256": "12a696f4dfa665e031ad013754dd0cecc8073f19cf1ce67bc9e04c567b02a242"
+      },
+      "lib/masking.h": {
+        "from": "lib/masking.h",
+        "sha256": "9bf17c30b84af3f2c18a06ba09a10408086ed5e5c609bc45f244014900deb5c1"
+      },
+      "lib/mdct.c": {
+        "from": "lib/mdct.c",
+        "sha256": "808eddc1f80b75ca1722ad763e558f1173789016f930b4eb5f3b19252d36d56b"
+      },
+      "lib/mdct.h": {
+        "from": "lib/mdct.h",
+        "sha256": "3f8a39369f2a745b4acae8277207889ebc97b61c403510a6791de82fde0cf522"
+      },
+      "lib/misc.h": {
+        "from": "lib/misc.h",
+        "sha256": "b624b2b5d632cf6ba20b8aab53a07a7c4d2163ceec0b57c62ea0d9d86a7ea2f0"
+      },
+      "lib/os.h": {
+        "from": "lib/os.h",
+        "sha256": "2842f96ac2b60d8efb34250a0a3a8368464194f82ce67e0b6e061c0f53bf090c"
+      },
+      "lib/psy.c": {
+        "from": "lib/psy.c",
+        "sha256": "7a5eb988cd46b1acb4ca5934a8978460475ff7359c4a5b82a03c48333fa2fe5e"
+      },
+      "lib/psy.h": {
+        "from": "lib/psy.h",
+        "sha256": "da82487afd1755a2f7695ee02ab6e5b9a2c9d0b708ca93993c5f6f9d7fbefb68"
+      },
+      "lib/registry.c": {
+        "from": "lib/registry.c",
+        "sha256": "07fd0b8d356606e4ab5c9867e988192a46b8690b7d82aaa2924ef7b1aced2e1c"
+      },
+      "lib/registry.h": {
+        "from": "lib/registry.h",
+        "sha256": "3c4ba369b582a8a1edf0391b1fdfeccf3a5b120f268612f4ce4689d62567c909"
+      },
+      "lib/res0.c": {
+        "from": "lib/res0.c",
+        "sha256": "e30fb090c8ebc10b0e9cdc4eab99ba69337fbab7f1ef8fe80e207ce7275a7571"
+      },
+      "lib/scales.h": {
+        "from": "lib/scales.h",
+        "sha256": "c1f5678439b0807c328bc8d7215a3e0514995e5fde8f19516e86929e2210e4ed"
+      },
+      "lib/sharedbook.c": {
+        "from": "lib/sharedbook.c",
+        "sha256": "96b6cdb1c48737e36643034d0aa271ae16d2d58ae6859d1b536358a8af5babb4"
+      },
+      "lib/smallft.c": {
+        "from": "lib/smallft.c",
+        "sha256": "74bec43ccbf3e74ae0ba3f2264a1d8d814a90da67b28d6e51ff3d17fd644d0f4"
+      },
+      "lib/smallft.h": {
+        "from": "lib/smallft.h",
+        "sha256": "69586478af43cc40cc80e2f6b98f68d86896024be3e33b0f1b76364ed1a4722e"
+      },
+      "lib/synthesis.c": {
+        "from": "lib/synthesis.c",
+        "sha256": "6faceda1dcb34166a73935bcd0739d9f09f1d03fa8268f2373b3b1f2f5d70438"
+      },
+      "lib/vorbisfile.c": {
+        "from": "lib/vorbisfile.c",
+        "sha256": "56b6e968b8e1667b7d21ad576bc566f0a948a8bb2607e29ba1af18c4efb8afad"
+      },
+      "lib/window.c": {
+        "from": "lib/window.c",
+        "sha256": "fee254198a9b7f085f9b6fa90d548dc0d606de3be0e550cbc65b1cdd858755f8"
+      },
+      "lib/window.h": {
+        "from": "lib/window.h",
+        "sha256": "f9f15c093ed02cb09dbecb847349d1ab63a26e46d8b6702fdc2309f545c52aef"
       }
     }
   }

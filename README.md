@@ -12,9 +12,11 @@ questions: what is in the original, does our source compile to the same bytes, a
 |---|---|
 | the original | the game's `.exe` as it was sold, in `res/orig/`. Everyone brings their own copy; it is never committed, and CI does not have it |
 | `src/` | the C and C++ source we write |
+| `tools/settings.py` | what the tools have to know about the game: its name, its compiler, the libraries it was built with, and a few addresses |
 | `config/symbols.csv` | what we call things: address, symbol, size, type and unit of every function and variable. The unit is the source file, or for library code the library and its object, `libcmt.lib:exit.obj` |
 | `config/retail-hashes.csv` | what the original contains: address, size and hash of every function and variable. Written from the original, and never changed after that. With it, anyone can check the source without owning the game |
-| the compiler | the one that built the original, Visual C++ 2005 or 2003, with its SDKs. `make setup` downloads them, and wibo to run them on Linux |
+| the compiler | the one that built the original, Visual C++ 2005 or 2003, with its SDKs. `make setup` downloads them, and wibo to run them on Linux. `vc8/toolchain.json` has every version and the hash of every file |
+| other sources | Ogg and Vorbis, where a game was built with them. `LIBRARIES` in `tools/settings.py` names the releases; they come from Xiph's own repositories into the ignored `src/lib/` |
 | the original's libraries | the C runtime and DirectX, as Microsoft shipped them. They come with the compiler. Their functions are checked and counted like the game's own |
 | sister games | the source of saga-pc and saga, where a game shares their engine. `make reference` downloads them |
 
@@ -182,16 +184,17 @@ comments. `annotated/func.py` puts the steps of matching one function behind one
 loses a match, and write the message of a commit that adds functions.
 
 `annotated/ghidra/` has the scripts that build a game's Ghidra project from what the source knows, and a plugin that
-colours what is matched. The game's Makefile includes `annotated/ghidra/ghidra.mk`.
+colours what is matched. `annotated/ghidra/ghidra.mk` has its commands.
+
+`annotated/game.mk` has the commands of `make`, the Ghidra ones too. The game's Makefile includes it, and has only what no other
+game needs. Its `.clang-format` and `.clang-tidy` are links to `source/clang-format` and `source/clang-tidy`.
 
 `annotated/verifying.py` is the same check for a machine without the original, such as GitHub's: it compares with hashes
 that `annotated/hashes.py` wrote from it, and refuses source that nothing would compare (`annotated/surface.py`). The
 game's `tools/manifest.py` has its settings.
 
-A game names the compiler that built the original once: `compiler_name` in its class, or `COMPILER` in the
-`tools/progress.py` of a game with annotations. `vc8/compilers.py` has the names and what differs; without one it is
-`vc8-sp1`. For another one, `make setup` has to install that compiler's part of `vc8/toolchain.json`, and
-`tools/match.py` has to point `VC8` and `WINSDK6` at its folders. `c2trace` works with Visual C++ 2005 SP1 only, and
+A game names the compiler that built the original once, `COMPILER` in `tools/settings.py`, and `make setup` installs it with the
+game's `LIBRARIES`. `vc8/compilers.py` has the names and what differs; without one it is `vc8-sp1`. `c2trace` works with Visual C++ 2005 SP1 only, and
 `notes/` was measured on it.
 
 A game that none of these compilers built uses `source.run` with a `source.project.Project`.
