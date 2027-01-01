@@ -64,6 +64,7 @@ Each runs as `python3 tools/decomp.py TOOL` in a game. `--help` says more.
 | `brief` | what is known about a function before you write it, and which ones are ready |
 | `new`, `tiny` | starts a function in its file, with the sister game's source; writes the one-line functions itself |
 | `siblings`, `like` | our matched functions that are the most similar, or have the same instructions at a differing spot |
+| `copies`, `vtable` | functions that the compiler made more than once from one source body; the virtual functions of a class |
 | `fuzzy`, `committed` | how close the unfinished functions are, in percent; how close the committed text of one is |
 
 **Find out why it differs**
