@@ -4,9 +4,19 @@ name: Check a game
 # of the game, ever. A game's own workflow has one job after it, `build`, which is the status its main branch requires.
 on:
   workflow_call:
+    inputs:
+      upload:
+        description: Whether to keep the linked exe for download
+        type: boolean
+        default: true
+      stand-in:
+        description: Whether `make link` needs an exe, and gets the stand-in that selfcheck makes from src/
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read # the list of caches
 
 jobs:
   # What has to run. Not a `paths` filter: that would leave the required status waiting for ever.
@@ -17,6 +27,14 @@ jobs:
       source: ${{ steps.changed.outputs.source }}
       tools: ${{ steps.changed.outputs.tools }}
     steps:
+      # What a run of this pull request saved, the next one would prefer to main's. Green has to mean main's compiler.
+      - name: no cache of its own
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=$GITHUB_REF" --jq .total_count)
+          [ "$count" = 0 ] || { echo "::error::$GITHUB_REF has ${count:-an unknown number of} caches of its own: a maintainer has to delete them (gh cache delete --all --ref $GITHUB_REF)"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2 # a pull request's first parent is the current main
@@ -58,12 +76,18 @@ jobs:
         uses: ./tools/decomp-tools/.github/actions/setup
       # source/unitcache.py: what the scans found in each file, with the files that it includes. An older cache still has
       # the files that did not change.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: scans
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cache
           key: scans-${{ hashFiles('tools/**/*.py', 'src/**') }}
           restore-keys: scans-
       - run: make -j2 --output-sync=target check-source
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.scans.outputs.cache-hit != 'true'
+        with:
+          path: build/cache
+          key: ${{ steps.scans.outputs.cache-primary-key }}
 
   match:
     name: matches
@@ -89,18 +113,32 @@ jobs:
         run: |
           tools/decomp.py results
           git diff --exit-code || { echo "::error::run tools/decomp.py results and commit what it writes"; exit 1; }
-      # In a game that is not finished, a function may get worse for the sake of others: the matching report shows that.
+      # Finished: every function outside the libraries is exact. In another game a function may get worse for the sake of
+      # others: the matching report shows that.
       - name: a finished game stays finished
         if: github.event_name == 'pull_request'
         run: |
-          open='[.functions[] | select(.exact_match | not) | "\(.address) \(.name)"]'
-          if git cat-file -e HEAD^1:matching.json && [ "$(git show HEAD^1:matching.json | jq "$open | length")" = 0 ]; then
-            jq -r "$open[]" matching.json | tee "$RUNNER_TEMP/open"
-            [ ! -s "$RUNNER_TEMP/open" ] || { echo "::error::main has every function exact, and this has not"; exit 1; }
-          fi
+          git cat-file -e HEAD^1:matching.json || exit 0
+          git show HEAD^1:matching.json > "$RUNNER_TEMP/main.json"
+          jq -r --slurpfile main "$RUNNER_TEMP/main.json" '
+            def open: (.exact_match or .library) | not;
+            ([.functions[] | select(.exact_match) | {key: .address, value: true}] | from_entries) as $exact
+            | if any($main[0].functions[]; open) then empty
+              else ($main[0].functions[] | select(.exact_match and ($exact[.address] | not))), (.functions[] | select(open)) end
+            | "\(.address) \(.name)"' matching.json | sort -u | tee "$RUNNER_TEMP/lost"
+          [ ! -s "$RUNNER_TEMP/lost" ] || { echo "::error::every function is exact on main, and these are not"; exit 1; }
       - name: link
-        run: make -j"$(nproc)" link
+        env:
+          STAND_IN: ${{ inputs.stand-in }}
+        run: |
+          if [ "$STAND_IN" = true ]; then
+            tools/decomp.py selfcheck --stand-in
+            export DERIVED=build/selfcheck/standin
+            export EXE="$DERIVED/$(sed -n 's/^EXE = "\(.*\)"$/\1/p' tools/settings.py)"
+          fi
+          make -j"$(nproc)" link
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.upload
         with:
           name: matching
           path: build/*.exe

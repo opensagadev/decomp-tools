@@ -6,9 +6,7 @@ runs:
   steps:
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: "3.12"
-        cache: pip
-        cache-dependency-path: tools/requirements.txt
+        python-version: "3.12" # without its cache of packages: it would also save one in a pull request's run
 
     - name: packages
       shell: bash
@@ -20,8 +18,10 @@ runs:
           sudo apt-get install -y --no-install-recommends llvm llvm-18 7zip
         fi
 
-    # A pull request's own runs may fill it with anything, so `make vc8` checks every file of it against its hash.
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    # Only main saves a cache: a pull request could fill one with a changed compiler, take that change back, and be judged
+    # with it. check.yml refuses a pull request that has a cache of its own.
+    - id: toolchain
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           build/tools
@@ -31,3 +31,11 @@ runs:
     - name: fetch or verify the compiler
       shell: bash
       run: make vc8
+
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: github.ref == 'refs/heads/main' && steps.toolchain.outputs.cache-hit != 'true'
+      with:
+        path: |
+          build/tools
+          build/downloads
+        key: ${{ steps.toolchain.outputs.cache-primary-key }}
