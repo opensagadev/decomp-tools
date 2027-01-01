@@ -6,11 +6,13 @@ import sys
 import match
 import progress
 from annotated import linkstat, symbols
+from compare.binary import PE
 from vc8 import gaps
 
 NODUPLICATES = 1  # how a COMDAT says that a second one is an error
 LITERAL = ("??_C@", "__real@", "__xmm@")  # the only thing two of these can differ in is their name
 LABEL = re.compile(r"^\$?(LN|L|T|SG|S)\d+$")  # the compiler numbers them per file
+PRODUCTS = {0x6D: "C", 0x6E: "C++"}  # what Visual C++ 2005 signs its objects with
 TWICE = re.compile(r"(?:error LNK2005|warning LNK4006): (?:\".*\" \((\S+)\)|(\S+)) already defined in ", re.M)
 
 
@@ -117,3 +119,16 @@ def write(objects, said, path):
             print(f"  {kind}: {len(rows)}, such as {rows[0][0][:100]}", file=sys.stderr)
     if not missing and not twice and "error" in said:
         print(said[-2000:], file=sys.stderr)
+
+
+def languages(original, ours):
+    """Say how many C and C++ files each of the two programs was linked from, those of its libraries too: the linker counts
+    them in the Rich header. A game of another compiler has none of these."""
+    counts = []
+    for path in (original, ours):
+        found = PE(path).rich() if path.is_file() else None
+        counts.append({language: sum(e["count"] for e in found["entries"] if e["product_id"] == product)
+                       for product, language in PRODUCTS.items()} if found else None)
+    if all(counts) and any(counts[0].values()):
+        print("link: compiled files with the libraries': " + ", ".join(
+            f"{counts[0][language]} {language} in the original and {counts[1][language]} in ours" for language in PRODUCTS.values()), file=sys.stderr)
