@@ -20,12 +20,11 @@ class Repositories(unittest.TestCase):
             (root / "tools").mkdir()
             (root / "tools/run").write_text("x\n")
             (root / "tools/run").chmod(0o755)
-            (root / ".style").symlink_to("x")
             wanted = repos.templates(root)
         self.assertEqual(wanted["tools/run"], ("100755", "587be6b4c3f93f93c489c0111bba5596147a26cb"))
-        self.assertEqual(wanted[".style"][0], "120000")
-        lines, _ = repos.differences(wanted, {"tools/run": ("100644", wanted["tools/run"][1])}, {})
-        self.assertEqual(lines, ["  .style: missing", "  tools/run: differs"])
+        self.assertEqual(wanted["Makefile"][0], "120000")
+        lines, _ = repos.differences(wanted, wanted | {"tools/run": ("100644", wanted["tools/run"][1]), "Makefile": None}, {})
+        self.assertEqual(lines, ["  Makefile: missing", "  tools/run: differs"])
 
     def test_a_reason_without_a_difference_shows(self):
         same = {"settings": lambda _: repos.SETTINGS, "rules": lambda _: repos.RULES}

@@ -161,7 +161,7 @@ an error with a fixed title, listed in the action, for scripts to read. The last
 | `compare/` | what the tools use to read programs, objects and libraries, to hash them and to count. No commands |
 | `report/` | `matching.json`, the badges, the README numbers, the comment on pull requests, and `repos.py`, which lists where a repository's GitHub settings or its files out of `templates/` differ from the others' |
 | `notes/` | what is known about the compiler, and the catalogue that `idiomscan` reads |
-| `templates/` | the files and links that every game has the same, each at its place |
+| `templates/` | the files that every game has a copy of, each at its place. `report/repos.py` compares them |
 
 ## Set up a game
 
@@ -169,7 +169,7 @@ A game pins this repository as a submodule, `tools/decomp-tools`, and describes 
 What never differs between games is not copied. The commands are `decomp.py` here, `requirements.txt` has the Python packages,
 and `make hooks` points Git at `annotated/hooks/`. The Makefile, `.clang-format` and `.clang-tidy` are looked for at the top of a
 repository, so they are links into the submodule. The workflows, the Dependabot file and Git's own files have to be real
-files. `templates/` has those and the links. A new game starts from
+files. `templates/` has those. A new game starts from
 [decomp-template-msvc](https://github.com/opensagadev/decomp-template-msvc), which has all of this.
 
 `tools/extra.mk` is for the `make` targets that only one game has. A module of `annotated/commands/` (`match`, `manifest`,

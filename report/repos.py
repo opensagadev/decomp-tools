@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What differs between the repositories that use these tools: their settings on GitHub, and the files they copied from
-templates/. It only reports, and changes nothing.
+templates/, and LINKS. It only reports, and changes nothing.
 
     python3 report/repos.py             every repository
     python3 report/repos.py lsw2 lij1   these
@@ -8,6 +8,7 @@ templates/. It only reports, and changes nothing.
 It asks GitHub with `gh`, for the newest `main` of each, and compares with templates/ as it is here. SETTINGS and RULES are
 what every repository has. A difference that is meant is in MEANT, with its reason.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -29,6 +30,9 @@ SETTINGS = {
     "has_wiki": False,
     "license": "GPL-3.0",
 }
+# at the top of a game, where other programs look for them
+LINKS = {"Makefile": "tools/decomp-tools/annotated/Makefile", ".clang-format": "tools/decomp-tools/source/clang-format",
+         ".clang-tidy": "tools/decomp-tools/source/clang-tidy"}
 # of `main`: pull requests only, squashed, nobody rewrites or deletes it, and the last job of the CI has to pass
 RULES = {"deletion": True, "non_fast_forward": True, "pull_request": ["squash"], "required_status_checks": ["build"]}
 
@@ -67,18 +71,17 @@ def rules(repository):
     return out
 
 
+def blob(data):
+    """Git's hash of a file, or of the path that a link has."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
 def templates(folder=TEMPLATES):
-    """{path: (mode, hash)} of the files in templates/, as Git names them."""
-    out = {}
-    for path in sorted(folder.rglob("*")):
-        if path.is_symlink():
-            data, mode = os.readlink(path).encode(), "120000"
-        elif path.is_file() and "__pycache__" not in path.parts:
-            data, mode = path.read_bytes(), "100755" if os.access(path, os.X_OK) else "100644"
-        else:
-            continue
-        done = subprocess.run(["git", "hash-object", "--stdin"], input=data, capture_output=True, check=True)
-        out[path.relative_to(folder).as_posix()] = mode, done.stdout.decode().strip()
+    """{path: (mode, hash)} of LINKS and of the files in templates/, as Git names them."""
+    out = {path: ("120000", blob(target.encode())) for path, target in LINKS.items()}
+    for path in folder.rglob("*"):
+        if path.is_file():
+            out[path.relative_to(folder).as_posix()] = "100755" if os.access(path, os.X_OK) else "100644", blob(path.read_bytes())
     return out
 
 
