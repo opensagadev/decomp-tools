@@ -20,11 +20,13 @@ from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import io
 import os
+from pathlib import Path
 import re
 import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 
 import match
 import progress
@@ -138,11 +140,20 @@ def executable(found, imports):
     return head + bytes(PAGE - len(head)) + image
 
 
+def started(tool, exe, log):
+    """A command of the game at work on the stand-in; log: the file for what it says. What it keeps of an exe stays beside it."""
+    with open(log, "w") as out:
+        return subprocess.Popen([sys.executable, *tool], cwd=match.ROOT,
+                                env={**os.environ, "EXE": str(exe), "DERIVED": str(exe.parent), "NO_COLOR": "1"},
+                                stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+
+
 def run(tool, exe):
-    """What a command of the game says about the stand-in, and its exit code. What it keeps of an exe stays beside the stand-in."""
-    done = subprocess.run([sys.executable, *tool], cwd=match.ROOT, env={**os.environ, "EXE": str(exe), "DERIVED": str(exe.parent), "NO_COLOR": "1"},
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    return done.stdout, done.returncode
+    """What a command of the game says about the stand-in, and its exit code."""
+    handle, log = tempfile.mkstemp(dir=exe.parent, suffix=".log")
+    os.close(handle)
+    code = started(tool, exe, log).wait()
+    return Path(log).read_text(errors="replace"), code
 
 
 def differing(said):
@@ -179,13 +190,18 @@ def matching(found, imports, calls, exact):
     exe = FOLDER / "spoiled" / progress.EXE.name
     exe.parent.mkdir(parents=True)
     exe.write_bytes(executable([(a, bad.get(a, data)) for a, data in found], imports))
-    with ThreadPoolExecutor() as pool:  # each run has one process, so the two and verify go side by side
-        runs = [pool.submit(run, program, FOLDER / folder / progress.EXE.name) for folder in ("standin", "spoiled")]
+    # Each run is one process, so both and verify go side by side. No threads here: verify forks.
+    runs = [(started(program, exe, log), log) for exe in (FOLDER / "standin" / progress.EXE.name, exe)
+            for log in [exe.with_suffix(".log")]]
+    try:
         out += verifying(whole, chosen)
-    said, _ = runs[0].result()
+    finally:
+        for process, _ in runs:
+            process.wait()
+    said = runs[0][1].read_text(errors="replace")
     if lost := exact - listed("MATCH", said):
         out.append(f"match does not find {len(lost)} exact functions in their own bytes, such as {min(lost):#010x}:\n{tail(said)}")
-    said, _ = runs[1].result()
+    said = runs[1][1].read_text(errors="replace")
     for kind, wrong in (("a wrong byte", chosen), ("a call to another function", callers)):
         if accepted := wrong - differing(said):
             out.append(f"match accepts {len(accepted)} of {len(wrong)} functions with {kind}, such as {min(accepted):#010x}")
@@ -231,8 +247,11 @@ def reading(address):
                 continue
             if folder == "standin" or "ADDRESS" in tool:
                 tools.append((folder, tool.replace("ADDRESS", f"{address:#010x}").replace("FILE", symbols.placed()[address][0])))
+    # The first that needs build/manifest.tsv of an exe writes it, which takes longest: one of each exe alone, then the others.
+    tools.sort(key=lambda job: not job[1].startswith("fingerprint"))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        said = list(pool.map(lambda job: run([command, *job[1].split()], FOLDER / job[0] / progress.EXE.name), tools))
+        said = [done for jobs in (tools[:2], tools[2:])
+                for done in pool.map(lambda job: run([command, *job[1].split()], FOLDER / job[0] / progress.EXE.name), jobs)]
     broken = []
     for (folder, tool), (text, code) in zip(tools, said):
         about = f"{tool} with the {'wrong byte' if folder == 'spoiled' else 'stand-in'}"
