@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 jobs:
-  # What the pull request can have broken. Not a `paths` filter: that would leave the required status waiting for ever.
+  # What has to run. Not a `paths` filter: that would leave the required status waiting for ever.
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -29,16 +29,16 @@ jobs:
       - id: changed
         run: |
           source=true tools=true
-          # A push to main always checks everything. So does a pull request where Git can't tell what changed.
+          # Where Git can't tell what changed, everything runs. So it does by hand (Actions, Run workflow).
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet HEAD^1 HEAD -- tools/decomp-tools; then
+            tools=false
+            echo "the same version of the shared tools: not testing them"
+          fi
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD) && [ -n "$files" ]; then
             # `make check` reads the notes on functions, and `results` writes the README's numbers and the badges
             if ! grep -qvE '^(docs/|[^/]*\.md$|LICENSE$)' <<< "$files" && ! grep -qE '^(docs/(functions|badges)/|README\.md$)' <<< "$files"; then
               source=false
               echo "only documents changed: nothing to compile"
-            fi
-            if ! grep -qvE '^(src/|config/|docs/|matching\.json$|[^/]*\.md$|LICENSE$)' <<< "$files"; then
-              tools=false
-              echo "the tools did not change: not testing them"
             fi
           fi
           echo "source=$source" >> "$GITHUB_OUTPUT"
@@ -68,7 +68,7 @@ jobs:
           path: build/cache
           key: scans-${{ hashFiles('tools/**/*.py', 'src/**') }}
           restore-keys: scans-
-      - run: make check-source
+      - run: make -j2 --output-sync=target check-source
 
   match:
     name: matches
@@ -113,8 +113,8 @@ jobs:
           path: build/*.exe
           if-no-files-found: error
 
-  # A new version of the shared tools that stopped checking would pass everything above. This takes the most time, and a
-  # pull request that leaves the tools and the workflows alone can't break what it tests.
+  # A new version of the shared tools that stopped checking would pass everything above. This takes the most time, so it
+  # runs only when their version changes.
   tools:
     name: shared tools find mistakes
     needs: changes
