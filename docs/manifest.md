@@ -71,6 +71,29 @@ its score in `matching.json`. Left out are the padding between functions and var
 
 `make proof` writes the numbers into the README; `make progress` prints how far the game's own functions are.
 
+## Names and addresses
+
+`config/symbols.csv` says which address of the original each function and variable has. `src/` has no addresses above
+its functions. One row per name:
+
+```
+address,symbol,size,ctype,unit
+0x00401060,?Greet@@YAXPBD@Z,66,,hello/greeting.cpp
+```
+
+- `symbol` is the linker's name, `file.cpp:name` for a file-local one, so the row also covers code the compiler
+  generates, such as ``Menu::`scalar deleting destructor'``. A function that `src/` has carries its `size`.
+- `make new` and `tools/decomp-tools/decomp.py tiny` add the rows of what they write. For a function you wrote by hand:
+  `tools/decomp-tools/decomp.py symbols --set 0x00401060 Greet`. Until then
+  no check looks at it.
+- After a rename, a changed signature or a move to another file, run `tools/decomp-tools/decomp.py symbols`: it updates the rows.
+- Search the file for the address before you write a function.
+- `matching.json` says which functions are exact. `make proof` writes it; never edit it by hand.
+- A body that does not compile yet stays in `#if 0` below `// TODO NAME 0x...` (`NAME` in `tools/settings.py`). It has no linker name, so it gets
+  no row.
+- A function without a row has no known address in the original: a helper that the functions around it need.
+- A body ported from another project says so above it: `// from saga-pc legogame/hub.cpp`.
+
 ## Files
 
 A game has those of them that it needs.
@@ -80,7 +103,7 @@ A game has those of them that it needs.
 | file in `config/` | what |
 |---|---|
 | `confirmed.txt`, `rejected.txt` | names of unwritten functions checked by hand, and names proven wrong |
-| `symbols.csv` | the address of every function and variable, under its linker name ([rules](source-rules.md#names-and-addresses)); `tools/decomp-tools/decomp.py symbols` keeps it up to date |
+| `symbols.csv` | the address of every function and variable, under its linker name ([how](#names-and-addresses)); `tools/decomp-tools/decomp.py symbols` keeps it up to date |
 | `starts.txt` | function starts that `tools/decomp-tools/decomp.py retail` cannot find by itself |
 | `skip.txt` | addresses `make new` should not offer at random |
 
