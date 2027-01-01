@@ -93,8 +93,10 @@ def tool(arguments, runner="wibo", environment=None):
         response.write("\n".join(subprocess.list2cmdline([word]) for word in arguments if word != "/lib"))
         response.flush()
         mode = ["/lib"] if "/lib" in arguments else []
+        # wibo keeps its temporary files there; Wine has folders of its own and can crash with TMPDIR set
+        environment = environment or {**os.environ, "TMPDIR": str(work)}
         done = subprocess.run([runner, str(match.VC8 / "bin/link.exe"), *mode, f"@{windows(response.name)}"], stdin=subprocess.DEVNULL,
-                              stdout=said, stderr=subprocess.STDOUT, env={**(environment or os.environ), "TMPDIR": str(work)})
+                              stdout=said, stderr=subprocess.STDOUT, env=environment)
         said.seek(0)
         return said.read().decode("latin-1").replace("\r", ""), done.returncode
 
