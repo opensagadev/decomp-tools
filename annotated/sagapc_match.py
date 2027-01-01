@@ -15,7 +15,7 @@ symbols), so it is real. Prints counts; -o writes one line per hit.
 --names, in a game whose module progress has SAGAPC_NAMES, rewrites that file: for every address without a name
 checked by hand whose saga-pc hit is unique and agrees, the name, as method saga-pc (also in saga: real) or
 saga-pc-guess (saga-pc's own: a hint). Wrong one? List the address in rejected.txt (dropped here too) or give the right
-name in confirmed.txt (it always wins).
+name in confirmed.txt (it always wins). The other tools read the file only once it is in git (git add).
 """
 import argparse
 import csv
