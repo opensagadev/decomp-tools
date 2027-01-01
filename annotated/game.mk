@@ -22,8 +22,8 @@ clean:
 # README.md and docs/badges/
 proof: hooks
 	@$(MAKE) --no-print-directory fmt
-	tools/decomp-tools/decomp.py symbols
-	@if [ -f "$(EXE)" ]; then set -x; tools/decomp-tools/decomp.py retail; fi
+	@if [ -f "$(EXE)" ]; then set -ex; tools/decomp-tools/decomp.py symbols; tools/decomp-tools/decomp.py retail; \
+	 else echo "proof: no $(EXE), which symbols and retail read: config/symbols.csv is left as it is"; fi
 	tools/decomp-tools/decomp.py results
 	@if [ ! -f "$(EXE)" ]; then echo "proof: no $(EXE), so nothing was compared with it"; \
 	 elif tools/decomp-tools/decomp.py match > build/match.log 2>&1; then tail -1 build/match.log; \

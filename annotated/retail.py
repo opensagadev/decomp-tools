@@ -1,7 +1,7 @@
 """The game's retail-hashes.csv: a match is exact when our bytes, with every address filled in, hash to the original's.
 
     retail               write the file, and the addresses of the literals, imports and thunks into the symbol file.
-                         Needs the exe
+                         Needs the exe. Fails if a hash that the file has already is another one
     retail --base OLD    fail when a hash of OLD, an earlier version of the file, was altered, or when a function has none any
                          more: the original never changes
 
@@ -215,12 +215,15 @@ def write():
             kept.append({**r, "size": unit.size})
     rows += kept
     found += kept
-    symbols.write(progress.SYMBOL_FILE, sorted(rows, key=lambda r: (r["address"], r["symbol"])) + inlined)
     extents = {(address, size) for address, sizes in exe.man.items() for size in sizes} | {(p.address, p.size) for p in [*written, *data]}
     extents |= {(item.address, len(item.data)) for item in made.items() if item.data is not None}
     extents |= jumps | {(r["address"], r["size"]) for r in [*found, *library.values()] if r["size"] and not r["symbol"].startswith(IMPORT)}
     imports = {(r["address"], 4): import_name(r["symbol"]) for r in found if r["symbol"].startswith(IMPORT)}
-    recorded.record(manifest.HASHES, exe.image, extents, imports)
+    try:
+        recorded.record(manifest.HASHES, exe.image, extents, imports)
+    except ValueError as error:
+        sys.exit(f"retail: {error}")
+    symbols.write(progress.SYMBOL_FILE, sorted(rows, key=lambda r: (r["address"], r["symbol"])) + inlined)
     print(f"retail: {len(extents) + len(imports)} hashes -> {manifest.HASHES.relative_to(match.ROOT)}")
 
 
