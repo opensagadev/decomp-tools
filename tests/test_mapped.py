@@ -120,7 +120,7 @@ class LinkOrderTests(MappedCase):
                 {"address": "0x00402010", "units": ["lib/ogg-vorbis/vorbis/info.c"]},
                 {"address": "0x00402000", "units": ["lib/ogg-vorbis/vorbis/info.c"]}], "data": []}))
             keys = linkorder.source_keys(units, report)
-        objects = [f"build/obj/{name}.obj" for name in ("x/two", "vendored/vorbis/info", "none", "x/one")]
+        objects = [f"src/{name}.c" for name in ("x/two", "lib/ogg-vorbis/vorbis/info", "none", "x/one")]
         self.assertEqual(linkorder.ordered(objects, keys), [objects[3], objects[1], objects[0], objects[2]])
 
     def test_a_unit_with_only_data_links_behind_the_owner_of_the_data_in_front(self):
@@ -134,15 +134,11 @@ class LinkOrderTests(MappedCase):
 
     def test_the_units_go_into_the_library_that_covers_their_address(self):
         libraries = {"engine": 0x405000, "shader": 0x409000}
-        keys = {"x/game": 0x401000, "x/shader": 0x409010, "x/engine": 0x405000}
-        objects = [f"build/obj/{name}.obj" for name in ("x/shader", "x/other", "x/engine", "x/game")]
+        keys = {"x/game": 0x401000, "x/shader": 0x409010, "x/engine": 0x405000, "x/late": 0x409020}
+        units = [f"src/{name}.c" for name in ("x/late", "x/shader", "x/other", "x/engine", "x/game")]
         with patch.object(linkorder, "source_keys", return_value=keys), \
-                patch.object(project.game, "libraries", libraries):
-            for part, expected in ((["--program"], [objects[3], objects[1]]), (["--library", "engine"], [objects[2]]),
-                                   (["--library", "shader"], [objects[0]]), (["--libraries"], ["engine", "shader"])):
-                with self.subTest(part=part), redirect_stdout(io.StringIO()) as output:
-                    linkorder.main([*part, *objects])
-                    self.assertEqual(output.getvalue().split(), expected)
+                patch.multiple(project.game, libraries=libraries, library_of_unit={"x/late": "engine"}, create=True):
+            self.assertEqual(linkorder.parts(units), {None: [units[4], units[2]], "engine": [units[3], units[0]], "shader": [units[1]]})
 
 
 class BuiltUnitsTests(MappedCase):

@@ -38,13 +38,11 @@ An include that nothing in the unit uses shifts the numbers as well. `_do_maya_m
 when a header gained or lost declarations, and were exact again once the unused includes of `edrender.h` and
 `customise.h` were gone from their units.
 
-## The fragile list
+## Fragile functions
 
-[config/fragile-functions.txt](https://github.com/opensagadev/saga-pc/blob/main/config/fragile-functions.txt) lists these functions by linker symbol.
-`make proof` prints a lost one as `fragile lost:` and fails. A fragile flip caused by a correct header or type
-change is accepted with `--allow-fragile` (`make proof ALLOW_FRAGILE=1`) and named in the pull request
-description. The fragile functions get one tuning pass when the headers are final; do not drop a correct type
-change to keep them exact. Add a function to the list only when it was exact and reacts to the symbol count.
+These react to the symbol count of their unit, in saga-pc: `NetStats::Draw`, `BoltTypes_Configure`, `DebrisSetup2` and
+`SubItemMenu`. A correct header or type change wins over them: name the function that flips in the pull request, and
+accept the loss with `results ADDRESS`. Do not drop a correct type change to keep one exact.
 
 ## Where a variable's candidate number comes from
 

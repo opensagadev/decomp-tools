@@ -555,7 +555,11 @@ def main(argv):
     if len(args.set) % 2:
         parser.error("--set needs a name for each address")
     if getattr(progress, "SYMBOLS_BY_HAND", False):
-        sys.exit("symbols: the symbol file of this game is written by hand")
+        said = "symbols: the symbol file of this game is written by hand"
+        if args.set or args.drop:
+            sys.exit(said)
+        print(said)  # `make proof` calls this command in every game
+        return 0
     if (args.set or args.drop) and not kept_file():
         parser.error("here the comments in src/ have the addresses: change them")
     os.environ.pop("SYMBOLS", None)  # here the comments speak, or the game's own file

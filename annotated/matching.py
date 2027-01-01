@@ -281,6 +281,11 @@ def tu_key(src, deps):
         h.update(p.encode() + _sha(p) + repr(_names.get(os.path.basename(p).lower())).encode())
     return h.hexdigest()
 
+def use_build(name, flags):
+    """Compile for one of the game's other builds (BUILDS in tools/settings.py) from here on: with more flags, into its own folder."""
+    plain = match.cflags
+    match.BUILD, match.cflags = match.BUILD / name, lambda src: [*plain(src), *flags]
+
 def obj_path(src):
     src = unit(src)
     return match.BUILD / (src.relative_to(match.SRC).as_posix().replace("/", "__") + ".obj")
@@ -314,14 +319,14 @@ def redefinitions(said):
 def build(src):
     """(object, None), or (None, the compiler's complaint). The object is
     reused while its tu_key holds: cl's /showIncludes names what it read, kept
-    beside the object as <name>.d. Objects land by rename, so tools may run
+    beside the object as <name>.d, with cl's warnings. Objects land by rename, so tools may run
     side by side on one build/. Of a file that another one includes: that one's."""
     src = unit(src)
     match.BUILD.mkdir(parents=True, exist_ok=True)
     obj = obj_path(src)
     dep = obj.with_suffix(".d")
     try:
-        key, deps = json.loads(dep.read_text())
+        key, deps, *_ = json.loads(dep.read_text())
         if obj.exists() and key == tu_key(src, deps):
             return obj, None
     except (OSError, ValueError):
@@ -343,7 +348,7 @@ def build(src):
     if None in deps:  # an include we can't locate: never reuse this object
         dep.unlink(missing_ok=True)
     else:
-        part.write_text(json.dumps([tu_key(src, deps), deps]))
+        part.write_text(json.dumps([tu_key(src, deps), deps, said]))
         os.replace(part, dep)
     return obj, None
 
