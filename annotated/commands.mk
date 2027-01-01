@@ -27,7 +27,7 @@ verify:
 	$(SHA1SUM) -c config/checksum.sha1
 
 # check src/ against config/retail-hashes.csv, as CI does (no exe needed): this is the
-# judge (docs/manifest.md). BASE=FILE, an older one: its hashes must be unchanged
+# judge (tools/decomp-tools/docs/manifest.md). BASE=FILE, an older one: its hashes must be unchanged
 check:
 	@[ -z "$(BASE)" ] || tools/decomp-tools/decomp.py retail --base "$(BASE)"
 	tools/decomp-tools/decomp.py manifest verify -s
@@ -48,8 +48,8 @@ fmt-check:
 	  || $(SOURCES) -exec clang-format --dry-run -Werror {} +
 
 # the checks of the source: format, clang-tidy (tools/decomp-tools/source/clang-tidy), and no more of the forms
-# docs/source-rules.md bans than config/oddscan-budget.json allows. CI runs this one too. A game whose src/ clang can't
-# read yet has no .clang-tidy
+# tools/decomp-tools/docs/source-rules.md bans than config/oddscan-budget.json allows. CI runs this one too. A game whose
+# src/ clang can't read yet has no .clang-tidy
 check-source: lint check-scans
 
 lint: fmt-check

@@ -925,7 +925,7 @@ def shell():
     if shutil.which("wibo") and importlib.util.find_spec("pefile"):
         return
     if "DECOMP_SHELL" in os.environ or not (ROOT / "flake.nix").is_file() or not shutil.which("nix"):
-        sys.exit(f"{NAME}: wibo or pefile missing: see docs/setup.md")
+        sys.exit(f"{NAME}: wibo or pefile missing: see tools/decomp-tools/docs/setup.md")
     os.execvpe("nix", ["nix", "develop", str(ROOT), "--command", "python3", *sys.orig_argv[1:]],
                dict(ENV, DECOMP_SHELL="1"))
 

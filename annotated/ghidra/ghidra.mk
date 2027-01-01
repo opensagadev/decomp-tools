@@ -72,7 +72,7 @@ ghidra-sync: $(GAME_VERIFY) ghidra-check
 		-postScript DumpStats.java $(STATS)
 
 # open the project in the GUI, with the plugin that colours what src/ matches
-# and shows its code (docs/setup.md)
+# and shows its code (tools/decomp-tools/docs/setup.md)
 ghidra: ghidra-check $(PLUGIN)/lib/DecompMatch.jar
 	tools/decomp-tools/decomp.py ghidra_status $(PLUGIN)/status.tsv
 	GHIDRA_GUI_JAVA_OPTIONS="$$GHIDRA_GUI_JAVA_OPTIONS -Dghidra.external.modules=$(PLUGIN) -Ddecomp.root=$(CURDIR) -Ddecomp.status=$(PLUGIN)/status.tsv \
@@ -86,7 +86,7 @@ $(PLUGIN_STAMP): ghidra-inputs
 $(PLUGIN)/lib/DecompMatch.jar: $(PLUGIN_SRC) $(PLUGIN_THEME) $(PLUGIN_STAMP)
 	@case "$(CURDIR)" in *" "*) echo "ghidra: the repo's path must not contain spaces" >&2; exit 1;; esac
 	@[ -d "$(GHIDRA_INSTALL_DIR)/Ghidra" ] && command -v "$(JAVAC)" >/dev/null \
-		|| { echo "ghidra: GHIDRA_INSTALL_DIR or javac is missing: see docs/setup.md" >&2; exit 1; }
+		|| { echo "ghidra: GHIDRA_INSTALL_DIR or javac is missing: see tools/decomp-tools/docs/setup.md" >&2; exit 1; }
 	rm -rf $(PLUGIN)
 	mkdir -p $(PLUGIN)/lib $(PLUGIN)/data $(PLUGIN)/classes
 	touch $(PLUGIN)/Module.manifest
@@ -97,7 +97,7 @@ $(PLUGIN)/lib/DecompMatch.jar: $(PLUGIN_SRC) $(PLUGIN_THEME) $(PLUGIN_STAMP)
 
 ghidra-check:
 	@command -v "$(ANALYZE_HEADLESS)" >/dev/null && command -v "$(GHIDRA_RUN)" >/dev/null \
-		|| { echo "ghidra not found: set GHIDRA_INSTALL_DIR (see docs/setup.md)" >&2; exit 1; }
+		|| { echo "ghidra not found: set GHIDRA_INSTALL_DIR (see tools/decomp-tools/docs/setup.md)" >&2; exit 1; }
 
 # --- Function ID: name the statically linked CRT in the game so it is skipped
 fid: fid-import fid-build fid-apply

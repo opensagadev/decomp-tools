@@ -3,6 +3,9 @@
 The tools that opensaga's decompilations share. A game's own repository has its source, its two CSV files and a few settings;
 everything that does the same job for every game is here.
 
+**Working on a game?** Start with [docs/](docs/README.md): [setup](docs/setup.md), [the workflow](docs/workflow.md) and the
+[source rules](docs/source-rules.md).
+
 The goal of a game is source code that the original's compiler turns into the original's bytes. So all of this answers three
 questions: what is in the original, does our source compile to the same bytes, and if not, why.
 
@@ -41,80 +44,8 @@ them through `compare/elf.py`, which takes functions and variables from the obje
 
 ## The tools
 
-Each runs as `python3 tools/decomp-tools/decomp.py TOOL` in a game. `--help` says more.
-
-**Find out what is in the original**
-
-| tool | does |
-|---|---|
-| `retail` | writes `retail-hashes.csv`; with `--base`, refuses a changed hash |
-| `libmatch` | finds the functions of the C runtime and DirectX; `--write` gives them their rows in `symbols.csv` |
-| `symbols` | brings `symbols.csv` up to date after a rename, a new signature or a move, and says which rows are wrong |
-| `disasm`, `short` | the original's code of a function, with the names, strings and constants it uses; in full, or compact |
-| `linkmap`, `units` | which source file an address belongs to, and where each original file starts |
-| `namecheck`, `protos` | names and prototypes that contradict each other |
-| `unmapped` | what the bytes are that no row covers |
-| `sagapc_match`, `twinmap`, `saga` | functions that saga-pc has byte for byte, or nearly; prints saga-pc's or saga's source of one |
-| `ghidra_known`, `ghidra_status` | give a Ghidra project the names and the matching state; `make ghidra-import`, `ghidra-sync` and `fid` run them |
-
-**Write a function**
-
-| tool | does |
-|---|---|
-| `brief` | what is known about a function before you write it, and which ones are ready |
-| `new`, `tiny` | starts a function in its file, with the sister game's source; writes the one-line functions itself |
-| `siblings`, `like` | our matched functions that are the most similar, or have the same instructions at a differing spot |
-| `copies`, `vtable` | functions that the compiler made more than once from one source body; the virtual functions of a class |
-| `fuzzy`, `committed` | how close the unfinished functions are, in percent; how close the committed text of one is |
-
-**Find out why it differs**
-
-| tool | does |
-|---|---|
-| `whyline` | each differing spot with the source line behind it |
-| `diffclass` | what kind of difference it is: registers, stack, order or structure |
-| `fingerprint` | the calls, branches, fields and globals that differ, whatever the registers |
-| `targets` | calls, globals and constants that are not the original's |
-| `idiomscan` | the entries of `notes/idioms.md` that may explain a spot |
-| `c2trace` | how the compiler chose registers, stack slots and operand order |
-| `datadiff` | why a table or a variable differs, slot by slot |
-| `twindiff` | where saga-pc's compiled version differs from this game's original |
-
-**Try other source**
-
-| tool | does |
-|---|---|
-| `permute` | random variations of a function, scored against the original; prints the best as a patch |
-| `spell` | scores many spellings of a function in one call |
-| `statics` | tries the globals of a file as `static` |
-| `order` | the moves that bring a file's functions into the original's order ([notes/function-order.md](notes/function-order.md)) |
-
-**Link and count**
-
-| tool | does |
-|---|---|
-| `link` | links a program that starts, with a stand-in for everything still missing |
-| `shaders` | compiles the Direct3D shaders with Microsoft's compiler of the time, and compares them |
-| `linkorder`, `linkstat`, `unitmap` | our objects in the original's order; how much of the program the source makes; how much of each original file is in the right file of ours |
-| `results` | writes `matching.json`, the README numbers and the badges. Refuses when an exact function is lost |
-| `selfcheck` | whether this version of decomp-tools works in this game, without the original |
-
-**Keep the source clean**
-
-| tool | finds or does |
-|---|---|
-| `oddscan` | forms a person would not have written: `goto`, pragmas, casts through integers, magic numbers |
-| `castscan`, `sizeofnames` | casts that nothing needs; sizes written as numbers |
-| `declscan`, `duplicates`, `standalone` | declarations that belong in a header; types defined twice; headers that do not compile alone |
-| `template` | files that should be the same in every game, and are not |
-| `hints`, `layoutcheck` | branch hints and optimization attributes; struct comments that the compiler's layout contradicts |
-| `literalscan`, `floatlit` | constants that only name their literal; floats with needless digits |
-| `magicnames`, `rename` | writes named constants at their literals; renames from a list |
-| `tidy`, `budget` | clang-tidy with the game's settings; the counts and limits of all checks |
-| `editor` | writes `build/compile_commands.json` for clangd and other editors |
-
-A scan with `--check` fails when a count is above the game's limit in `config/TOOL-budget.json`; the list of allowed
-findings is `config/TOOL-keep.csv`. `unitcache` and `lintcache` keep results per file, so a second run is fast.
+Each runs as `python3 tools/decomp-tools/decomp.py TOOL` in a game. [docs/tools.md](docs/tools.md) lists them, with the commands
+of `make`.
 
 ## CI of a game
 
@@ -160,6 +91,7 @@ an error with a fixed title, listed in the action, for scripts to read. The last
 | `source/` | the checks of the source text; they work for any game in C or C++ |
 | `compare/` | what the tools use to read programs, objects and libraries, to hash them and to count. No commands |
 | `report/` | `matching.json`, the badges, the README numbers, the comment on pull requests, and `repos.py`, which lists where a repository's GitHub settings or its files out of `templates/` differ from the others' |
+| `docs/` | the pages that hold for every game: setup, workflow, source rules, matching, checks. A game's own `docs/` has only what is true for that game |
 | `notes/` | what is known about the compiler, and the catalogue that `idiomscan` reads |
 | `templates/` | the files that every game has a copy of, each at its place. `report/repos.py` compares them |
 

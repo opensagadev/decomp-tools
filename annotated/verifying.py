@@ -46,7 +46,7 @@ SAFE_PATH = re.compile(r"[A-Za-z0-9_./-]+")
 LOOSE = re.compile(r"//\s*(FUNCTION|STUB|SYNTHETIC):\s*" + match.MODULE + r"\s+0x([0-9a-fA-F]+)")
 IN_FILE = re.compile(r"//\s*(?:FUNCTION|SYNTHETIC|GLOBAL):\s*" + match.MODULE + r"\s+0x[0-9a-fA-F]+")
 FORBIDDEN = re.compile(r"\b(?:__asm|_asm|_emit|naked|code_seg|alloc_text)\b|\ballocate(?=\s*(?:\(|$))")
-NO_ASM = "a function C can't match stays a // STUB: in C (docs/manifest.md, \"Asm\")"
+NO_ASM = "a function C can't match stays a // STUB: in C (tools/decomp-tools/docs/manifest.md, \"Asm\")"
 
 
 TRIGRAPH = {"??=": "#", "??/": "\\", "??'": "^", "??(": "[", "??)": "]", "??!": "|", "??<": "{", "??>": "}", "??-": "~"}
@@ -138,7 +138,7 @@ def lint(src, pins, found=None):
     unknown = [a for a in loose if a not in known_starts()]
     if unknown:
         return (f"{rel}: 0x{unknown[0]:08x} is not a function start in the manifest; fix the address, or "
-                f"add it to {manifest.STARTS.relative_to(match.ROOT)} and regenerate (docs/manifest.md)")
+                f"add it to {manifest.STARTS.relative_to(match.ROOT)} and regenerate (tools/decomp-tools/docs/manifest.md)")
     return None
 
 
@@ -196,12 +196,12 @@ def lint_expanded(src, pins, found=None):
     for pin, statement in surface.path_uses("\n".join(ours), match.ROOT):
         if pin is None:
             return (f"{rel}: after macros: `{statement[:200]}` holds the checkout's path (__FILE__), which may only be "
-                    "an argument of a function called by its plain name (docs/manifest.md)")
+                    "an argument of a function called by its plain name (tools/decomp-tools/docs/manifest.md)")
         if found is not None:
             found.add(("path", pin, rel.as_posix(), statement[:200]))
         elif ("path", pin) not in pins:
             return (f"{rel}: after macros: `{statement[:200]}` holds the checkout's path (__FILE__), so its code could "
-                    "differ from machine to machine; a use not in unchecked.tsv isn't allowed (docs/manifest.md)")
+                    "differ from machine to machine; a use not in unchecked.tsv isn't allowed (tools/decomp-tools/docs/manifest.md)")
     return None
 
 
@@ -531,7 +531,7 @@ def allow():
     verify([], found=found)
     with open(manifest.UNCHECKED, "w") as out:
         out.write("# kind\tdigest\tfile\tname   what src/ compiles that nothing compares with the original; "
-                  "docs/manifest.md\n# regenerate: tools/decomp-tools/decomp.py manifest allow (never automatically: "
+                  "tools/decomp-tools/docs/manifest.md\n# regenerate: tools/decomp-tools/decomp.py manifest allow (never automatically: "
                   "a new line is a maintainer's word for it)\n")
         rows_ = {}
         for kind, pin, rel, name in sorted(found, key=lambda f: (f[0], f[2], f[3], f[1])):

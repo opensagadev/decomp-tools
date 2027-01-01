@@ -31,7 +31,7 @@ incremental-link thunks. Anything unresolved counts as unverified.
 Exit code = number of bad relocations (capped at 255).
 
 tools/decomp-tools/decomp.py manifest verify needs no exe for its answer: it compares hashes
-(docs/manifest.md). This says which address in a function is the wrong one.
+(tools/decomp-tools/docs/manifest.md). This says which address in a function is the wrong one.
 """
 import progress
 

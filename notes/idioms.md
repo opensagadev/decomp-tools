@@ -337,7 +337,7 @@ or argument list gets another register than the same value held in a local. Reta
 local (`ForceGroupPop`, `GoingForwardsAlongNarrowSock`, `edbriDetermineNearest`, `Detonators_Update`
 re-reading `timer` after a call) and sometimes not (`CalcSplinePointFromDist` reads
 `cumulative_distances[index]` twice). Try both forms; a parameter copied into a local is allowed too
-([source rules](https://github.com/opensagadev/saga-pc/blob/main/docs/source-rules.md)). Retail `fld [global]; fst [slot]` with the value kept on x87 for a
+([source rules](../docs/source-rules.md)). Retail `fld [global]; fst [slot]` with the value kept on x87 for a
 following select means the select read the global again, not the saved copy (`NuQFntPrintJustifiedRSW`
 space width: the copy-local select stores and reloads).
 
@@ -359,7 +359,7 @@ pointers). Rule in `idiomfix.py I43`. The order of plain initialisations at the 
 *)param)->field` at each use give another register (U3) or base/index order (U1). A cast used once reads
 naturally inline (`DisplayListCreateSkinTransformPS`); a cast repeated at several uses is also plain source
 when it changes the code (`DestroyRippleMtls`, `Customiser_Set100PercentPieces`, `Animate_BEAST`;
-[source rules](https://github.com/opensagadev/saga-pc/blob/main/docs/source-rules.md)). The cast
+[source rules](../docs/source-rules.md)). The cast
 local at the top also decides whether a parameter lends its home slot ([Stack slots and frame size](stack-frames.md)).
 `mutate.py` rule `inline_cast`.
 
@@ -1200,7 +1200,7 @@ Shapes where no natural source change was found, or only an unnatural one. Entri
 - U20 exact only with a change found by `permute`. A parameter copied into a local
   (`Customiser_FindPieceByName`, `NuRndrLine2di`, `EduiExpanderOverButton`, `StatusPacketReset`,
   `DisplayListCreateSkinTransformPS`, `GetBladeJoints`), a cast repeated at each use (`DestroyRippleMtls`)
-  and a temporary for one operand of an x87 pair are allowed source ([source rules](https://github.com/opensagadev/saga-pc/blob/main/docs/source-rules.md));
+  and a temporary for one operand of an x87 pair are allowed source ([source rules](../docs/source-rules.md));
   give the local a real name and keep the smallest form. Open: a duplicated store (`PushSeekComplete`),
   and `GizMiniCut_Load` and `LineToPlaneIntersecion`, which need a dozen temporaries.
 - U21 a range test `x >= 0 && x < N` on a small signed value folded into one unsigned compare in ours,
