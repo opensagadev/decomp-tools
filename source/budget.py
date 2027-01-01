@@ -16,7 +16,7 @@ A counter in neither section is a ceiling of 0. Raising a ceiling means editing 
 request. Each tool's `--write-budget` lowers the ceilings to the current counts (it never raises one).
 Each check records its counts in build/stats/; `--stats` prints them all.
 
-    python3 tools/decomp.py budget --stats
+    python3 tools/decomp-tools/decomp.py budget --stats
 """
 import argparse
 import json

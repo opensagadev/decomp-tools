@@ -406,8 +406,8 @@ class VariantTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(c2trace, "folder", lambda: Path(folder)), \
                 mock.patch.object(project, "game", mock.Mock()) as game, \
                 mock.patch.object(c2trace.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="row\n")) as run, \
-                mock.patch.object(sys, "argv", ["tools/decomp.py c2trace"]), redirect_stdout(io.StringIO()) as out:
+                mock.patch.object(sys, "argv", ["tools/decomp-tools/decomp.py c2trace"]), redirect_stdout(io.StringIO()) as out:
             game.variants.return_value = [("as it is", "text", lambda obj: 91.8)]
             c2trace.compare_variants(function, ["c2trace", "operands", "f", "--variants"], "")
-        self.assertEqual(run.call_args.args[0][1:-1], ["tools/decomp.py", "c2trace", "operands", "f", "--copy"])
+        self.assertEqual(run.call_args.args[0][1:-1], ["tools/decomp-tools/decomp.py", "c2trace", "operands", "f", "--copy"])
         self.assertEqual(out.getvalue(), "== as it is: 91.8\nrow\n")

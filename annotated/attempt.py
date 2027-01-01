@@ -3,14 +3,14 @@
     Judge().evaluate(src, addr, name, code, d)
         compile `code` in place of the function in a copy of its file under `d`, score it
 
-tools/decomp.py permute and tools/decomp.py spell judge through this. The candidate replaces
+tools/decomp-tools/decomp.py permute and tools/decomp-tools/decomp.py spell judge through this. The candidate replaces
 the target's definition in a copy of the source file, compiled with the file's
 own flags and its directory on the include path, so src/ only ever sees a winner
 the caller writes.
 
 Exact means what CI means: bytes equal at our relocations, no code missing
-at the end (tools/match.py) and the manifest entry satisfied
-(tools/manifest.py check). Otherwise the score is fuzzy's.
+at the end (tools/decomp-tools/decomp.py match) and the manifest entry satisfied
+(tools/decomp-tools/decomp.py manifest check). Otherwise the score is fuzzy's.
 """
 import io
 import re

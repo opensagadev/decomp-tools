@@ -2,7 +2,7 @@
 
     linkstat       needs the exe and VC8 (make refresh)
 
-Writes link.tsv (what tools/progress.py counts for the whole exe), data.tsv (every global whose address in the
+Writes link.tsv (what tools/decomp-tools/decomp.py progress counts for the whole exe), data.tsv (every global whose address in the
 original is known) and exe-map.tsv (where each run of bytes of the file is, what it holds and whether our objects
 produce it: the site's map).
 
@@ -10,7 +10,7 @@ The file is cut into areas: PE headers, the parts of .text, .rdata and .data by 
 resources by type and the linker's padding. An area's "done" bytes are those our objects produce identically at the
 original's address: each data symbol a matched function, or data reached from one, refers to, and each one with a
 // GLOBAL, compared byte for byte (pointer slots must point where the original's do). Game code is counted by
-tools/progress.py from src/ and is 0 here.
+tools/decomp-tools/decomp.py progress from src/ and is 0 here.
 
 The "sym" rows are what a link from source still lacks: every symbol our objects refer to, by whether one of them defines
 it, a library of the toolchain does, the thing is there under another name or signature, or nothing has it.
@@ -320,7 +320,7 @@ def exe_map(img, parts, done):
     holds one thing and that our objects either do or don't produce. The game's
     functions are not in it: functions.tsv has those."""
     lines = ["# the whole exe, by address: its sections, then what each run of bytes holds "
-             "(tools/decomp.py linkstat, make refresh)",
+             "(tools/decomp-tools/decomp.py linkstat, make refresh)",
              "# section\tname\taddr\toffset in the file\tbytes in the file",
              f"section\theaders\t{img.base:x}\t0\t{img.pe.OPTIONAL_HEADER.SizeOfHeaders}"]
     lines += [f"section\t{s.Name.rstrip(bytes(1)).decode()}\t{img.base + s.VirtualAddress:x}\t{s.PointerToRawData}"
@@ -428,7 +428,7 @@ def main(argv):
 
     funcs, lib, _, state = progress.load()
     game_bytes = progress.summary(funcs, lib, state)[0]
-    rows = ["# how far src/ is from linking into the whole original file (tools/decomp.py linkstat, make refresh)",
+    rows = ["# how far src/ is from linking into the whole original file (tools/decomp-tools/decomp.py linkstat, make refresh)",
             "# bytes\tsection\tarea\tsize\tdone  (done: bytes our objects produce at the original's address)"]
     total = 0
     parts = areas(img, game_bytes)
@@ -449,7 +449,7 @@ def main(argv):
                 known[(name, va)] = (None, None)
     known.update(data.defined)
     lines = ["# globals whose address in the original is known: from a matched function's operand, data that "
-             "points at it, or a // GLOBAL (tools/decomp.py linkstat, make refresh)",
+             "points at it, or a // GLOBAL (tools/decomp-tools/decomp.py linkstat, make refresh)",
              "# addr\tsize (- unless src/ defines it)\tname\tsection\tsource"]
     for (name, va), (size, src) in sorted(known.items(), key=lambda kv: (kv[0][1], kv[0][0])):
         section = img.section_of(va)

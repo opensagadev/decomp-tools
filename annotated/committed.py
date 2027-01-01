@@ -1,4 +1,4 @@
-"""How close the committed body of a function comes: tools/decomp.py committed 0xADDR|NAME"""
+"""How close the committed body of a function comes: tools/decomp-tools/decomp.py committed 0xADDR|NAME"""
 import os
 import shutil
 import subprocess

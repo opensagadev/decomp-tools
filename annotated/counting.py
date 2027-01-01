@@ -1,7 +1,8 @@
 """Count what of a game is matched, from the annotations in src/, or the game's symbol file, and tables that are in its
 repository.
 
-A game's tools/progress.py is the command. It sets the values that annotated/__init__.py lists and these, says in its
+The module progress is the command: commands/progress.py. It sets the values that
+annotated/__init__.py lists and these, says in its
 docstring which arguments it takes, and takes the rest from here with `from annotated.counting import *`, its last import:
 
     MANIFEST            the hashes of the original's functions (annotated/hashes.py or annotated/retail.py): the least
@@ -450,7 +451,7 @@ def start(argv, files):
     outside = sorted(a for a in state if a not in funcs)
     if outside:
         print(f"NOT COUNTED: {len(outside)} annotated functions outside the game code this counts "
-              f"(GAME in tools/progress.py), first {outside[0]:08x}.")
+              f"(CODE in tools/settings.py), first {outside[0]:08x}.")
     if (progress.ROOT / "matching.json").exists():  # that has the scores
         return funcs, lib, names, state, total, by, pct
     if refresh:

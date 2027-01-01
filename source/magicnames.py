@@ -21,10 +21,10 @@ the diagnostic macros are also parsed as a Debug build); a literal inside a
 macro expansion or a macro argument is left alone. Only the literal's text
 changes, so the object code must stay the same: prove each run (`make proof`).
 
-    python3 tools/decomp.py magicnames gameobject_s.flags_1fc --names APIOBJECT_FLAG_ --dry-run
-    python3 tools/decomp.py magicnames STATUS_STAGE_s.type --names STATUS_STAGE_ --paths src/legoapi
-    python3 tools/decomp.py magicnames AIPACKET.flags --names AIPACKET_ --dry-run --unnamed   # also the sites left literal
-    python3 tools/decomp.py magicnames --batch FILE   # lines `FIELD PREFIXES [flags|states]`, one parse for all
+    python3 tools/decomp-tools/decomp.py magicnames gameobject_s.flags_1fc --names APIOBJECT_FLAG_ --dry-run
+    python3 tools/decomp-tools/decomp.py magicnames STATUS_STAGE_s.type --names STATUS_STAGE_ --paths src/legoapi
+    python3 tools/decomp-tools/decomp.py magicnames AIPACKET.flags --names AIPACKET_ --dry-run --unnamed   # also the sites left literal
+    python3 tools/decomp-tools/decomp.py magicnames --batch FILE   # lines `FIELD PREFIXES [flags|states]`, one parse for all
 
 The libclang parses take turns with other scans on the lock file SCAN_LOCK names and run on
 `--jobs` workers (default 4).

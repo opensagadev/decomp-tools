@@ -166,7 +166,7 @@ class AnnotatedTests(unittest.TestCase):
         guarded = "#ifndef A_H\n#define A_H\n#ifdef OTHER_BUILD\nint a;\n#else\nint b;\n#endif\n#endif"
         self.assertEqual(surface.branches(guarded, True), [])
         self.assertEqual([found[2] for found in surface.branches("int a;\n#if 0\nint b;\n#endif", True)], ["if 0"])
-        self.assertIn("push_macro", surface.pragma('#pragma push_macro("a")'))
+        self.assertIn("code_seg", surface.pragma('#pragma code_seg("a")'))
 
     def test_only_a_pinned_license_is_let_in_beside_the_source(self):
         sys.modules["reloccheck"].match = sys.modules["match"]

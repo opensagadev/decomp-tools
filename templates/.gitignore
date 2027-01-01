@@ -1,0 +1,20 @@
+# the game's files, and what is made or downloaded
+/res/*
+!/res/README.md
+/ghidra/
+.venv/
+/build/
+__pycache__/
+/src/lib/
+.DS_Store
+*.pyc
+*.obj
+*.o
+*.exe
+*.dll
+*.pdb
+*.lib
+*.zip
+*.7z
+*.tar.gz
+*.tar.xz

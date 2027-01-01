@@ -1,9 +1,9 @@
 """Randomised source permuter for one function (decomp-permuter style), VC8 edition.
 
-    tools/decomp.py permute 0x0040c450 [--minutes 3]       one function (address or name)
-    tools/decomp.py permute --batch [--minutes 3]          every STUB scoring 95%+ (lane L2)
-    tools/decomp.py permute 0x0040c450 --from-file f.cpp   start from the definition in f.cpp
-    tools/decomp.py permute --each copy_tail,reload        every STUB, every site of those rules
+    tools/decomp-tools/decomp.py permute 0x0040c450 [--minutes 3]       one function (address or name)
+    tools/decomp-tools/decomp.py permute --batch [--minutes 3]          every STUB scoring 95%+ (lane L2)
+    tools/decomp-tools/decomp.py permute 0x0040c450 --from-file f.cpp   start from the definition in f.cpp
+    tools/decomp-tools/decomp.py permute --each copy_tail,reload        every STUB, every site of those rules
 
 Candidates are random stacks of 1-3 mutations (tools/decomp-tools/vc8/mutate.py;
 only natural ones, no MATCH-EXCEPTION kind; some may change the meaning, so read a result that is only closer) applied to the
@@ -44,13 +44,13 @@ kinds once, keeps the best, and repeats until nothing improves. Without FUNC it
 runs over every stub (`--workers` at a time, an hour or more with 4); finished
 stubs are listed in build/permute/each-KINDS.done and skipped by the next run,
 so an interrupted pass resumes with the same command (delete the file to start
-over). A better score is only a lead: check in tools/match.py that the original
+over). A better score is only a lead: check in tools/decomp-tools/decomp.py match that the original
 has the instructions the new spelling adds (`reload` often gains score without).
 
 `--each habits [FUNC]`, or `--all` for every stub, needs no one watching: only
 edits that have closed a function before (else-if chains, a tail in every arm,
 declaration order and scope, `x = a; x *= b;`, a local or the full path, a
-shared loop counter, ...), many per compile (tools/decomp.py spell), then pairs of those
+shared loop counter, ...), many per compile (tools/decomp-tools/decomp.py spell), then pairs of those
 that moved the code towards the original. Moved declarations (most of the sites)
 are tried only when the rest moves nothing. 5 cores at nice 19; a patch per
 improved stub (build/permute/habit-ADDR.patch) and the table
@@ -68,7 +68,7 @@ given go first.
 its symbol number), rewriting the calls with them; the patch is build/permute/ADDR.patch.
 
 `--each entries [FUNC]` is for operands the compiler takes the other way round
-(`tools/decomp.py c2trace operands`): it tries the behaviour-preserving spellings that
+(`tools/decomp-tools/decomp.py c2trace operands`): it tries the behaviour-preserving spellings that
 change how many expression entries or which symbol come first
 (mutate.ENTRY_KINDS), on the code up to the last differing line that has such a
 pair, also all sites of a kind at once (a large shift), and then two of them at a time.

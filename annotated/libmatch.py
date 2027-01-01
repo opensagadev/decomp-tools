@@ -16,7 +16,7 @@ A row of the symbol file says in `unit` which object defines it: `libcmt.lib:fre
 counted like the functions of src/ (annotated/libraries.py). A variable is found by the code and the tables that point to it
 and by its own bytes (mapped/unmapped.py). Run `retail` after it, for the hashes.
 
-The names that tools/reloccheck.py gives to library functions are compared with what is found, too.
+The names that reloccheck.CRT gives to library functions are compared with what is found, too.
 """
 import argparse
 import contextlib
@@ -278,4 +278,4 @@ def main(argv):
     names = {f["symbol"]: address for address, f in found.items()}
     for symbol, address in sorted(reloccheck.CRT.items()):
         if names.get(symbol, address) != address:
-            print(f"tools/reloccheck.py has {symbol} at {address:#x}, but it is at {names[symbol]:#x}")
+            print(f"reloccheck.CRT has {symbol} at {address:#x}, but it is at {names[symbol]:#x}")

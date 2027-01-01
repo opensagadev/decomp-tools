@@ -19,11 +19,11 @@ Results are cached per header in the shared scan cache (unitcache), keyed by the
 the flags and the content of every project file a header can reach through
 quoted includes (read without evaluating conditions, so the set is a superset).
 
-    python3 tools/decomp.py standalone --check          # fail when more headers fail than the budget allows
-    python3 tools/decomp.py standalone --list           # the failing headers with their first error
-    python3 tools/decomp.py standalone --write-budget   # lower the budget to the current count
-    python3 tools/decomp.py standalone HEADER...        # compile these headers and print their errors
-    python3 tools/decomp.py standalone --vc8 HEADER...  # compile with VC8 instead, C and C++
+    python3 tools/decomp-tools/decomp.py standalone --check          # fail when more headers fail than the budget allows
+    python3 tools/decomp-tools/decomp.py standalone --list           # the failing headers with their first error
+    python3 tools/decomp-tools/decomp.py standalone --write-budget   # lower the budget to the current count
+    python3 tools/decomp-tools/decomp.py standalone HEADER...        # compile these headers and print their errors
+    python3 tools/decomp-tools/decomp.py standalone --vc8 HEADER...  # compile with VC8 instead, C and C++
 """
 import argparse
 import hashlib

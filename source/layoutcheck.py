@@ -41,12 +41,12 @@ bitfield units, unions and anonymous members follow the Microsoft ABI. Units
 are parsed in their language, headers as C and as C++, each also with
 Project.debug_define; a member whose layout differs between these is an error.
 
-    python3 tools/decomp.py layoutcheck                  # check every file with layout comments
-    python3 tools/decomp.py layoutcheck src/nu2api/numath/nuvec.h  # check named files
-    python3 tools/decomp.py layoutcheck --stats          # records/members covered by comments, asserts, neither
-    python3 tools/decomp.py layoutcheck --convert src/nu2api/numath/nuvec.h:10-100 [--dry-run]
-    python3 tools/decomp.py layoutcheck --convert GIZFLOW
-    python3 tools/decomp.py layoutcheck --fix [FILES] [--dry-run]   # rewrite converted records to this format
+    python3 tools/decomp-tools/decomp.py layoutcheck                  # check every file with layout comments
+    python3 tools/decomp-tools/decomp.py layoutcheck src/nu2api/numath/nuvec.h  # check named files
+    python3 tools/decomp-tools/decomp.py layoutcheck --stats          # records/members covered by comments, asserts, neither
+    python3 tools/decomp-tools/decomp.py layoutcheck --convert src/nu2api/numath/nuvec.h:10-100 [--dry-run]
+    python3 tools/decomp-tools/decomp.py layoutcheck --convert GIZFLOW
+    python3 tools/decomp-tools/decomp.py layoutcheck --fix [FILES] [--dry-run]   # rewrite converted records to this format
 
 `--convert` takes a file, a `file:first-last` line range or a struct name. It
 writes the comments of every struct defined there that has at least one size

@@ -21,10 +21,10 @@ port is not an input; `--other DIR` only adds its candidate file per
 function to `--show`.
 
 Usage:
-  python3 tools/decomp.py unitmap                    # regenerate config/units.csv
-  python3 tools/decomp.py unitmap --progress         # compilands in their target file vs split
-  python3 tools/decomp.py unitmap --show 0x553700    # one compiland with its functions
-  python3 tools/decomp.py unitmap --check            # names/boundaries match the layout table
+  python3 tools/decomp-tools/decomp.py unitmap                    # regenerate config/units.csv
+  python3 tools/decomp-tools/decomp.py unitmap --progress         # compilands in their target file vs split
+  python3 tools/decomp-tools/decomp.py unitmap --show 0x553700    # one compiland with its functions
+  python3 tools/decomp-tools/decomp.py unitmap --check            # names/boundaries match the layout table
 """
 import argparse
 import bisect

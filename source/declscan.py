@@ -22,11 +22,11 @@ block uses is used, not removable.
 Cross-unit identity is the linker name (`mangled_name`), so a C++ declaration
 that differs from the definition only in a parameter type is not matched.
 
-    python3 tools/decomp.py declscan                       # per-file counts, build/declscan.json
-    python3 tools/decomp.py declscan src/legoapi --list    # one line per declaration
-    python3 tools/decomp.py declscan src/legoapi --fix     # delete removable A and unused E
-    python3 tools/decomp.py declscan --check               # fail if a class grew (config/declscan-budget.json)
-    python3 tools/decomp.py declscan --write-budget        # lower the budget after a cleanup
+    python3 tools/decomp-tools/decomp.py declscan                       # per-file counts, build/declscan.json
+    python3 tools/decomp-tools/decomp.py declscan src/legoapi --list    # one line per declaration
+    python3 tools/decomp-tools/decomp.py declscan src/legoapi --fix     # delete removable A and unused E
+    python3 tools/decomp-tools/decomp.py declscan --check               # fail if a class grew (config/declscan-budget.json)
+    python3 tools/decomp-tools/decomp.py declscan --write-budget        # lower the budget after a cleanup
 
 `--fix` deletes only whole-line single declarations without a comment of their
 own (a comment line directly above, a trailing comment, or a `MATCH-EXCEPTION`

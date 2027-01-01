@@ -326,7 +326,7 @@ def resolve(kind, ident, saga_file, path):
 
 
 def pick_random(kind):
-    """A random todo function (tools/progress.py's list, computed from src/
+    """A random todo function (progress's list, computed from src/
     now); by default small, not a stub, saga has it."""
     funcs, lib, names, state = progress.load()
     if message := brief.done(funcs, lib, state):
@@ -353,7 +353,7 @@ def pick_random(kind):
 
 
 def named(addr):
-    return f"tools/decomp.py symbols --set 0x{addr:08x} NAME"
+    return f"tools/decomp-tools/decomp.py symbols --set 0x{addr:08x} NAME"
 
 
 def main(argv):
@@ -441,7 +441,7 @@ def main(argv):
             print(f"{tree}:  {saga_path}  -> inserted and compiles; matching now")
             if marked.record(path, text):
                 print(f"       the object has no such function (a static that nothing calls?). Once it has: {named(addr)}")
-            matched = subprocess.run([sys.executable, str(ROOT / "tools/match.py"), "-v", f"0x{addr:08x}"]).returncode == 0
+            matched = subprocess.run([sys.executable, str(ROOT / "tools/decomp-tools/decomp.py"), "match", "-v", f"0x{addr:08x}"]).returncode == 0
     else:
         sig = full or f"FUN_{addr:08x}"
         insert(path, addr, f"// TODO {match.MODULE} 0x{addr:08x}  {sig}\n"
@@ -449,7 +449,7 @@ def main(argv):
                               f"// write it here, then put // FUNCTION: {match.MODULE} 0x{addr:08x} above it"))
         print("saga:  no body in saga-pc or saga; added a TODO with the name")
     print()
-    subprocess.run([sys.executable, str(ROOT / "tools/decomp.py"), "disasm", f"0x{addr:08x}"])
+    subprocess.run([sys.executable, str(ROOT / "tools/decomp-tools/decomp.py"), "disasm", f"0x{addr:08x}"])
     if matched:
         print(f"\nmatched straight from {tree}. next:  make fmt && git add {rel} && git commit")
     else:

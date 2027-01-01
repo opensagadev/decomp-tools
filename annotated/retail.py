@@ -18,7 +18,7 @@ float constants (??_C@, __real@; UNIT:$SG... for a literal of a file that is com
 that has one is called through it. A literal gets its row only where the original has the same bytes, an import only where it has the
 same name, and `verify` compares each with its hash. A function that uses a name without an address is not exact.
 
-A game's tools/manifest.py names the file as HASHES. Then `verify` judges by it (annotated/verifying.py), and what
+The module manifest names the file as HASHES. Then `verify` judges by it (annotated/verifying.py), and what
 annotated/hashes.py writes, with an address for each operand, is only a help for the tools: it stays in build/.
 """
 import argparse
@@ -115,7 +115,7 @@ class Judge:
         wanted = self.hashes.get((piece.address, piece.size))
         if not wanted:
             sizes = " or ".join(map(str, sorted(self.lengths.get(piece.address, ()))))
-            return f"{piece.size} B; the original's {f'could be {sizes} B' if sizes else 'has no hash there (tools/decomp.py retail)'}"
+            return f"{piece.size} B; the original's {f'could be {sizes} B' if sizes else 'has no hash there (tools/decomp-tools/decomp.py retail)'}"
         try:
             ours = piece.filled(self.addresses.find)
         except LookupError as error:
@@ -152,7 +152,7 @@ class Judge:
             else:
                 continue
             if self.hashes.get((address, size)) != recorded.digest(data):
-                out.append((address, name, "the original has something else there (tools/decomp.py retail)"))
+                out.append((address, name, "the original has something else there (tools/decomp-tools/decomp.py retail)"))
         return out
 
 
@@ -235,7 +235,7 @@ def altered(base):
         sys.exit(f"retail: {len(found)} hashes of the original changed; its bytes never do")
     lost = {address for address, _ in before} - {address for address, _ in now}
     if lost := lost & {int(row["address"], 16) for row in results.rows()}:
-        sys.exit(f"retail: {len(lost)} functions have no hash any more, such as {min(lost):#010x}; run tools/decomp.py retail again")
+        sys.exit(f"retail: {len(lost)} functions have no hash any more, such as {min(lost):#010x}; run tools/decomp-tools/decomp.py retail again")
     print("retail: no hash was altered")
 
 

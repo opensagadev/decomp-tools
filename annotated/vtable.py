@@ -1,7 +1,7 @@
 """The virtual function tables of a class, or those that hold a function.
 
-    tools/decomp.py vtable GizmoBlowup        the tables of a class that the original has type information for
-    tools/decomp.py vtable 0x005d0ab0         every table with this function in it
+    tools/decomp-tools/decomp.py vtable GizmoBlowup        the tables of a class that the original has type information for
+    tools/decomp-tools/decomp.py vtable 0x005d0ab0         every table with this function in it
 
 Each table with its slots: the offset a virtual call uses, the function's address and our name for it. Jumps that an
 incremental link puts between are followed. Without type information two tables that touch are shown as one.

@@ -14,7 +14,7 @@ import shutil
 class Project:
     root = Path()                       # the checkout
     build = Path("build")               # for scratch files, ignored by git
-    run = "python3 tools/decomp.py"     # how a message tells the reader to run a tool
+    run = "python3 tools/decomp-tools/decomp.py"     # how a message tells the reader to run a tool
     pages = {}                          # {tool: the page that explains its rules}
     environment_prefix = "DECOMP_"      # of the variables that setting() reads
 

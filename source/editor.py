@@ -1,6 +1,6 @@
 """Write build/compile_commands.json, from which clangd and other editors read how each file is compiled.
 
-    python3 tools/decomp.py editor
+    python3 tools/decomp-tools/decomp.py editor
 
 Each file gets the flags the other tools here parse it with (Project.analysis_flags). clangd finds the file by itself.
 """

@@ -10,7 +10,7 @@ class AttributesTest(unittest.TestCase):
     def test_whatever_is_read_from_self_is_set_somewhere(self):
         known, read = {"__dict__", "__class__"}, {}
         for path in ROOT.rglob("*.py"):
-            if "tests" in path.relative_to(ROOT).parts:
+            if {"tests", "templates"} & set(path.relative_to(ROOT).parts):
                 continue
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.FunctionDef):

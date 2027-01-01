@@ -4,11 +4,11 @@ A byte is mapped when a sized row of config/symbols.csv (or a typed data member
 recorded in matching.json) covers it, exactly as the match check counts it. This
 tool explains the rest, one class per byte, from the original executable alone:
 
-  python3 tools/decomp.py unmapped                 # bytes per class and section
-  python3 tools/decomp.py unmapped --markdown      # the same table for a document
-  python3 tools/decomp.py unmapped --list CLASS    # the ranges of one class (worklists)
-  python3 tools/decomp.py unmapped --check         # verify every derivable map row against retail
-  python3 tools/decomp.py unmapped --write KIND    # add the mechanically provable rows of one kind
+  python3 tools/decomp-tools/decomp.py unmapped                 # bytes per class and section
+  python3 tools/decomp-tools/decomp.py unmapped --markdown      # the same table for a document
+  python3 tools/decomp-tools/decomp.py unmapped --list CLASS    # the ranges of one class (worklists)
+  python3 tools/decomp-tools/decomp.py unmapped --check         # verify every derivable map row against retail
+  python3 tools/decomp-tools/decomp.py unmapped --write KIND    # add the mechanically provable rows of one kind
 
 Write kinds (each one is a separate, reviewable change to symbols.csv):
 

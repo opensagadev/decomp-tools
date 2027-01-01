@@ -1,6 +1,6 @@
 """Reject branch hints and optimization attributes in the source: code layout comes from the source's structure.
 
-    python3 tools/decomp.py hints
+    python3 tools/decomp-tools/decomp.py hints
 """
 import argparse
 import re

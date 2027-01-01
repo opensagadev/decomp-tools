@@ -240,7 +240,7 @@ def main(argv):
         sys.exit("results: this game has no symbol file; its // STUB: comments say what is not exact")
     if argv == ["--check"]:
         if not FILE.is_file():
-            sys.exit("results: there is no matching.json: run tools/decomp.py results")
+            sys.exit("results: there is no matching.json: run tools/decomp-tools/decomp.py results")
         with tempfile.TemporaryDirectory() as folder:
             fresh = Path(folder) / FILE.name
             old = [*rows(), *rows("data")]
@@ -249,13 +249,13 @@ def main(argv):
                 {int(row["address"], 16): code for code, some in ((False, rows("data")), (True, rows())) for row in some
                  if row["status"] == "exact"},
                 json.loads(FILE.read_text()).get("program") or sys.exit("results: matching.json is of an older version: run "
-                                                                        "tools/decomp.py results with the original"),
+                                                                        "tools/decomp-tools/decomp.py results with the original"),
                 {k: v for k, v in json.loads(FILE.read_text())["progress"].items() if k.startswith("executable_")}))
             if fresh.read_bytes() != FILE.read_bytes():
-                sys.exit("results: matching.json is not up to date: run tools/decomp.py results and commit it")
+                sys.exit("results: matching.json is not up to date: run tools/decomp-tools/decomp.py results and commit it")
         files = shown(json.loads(FILE.read_text())["progress"])
         if stale := badges.stale(progress.ROOT, files) if files else ():
-            sys.exit(f"results: {', '.join(stale)} not up to date: run tools/decomp.py results and commit it")
+            sys.exit(f"results: {', '.join(stale)} not up to date: run tools/decomp-tools/decomp.py results and commit it")
         return
     if any(not re.fullmatch(r"0x[0-9a-fA-F]+", arg) for arg in argv):
         sys.exit(__doc__)
@@ -273,7 +273,7 @@ def main(argv):
     if lost:
         sys.exit("".join(f"LOST  {a:08x} {after[a]['name'] if a in after else ''}\n" for a in lost)
                  + f"results: {len(lost)} function(s) or variable(s) were exact and are not now; matching.json is as it was. If that is "
-                 "meant, give their addresses: tools/decomp.py results " + " ".join(f"{a:#010x}" for a in lost[:5]))
+                 "meant, give their addresses: tools/decomp-tools/decomp.py results " + " ".join(f"{a:#010x}" for a in lost[:5]))
     matching.write_committed(FILE, new)
     done = new["progress"]
     badges.write(progress.ROOT, shown(done))

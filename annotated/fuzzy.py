@@ -4,7 +4,7 @@ original, as a percentage.
     fuzzy [--force]              print "addr pct name" for every stub
     fuzzy ADDR                   one function, a stub or not: its score, the class of its difference and its idioms
 
-Each stub is compiled as in tools/match.py and both sides are disassembled
+Each stub is compiled as in tools/decomp-tools/decomp.py match and both sides are disassembled
 with the same masking as `make match`'s display; the score is difflib's
 ratio over the instruction keys (mnemonic + masked bytes), i.e.
 2*matching / (ours + original). A stub that doesn't compile (#if 0) is 0.

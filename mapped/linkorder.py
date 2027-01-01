@@ -8,7 +8,7 @@ no row for vendored sources: they go where matching.json places their
 first function. A unit that holds only data goes behind the unit that owns the data in front of most of its
 own (`data_neighbours`). Any other object keeps its given order after the others.
 
-    python3 tools/decomp.py linkorder build/obj/a.obj build/obj/b.obj ...
+    python3 tools/decomp-tools/decomp.py linkorder build/obj/a.obj build/obj/b.obj ...
 
 An original can be linked from the game's own objects and a static library per module (`libraries` of the game),
 searched in that order. `--program` prints the objects that are linked themselves, `--library NAME` the members of

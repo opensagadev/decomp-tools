@@ -1,5 +1,5 @@
 """One call per step of matching a function; works from any directory, in or out of the devshell. The game's own script
-(tools/func.py, or tools/lb.py) runs it:
+(tools/decomp-tools/decomp.py func, or tools/lb.py) runs it:
 
     row 0xADDR [0x...]     all there is to know before writing: brief, note, twin, disassembly
                            (--body: and the body src/ has now)
@@ -11,7 +11,7 @@
     def [FILE] NAME...     the types, functions, globals and macros of those names, whole
     end FILE...            manifest line, bad relocations, clang-format
 
-`row` shows saga-pc's most similar function once `tools/decomp.py twinmap` has run, and our own once `tools/decomp.py
+`row` shows saga-pc's most similar function once `tools/decomp-tools/decomp.py twinmap` has run, and our own once `tools/decomp-tools/decomp.py
 siblings` has.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -38,7 +38,7 @@ from annotated import reference
 from vc8 import compilers
 
 ROOT = progress.ROOT
-NAME = Path(sys.argv[0]).name
+NAME = "tools/decomp-tools/decomp.py func"
 MAIN = reference.MAIN
 SAGA_PC = reference.SAGA_PC
 MARK = re.compile(r"^// (FUNCTION|STUB|SYNTHETIC): " + progress.MODULE + r" 0x([0-9a-fA-F]+)")
@@ -70,7 +70,7 @@ def call(*cmd, keep=8000):
 def tool(name, *args, **kw):
     """One of the game's own commands or, by its name, a shared tool."""
     own = ROOT / f"tools/{name}.py"
-    return call(sys.executable, *([own] if own.exists() else [ROOT / "tools/decomp.py", name]), *args, **kw)
+    return call(sys.executable, *([own] if own.exists() else [ROOT / "tools/decomp-tools/decomp.py", name]), *args, **kw)
 
 
 def text_of(path):
@@ -196,7 +196,7 @@ def twin(r):
     """The twin's body, by the name before its parameter list."""
     decl, _, src = r.get("saga_pc_twin", "").rpartition(":")
     if not decl:
-        return "none" if (ROOT / "build/sagapc-map.tsv").exists() else "not known: run tools/decomp.py twinmap once"
+        return "none" if (ROOT / "build/sagapc-map.tsv").exists() else "not known: run tools/decomp-tools/decomp.py twinmap once"
     while (flat := re.sub(r"<[^<>]*>", "", decl)) != decl:  # template arguments
         decl = flat
     m = re.search(r"([\w:~]+)\s*(?:\(|$)", re.sub(r"\)\s*const$", ")", decl))
@@ -437,7 +437,7 @@ def define(names):
 
 
 def siblings(addr):
-    """Our own matched function most like this one, from build/sib.json (tools/decomp.py siblings)."""
+    """Our own matched function most like this one, from build/sib.json (tools/decomp-tools/decomp.py siblings)."""
     path = ROOT / "build/sib.json"
     if not path.exists():
         return ""
@@ -537,7 +537,7 @@ def permuted(addr):
                 print(f"All of them together break {' '.join(h['lost'])}, which matched: find out which one does, and leave it out.")
     patch = ROOT / f"build/permute/{addr:08x}.patch"
     if patch.exists() and not subprocess.run(["git", "apply", "--check", "-C1", patch], cwd=ROOT, capture_output=True).returncode:
-        print(f"\n## tools/decomp.py permute's best edit: {patch}\n"
+        print(f"\n## tools/decomp-tools/decomp.py permute's best edit: {patch}\n"
               "It may change what the code does (a condition that is never true, say). Then it is only a hint: work out what the "
               "original does there and write that.\n" + "\n".join(patch.read_text(errors="replace").splitlines()[2:])[:2500])
 
@@ -559,7 +559,7 @@ def puzzle(addr):
     rounds.known["fine"] = fine(r.get("file", ""))
     rounds.known["scores"], rounds.known["distances"] = [], []
     rounds.known.pop("committed", None)
-    rounds.known["capped"] = False  # here the calls of tools/decomp.py spell count, not the rounds
+    rounds.known["capped"] = False  # here the calls of tools/decomp-tools/decomp.py spell count, not the rounds
     rounds.save()
 
 
@@ -630,7 +630,7 @@ def structure(addr):
         if m := re.match(rf"{addr:08x}\s+group (\w)\s+distance\s+(\d+)", line):
             differ = [l[:200] for l in out[i + 1:] if l.startswith("  ") and not l.startswith("  mnemonics:")]
             if len(differ) > 14:
-                differ[14:] = [f"  ... {len(differ) - 14} more: `tools/decomp.py fingerprint {addr:#x}`"]
+                differ[14:] = [f"  ... {len(differ) - 14} more: `tools/decomp-tools/decomp.py fingerprint {addr:#x}`"]
             return int(m[2]), "\n".join([f"structure: group {m[1]}, distance {m[2]}", *differ])
     return None, "structure: fingerprint gave none: " + " ".join(out[-3:])[:300]
 
@@ -695,7 +695,7 @@ def targets(addr):
     if not bad:
         return []
     return ["no score shows these, and they must be right too (calls out of order often mean blocks out of order):",
-            *capped(bad, 6, f"(`tools/decomp.py targets {addr:#x}`)")]
+            *capped(bad, 6, f"(`tools/decomp-tools/decomp.py targets {addr:#x}`)")]
 
 
 def asm(addr, start="0", stop="ffffffff"):
@@ -716,7 +716,7 @@ def asm(addr, start="0", stop="ffffffff"):
     if cut is not None:
         print(f"[cut: +{cut:x} to +{last:x} left out: go on with `{NAME} asm {addr:#x} {cut:x}`]")
     if "Traceback" in listing:
-        print("[INCOMPLETE: tools/decomp.py disasm died here]\n" + listing[listing.index("Traceback"):][-1500:])
+        print("[INCOMPLETE: tools/decomp-tools/decomp.py disasm died here]\n" + listing[listing.index("Traceback"):][-1500:])
 
 
 MOST = 38  # lines of `why` without --all: agents read every one, every round
@@ -926,7 +926,7 @@ def shell():
         return
     if "DECOMP_SHELL" in os.environ or not (ROOT / "flake.nix").is_file() or not shutil.which("nix"):
         sys.exit(f"{NAME}: wibo or pefile missing: see docs/setup.md")
-    os.execvpe("nix", ["nix", "develop", str(ROOT), "--command", "python3", str(Path(sys.argv[0]).resolve()), *sys.argv[1:]],
+    os.execvpe("nix", ["nix", "develop", str(ROOT), "--command", "python3", *sys.orig_argv[1:]],
                dict(ENV, DECOMP_SHELL="1"))
 
 

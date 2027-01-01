@@ -1,6 +1,6 @@
 """Find struct/class/union/enum types that are defined more than once, and optionally duplicate object symbols.
 
-    python3 tools/decomp.py duplicates [--build DIRECTORY]
+    python3 tools/decomp-tools/decomp.py duplicates [--build DIRECTORY]
 
 A type is a DEFINITION (as opposed to a forward declaration) when its tag is
 followed by a body, e.g.:

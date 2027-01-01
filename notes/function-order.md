@@ -150,9 +150,9 @@ An object also holds functions that nothing refers to, and the linker keeps them
 
 ## The tool
 
-    python3 tools/decomp.py order src/x.cpp                    the functions out of address order, and why
-    python3 tools/decomp.py order src/x.cpp --moves            moves that repair it, and what is left
-    python3 tools/decomp.py order src/x.cpp --rounds R1,R2     where each function of the waiting rounds may be written
+    python3 tools/decomp-tools/decomp.py order src/x.cpp                    the functions out of address order, and why
+    python3 tools/decomp-tools/decomp.py order src/x.cpp --moves            moves that repair it, and what is left
+    python3 tools/decomp-tools/decomp.py order src/x.cpp --rounds R1,R2     where each function of the waiting rounds may be written
 
 `R1`, `R2` are the addresses where the rounds start: where functions of ours begin again behind a run of templates and
 compiler-made ones. `--rounds` prints `write BEFORE x or y` for a function that can be placed, `ok anywhere` for one that

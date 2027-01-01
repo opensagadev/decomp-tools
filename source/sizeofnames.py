@@ -19,9 +19,9 @@ is never guessed from the value alone. A literal written in a macro or a macro a
 Sites where the literal is a multiple of the object's size (a count of elements) are listed, not
 rewritten. castscan counts the qualifying sites as `size-literal` (config/castscan-budget.json).
 
-    python3 tools/decomp.py sizeofnames --dry-run           # list the edits (from the castscan cache)
-    python3 tools/decomp.py sizeofnames --list-multiples    # also the sites that are a multiple of the size
-    python3 tools/decomp.py sizeofnames                     # rewrite them, then format and prove
+    python3 tools/decomp-tools/decomp.py sizeofnames --dry-run           # list the edits (from the castscan cache)
+    python3 tools/decomp-tools/decomp.py sizeofnames --list-multiples    # also the sites that are a multiple of the size
+    python3 tools/decomp-tools/decomp.py sizeofnames                     # rewrite them, then format and prove
 
 The facts come from castscan's scan (its cache, or a parse on the SCAN_LOCK file with `--jobs`).
 Only the literal's text changes; prove each run (`make proof`).

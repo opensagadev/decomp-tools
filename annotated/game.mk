@@ -1,6 +1,6 @@
-# The commands of every game. Its Makefile includes this file, and below that has what only it needs.
+# The commands of every game. What only one needs is in its tools/extra.mk.
 #
-# The game's own values are in tools/settings.py. commands.mk says what a Makefile may set before the include.
+# The game's own values are in tools/settings.py. commands.mk says what a Makefile may set.
 SHARED_ANNOTATED := $(dir $(lastword $(MAKEFILE_LIST)))
 
 all: build
@@ -11,7 +11,7 @@ build: link
 
 # link src/ into build/$(GAME_EXE). What src/ still lacks gets a stand-in, so it starts but does not play
 link:
-	tools/decomp.py link
+	tools/decomp-tools/decomp.py link
 
 # what `make link` made and compiled; the compiler and the downloads stay
 clean:
@@ -20,36 +20,36 @@ clean:
 # before every commit: format, update config/symbols.csv, check against the hashes
 # as CI does (matching.json), compare with the exe, and write the numbers into
 # README.md and docs/badges/
-proof:
+proof: hooks
 	@$(MAKE) --no-print-directory fmt
-	tools/decomp.py symbols
-	tools/decomp.py retail
-	tools/decomp.py results
-	tools/match.py > build/match.log 2>&1 || { grep -E "^(DIFF|MISS|  wrong)" build/match.log || tail -20 build/match.log; exit 1; }
+	tools/decomp-tools/decomp.py symbols
+	tools/decomp-tools/decomp.py retail
+	tools/decomp-tools/decomp.py results
+	tools/decomp-tools/decomp.py match > build/match.log 2>&1 || { grep -E "^(DIFF|MISS|  wrong)" build/match.log || tail -20 build/match.log; exit 1; }
 	@tail -1 build/match.log
 
 # compile every function in src/ and diff it against the original (FUNC=0x... for one)
 match:
-	tools/match.py $(FUNC)
+	tools/decomp-tools/decomp.py match $(FUNC)
 
 check-scans:
-	tools/decomp.py oddscan --check
-	tools/decomp.py floatlit --check
+	tools/decomp-tools/decomp.py oddscan --check
+	tools/decomp-tools/decomp.py floatlit --check
 
 # with the exe: regenerate every tracked file that is derived from it, from
 # ghidra's dump or from src/ (docs/manifest.md has the list). No change
 # afterwards = nothing was stale; otherwise commit what changed
 refresh: verify
 	@mkdir -p build
-	@if [ -f "$(STATS)" ]; then tools/progress.py --functions "$(STATS)"; \
+	@if [ -f "$(STATS)" ]; then tools/decomp-tools/decomp.py progress --functions "$(STATS)"; \
 	 else echo "refresh: no $(STATS) (make ghidra-import), config/functions.tsv left as it is"; fi
-	tools/decomp.py retail
-	@if [ -d build/reference/saga-pc ]; then tools/decomp.py sagapc_match --names; \
+	tools/decomp-tools/decomp.py retail
+	@if [ -d build/reference/saga-pc ]; then tools/decomp-tools/decomp.py sagapc_match --names; \
 	 else echo "refresh: no build/reference/saga-pc (make reference), its names left as they are"; fi
-	tools/decomp.py linkmap > build/linkmap.md && mv build/linkmap.md docs/mapping/linkmap.md
-	tools/progress.py --refresh
-	@[ ! -f config/link.tsv ] || tools/decomp.py linkstat
-	tools/decomp.py results
+	tools/decomp-tools/decomp.py linkmap > build/linkmap.md && mv build/linkmap.md docs/mapping/linkmap.md
+	tools/decomp-tools/decomp.py progress --refresh
+	@[ ! -f config/link.tsv ] || tools/decomp-tools/decomp.py linkstat
+	tools/decomp-tools/decomp.py results
 	@git status --short -- config docs README.md matching.json
 
 # once, in a new repository from the template: EXE is the original program, NAME a short

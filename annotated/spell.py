@@ -1,6 +1,6 @@
 """Score many spellings of a function in one go.
 
-    tools/decomp.py spell ADDR [--keep] [--at 0x62e,0x710] [--show N] <<'E'
+    tools/decomp-tools/decomp.py spell ADDR [--keep] [--at 0x62e,0x710] [--show N] <<'E'
     <<<<
     old text, as it is in the function now
     ====

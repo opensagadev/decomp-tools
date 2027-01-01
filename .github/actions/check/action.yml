@@ -77,8 +77,8 @@ runs:
       if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'
       shell: bash
       run: |
-        tools/decomp.py results && git diff --exit-code ||
-          { echo "::error title=matching.json::run tools/decomp.py results and commit what it writes"; exit 1; }
+        tools/decomp-tools/decomp.py results && git diff --exit-code ||
+          { echo "::error title=matching.json::run tools/decomp-tools/decomp.py results and commit what it writes"; exit 1; }
     - name: link
       if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'
       shell: bash
@@ -88,4 +88,4 @@ runs:
     - name: selfcheck
       if: inputs.part == 'tools' && steps.changed.outputs.run == 'true'
       shell: bash
-      run: tools/decomp.py selfcheck || { echo "::error title=selfcheck::this version of decomp-tools misses a mistake in this game"; exit 1; }
+      run: tools/decomp-tools/decomp.py selfcheck || { echo "::error title=selfcheck::this version of decomp-tools misses a mistake in this game"; exit 1; }

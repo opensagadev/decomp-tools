@@ -27,7 +27,8 @@ from vc8 import coff, setup
 
 SECTIONS = {".text", ".text$x", ".xdata$x", ".rdata", ".rdata$r", ".data", ".bss", ".drectve", ".sxdata"}
 DIRECTIVES = {'/DEFAULTLIB:"LIBCMT"', '/DEFAULTLIB:"OLDNAMES"', '/DEFAULTLIB:"uuid.lib"', '/DEFAULTLIB:"libcpmt"'}
-PRAGMAS = {"once", "pack", "optimize", "inline_depth", "auto_inline", "intrinsic", "strict_gs_check", "warning"}
+PRAGMAS = {"once", "pack", "optimize", "inline_depth", "auto_inline", "intrinsic", "strict_gs_check", "warning",
+           "push_macro", "pop_macro"}
 # the compiler's own tables and strings: data that follows from the code
 GENERATED = ("??_", "__real@", "__TI", "__CT", "__sehtable$", "__unwindtable$", "__ehfuncinfo$", "__tryblocktable$",
              "__catchsym$", "$T", "$SG", "$L", "$unwindtable$")

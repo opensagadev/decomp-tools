@@ -1,6 +1,6 @@
 """Check what a byte compare masks: every relocation in a matched function.
 
-The game's tools/reloccheck.py is the command. It sets what is its own and takes the rest from here with
+The module reloccheck is the command: commands/reloccheck.py. It sets what is the game's and takes the rest from here with
 `from annotated.relocations import *`, its last import:
 
     ILT_LO, ILT_HI      the first address of the original's incremental-link jmp thunks, and the one behind the last
@@ -10,7 +10,7 @@ A byte compare masks the 4 bytes at each relocation, so a function that loads
 the wrong global, calls the wrong function, writes a struct field at the wrong
 offset (the offset is in the masked addend) or uses the wrong float constant
 still "matches". This resolves each relocation of every // FUNCTION and checks
-the original's operand against it (tools/match.py runs the same check):
+the original's operand against it (tools/decomp-tools/decomp.py match runs the same check):
 
   - a function: by exact mangled name, from the TU that defines its
     // FUNCTION or // SYNTHETIC (overloads can't be confused); a STUB, which
@@ -38,7 +38,7 @@ incremental-link thunks. Anything unresolved counts as unverified.
 Exit code = number of bad relocations (capped at 255).
 
 The checking is independent of where the original's operands come from: here
-they are read from the exe (Exe); tools/manifest.py verify, which runs with no
+they are read from the exe (Exe); tools/decomp-tools/decomp.py manifest verify, which runs with no
 exe, feeds the same checks from the manifest's recorded operands and the
 hashes it keeps of the constants.
 """
@@ -879,7 +879,7 @@ def main(argv):
 
 
 def run():
-    """What tools/reloccheck.py does as a command."""
+    """The command."""
     if any(a.startswith("-") and a != "-v" for a in sys.argv[1:]):
         sys.exit(reloccheck.__doc__)
     sys.exit(min(main(sys.argv[1:]), 255))

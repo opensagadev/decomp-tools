@@ -1,8 +1,8 @@
 """How a game whose source marks each function with its address (`// FUNCTION: MODULE 0x...`) meets the shared tools.
 
-Such a game has these modules in tools/: match and reloccheck, which hold its own settings and take the rest from
-matching.py (compiles src/ and compares with the original) and relocations.py (where a symbol of ours is in the original);
-manifest, which does the same with verifying.py; and progress (annotated/__init__.py).
+Such a game has these modules, from commands/ or of its own: match and reloccheck, which hold its settings and take the rest
+from matching.py (compiles src/ and compares with the original) and relocations.py (where a symbol of ours is in the
+original); manifest, which does the same with verifying.py; and progress (annotated/__init__.py).
 """
 import collections
 import functools
@@ -239,7 +239,16 @@ class Game(mapped.game.Game):
 
     def analysis_kits(self):
         """The folders of the compiler's headers and the SDKs', for clang."""
-        return match.VC8 / "include", match.DXSDK / "Include", match.WINSDK6 / "Include"
+        kits = match.VC8 / "include", match.DXSDK / "Include", match.WINSDK6 / "Include"
+        text = (match.VC8 / "include/xstring").read_text(encoding="latin-1")
+        accepted = text.replace("(basic_string<_Elem, _Traits, _Alloc>::size_type)", "(typename basic_string<_Elem, _Traits, _Alloc>::size_type)")
+        if accepted == text:
+            return kits
+        folder = match.BUILD / "analysis"  # Visual C++ 2003's <xstring> lacks a `typename` that clang wants
+        if not (folder / "xstring").is_file():
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "xstring").write_text(accepted, encoding="latin-1")
+        return folder, *kits
 
     def analysis_flags(self):
         """How clang reads src/ the way the original's compiler sees it. It is stricter, so some warnings about code that
@@ -261,7 +270,7 @@ class Game(mapped.game.Game):
     def listed_flags(self):
         """compile_flags.txt, paths made absolute.
 
-        The toolchain is the one tools/match.py uses: without its headers clang leaves every
+        The toolchain is the one tools/decomp-tools/decomp.py match uses: without its headers clang leaves every
         statement with an unknown name (`NULL`) out of the tree, and a rewrite then deletes it.
         For the same reason clang is told to accept what the compiler accepts where a flag can do that."""
         out = []

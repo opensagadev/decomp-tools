@@ -1,6 +1,6 @@
 """Read a COFF object's sections, relocations and symbols.
 
-Stands in for lief.COFF, whose import alone took most of a tools/match.py run.
+Stands in for lief.COFF, whose import alone took most of a tools/decomp-tools/decomp.py match run.
 """
 import re
 import struct

@@ -11,7 +11,7 @@ import vc8
 
 class ProjectTests(unittest.TestCase):
     def test_a_message_names_the_command_and_the_page(self):
-        self.assertEqual(project.command("oddscan", "--list"), "python3 tools/decomp.py oddscan --list")
+        self.assertEqual(project.command("oddscan", "--list"), "python3 tools/decomp-tools/decomp.py oddscan --list")
         self.assertEqual(project.page("oddscan"), "")
         with patch.object(project.current, "pages", {"oddscan": "docs/odd.md"}):
             self.assertEqual(project.page("oddscan"), " (docs/odd.md)")

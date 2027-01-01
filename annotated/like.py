@@ -1,6 +1,6 @@
 """Matched functions that have the original's instructions at a spot where a stub differs.
 
-    tools/decomp.py like ADDR [--spots N]    the first N differing spots (default 4)
+    tools/decomp-tools/decomp.py like ADDR [--spots N]    the first N differing spots (default 4)
 
 For each spot: the longest run of the original's instructions around it that some
 matched function has too (registers renamed alike, offsets and addresses free),

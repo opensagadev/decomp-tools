@@ -1,4 +1,4 @@
-# The checks of every game: its .clang-tidy is a link to this file. tools/decomp.py tidy fails on any finding; where the
+# The checks of every game: its .clang-tidy is a link to this file. `decomp.py tidy` fails on any finding; where the
 # original's code really was like that, a NOLINT comment in the source says so. Compiler warnings (clang-diagnostic-*) are on
 # except those at the end of the list, which code that the compiler accepts often gives.
 Checks: >

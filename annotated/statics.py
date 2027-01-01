@@ -1,7 +1,7 @@
 """Stubs that match once the globals they use are what the original had.
 
-    tools/decomp.py statics [-j N] [-o OUT.jsonl] [FILE...]
-    tools/decomp.py statics --apply OUT.jsonl [FILE...]     write the hits into src/
+    tools/decomp-tools/decomp.py statics [-j N] [-o OUT.jsonl] [FILE...]
+    tools/decomp-tools/decomp.py statics --apply OUT.jsonl [FILE...]     write the hits into src/
 
 VC8 orders loads and stores around a global by what it knows of it: an
 `extern` may be anywhere, a global defined in the file or a `static` may not.

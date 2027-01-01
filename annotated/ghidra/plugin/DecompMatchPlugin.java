@@ -148,7 +148,7 @@ public class DecompMatchPlugin extends ProgramPlugin {
 			public void run(TaskMonitor monitor) {
 				String root = System.getProperty("decomp.root");
 				try {
-					Process process = new ProcessBuilder(root + "/tools/decomp.py", "ghidra_status",
+					Process process = new ProcessBuilder(root + "/tools/decomp-tools/decomp.py", "ghidra_status",
 						System.getProperty("decomp.status")).directory(new File(root))
 								.redirectErrorStream(true)
 								.start();

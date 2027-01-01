@@ -29,5 +29,5 @@ def why_not(item, hashes):
         return None
     wanted = hashes.get((item.address, len(item.data)))
     if not wanted:
-        return f"{len(item.data)} B; the original's has no hash of that length (tools/decomp.py retail)"
+        return f"{len(item.data)} B; the original's has no hash of that length (tools/decomp-tools/decomp.py retail)"
     return None if recorded.digest(item.data) == wanted else "not the original's bytes"

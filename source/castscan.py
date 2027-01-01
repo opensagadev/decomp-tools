@@ -16,12 +16,12 @@ parameter, function result) that is cast to the same type at most of its uses,
 the pair of record types that are one type, the source and target type pair of
 a numeric conversion.
 
-    python3 tools/decomp.py castscan --stats            # counts per class
-    python3 tools/decomp.py castscan --report           # root causes, build/castscan/casts.csv + groups.json
-    python3 tools/decomp.py castscan --list redundant-identity src/legoapi
-    python3 tools/decomp.py castscan --check            # fail if a class grew (config/castscan-budget.json)
-    python3 tools/decomp.py castscan --write-budget     # lower the budget after a cleanup
-    python3 tools/decomp.py castscan --fix redundant-identity,redundant-implicit [PATHS] [--dry-run]
+    python3 tools/decomp-tools/decomp.py castscan --stats            # counts per class
+    python3 tools/decomp-tools/decomp.py castscan --report           # root causes, build/castscan/casts.csv + groups.json
+    python3 tools/decomp-tools/decomp.py castscan --list redundant-identity src/legoapi
+    python3 tools/decomp-tools/decomp.py castscan --check            # fail if a class grew (config/castscan-budget.json)
+    python3 tools/decomp-tools/decomp.py castscan --write-budget     # lower the budget after a cleanup
+    python3 tools/decomp-tools/decomp.py castscan --fix redundant-identity,redundant-implicit [PATHS] [--dry-run]
 
 `--fix` deletes the casts of the named classes and keeps their operands, from the
 locations of the scan (no textual guessing): a C-style cast loses `(T)`, a named

@@ -7,7 +7,7 @@
         --played        only those a session of the game on our code reached (play/logs/), unnamed ones too, with
                         the level
 
-Reads src/ and the names through the game's tools/progress.py, the call graph in
+Reads src/ and the names through the module progress, the call graph in
 build/manifest.tsv (relocation targets, written from the exe when it is missing), saga-pc's matching.json, saga's source
 and the note on the function.
 

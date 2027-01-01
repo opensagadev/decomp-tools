@@ -2,21 +2,21 @@
 # Refuses a new file that is over 1 MB or a Windows program: what is pushed can't be taken back, and the original and its
 # libraries must not be. matching.json and config/ may be that large. ALLOW_LARGE=1 git commit ... takes the file.
 #
-# Then the checks before a commit that touches src/. A game's tools/hooks/pre-commit runs this one:
+# Then the checks before a commit that touches src/. `make hooks` makes Git run this one:
 #   1. clang-format the staged sources (re-staged; files with unstaged edits
 #      are only checked, so nothing you didn't stage sneaks in)
 #   2. re-run the match harness on them (whole tree if a header changed);
 #      refuse the commit if a function no longer matches (bytes or
-#      relocation targets) or if tools/manifest.py (what CI runs) disagrees:
-#      tools/match.py takes a function that is only the first bytes of the
+#      relocation targets) or if tools/decomp-tools/decomp.py manifest (what CI runs) disagrees:
+#      tools/decomp-tools/decomp.py match takes a function that is only the first bytes of the
 #      original's, and an address that is no function start; the manifest
 #      takes neither. The two share one set of objects in build/
-#      (tools/match.py compile_tu), so each file is compiled once
+#      (annotated/matching.py compile_tu), so each file is compiled once
 # It writes no generated file: they come from all of src/, and would conflict in
 # every pull request.
 set -euo pipefail
 unfinished="mark them // STUB:"
-[ -f config/symbols.csv ] && unfinished="record them as not exact (tools/decomp.py results)"
+[ -f config/symbols.csv ] && unfinished="record them as not exact (tools/decomp-tools/decomp.py results)"
 cd "$(git rev-parse --show-toplevel)"
 
 if [ -z "${ALLOW_LARGE:-}" ]; then
@@ -64,14 +64,14 @@ if [ -n "$code" ] && [ -f "$VC8/bin/cl.exe" ]; then
   rm -f build/pre-commit-match.log
   if ! python3 -c 'import sys; sys.path[:0] = ["tools", "tools/decomp-tools"]; import progress; sys.exit(not progress.EXE.is_file())'; then
     echo "pre-commit: no original in orig/: only what CI checks is checked" >&2
-  elif ! NO_COLOR=1 tools/match.py $srcs > build/pre-commit-match.log 2>&1; then
+  elif ! NO_COLOR=1 tools/decomp-tools/decomp.py match $srcs > build/pre-commit-match.log 2>&1; then
     grep -E '^(DIFF|MISS|  wrong target|  original is)' build/pre-commit-match.log || tail -20 build/pre-commit-match.log
     echo "pre-commit: functions above no longer match; fix them or $unfinished" >&2
     exit 1
   fi
   if [ -f build/pre-commit-match.log ]; then echo "pre-commit: $(tail -1 build/pre-commit-match.log)"; fi
   # same judge as CI, so a commit that passes here passes there
-  if ! NO_COLOR=1 tools/manifest.py verify -s $srcs > build/pre-commit-manifest.log 2>&1; then
+  if ! NO_COLOR=1 tools/decomp-tools/decomp.py manifest verify -s $srcs > build/pre-commit-manifest.log 2>&1; then
     grep -E '^(DIFF|DATA|LINT|DUP)' build/pre-commit-manifest.log || tail -20 build/pre-commit-manifest.log
     echo "pre-commit: make check (what CI runs) rejects the above; fix them or $unfinished" >&2
     exit 1
@@ -82,4 +82,4 @@ elif [ -n "$code" ]; then
 fi
 
 # names in src/ that contradict the names checked by hand (warning only)
-tools/decomp.py namecheck | sed 's/^/pre-commit: warning: /' >&2 || true
+tools/decomp-tools/decomp.py namecheck | sed 's/^/pre-commit: warning: /' >&2 || true

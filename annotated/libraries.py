@@ -100,7 +100,7 @@ def why_not(item, hashes):
         return item.problem
     wanted = hashes.get((item.row["address"], item.row["size"]))
     if not wanted:
-        return "the original's has no hash (tools/decomp.py retail)"
+        return "the original's has no hash (tools/decomp-tools/decomp.py retail)"
     return None if recorded.digest(item.data) == wanted else "not the original's bytes, or an address in them is another one"
 
 

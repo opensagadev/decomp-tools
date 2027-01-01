@@ -2,8 +2,8 @@
 
     python3 vc8/compilers.py SETTINGS    # the folder of the compiler that a game's tools/settings.py names
 
-A game names its own once: `compiler_name` of its project.Game, or COMPILER in the tools/progress.py of a game with
-address comments. Without that it is Visual C++ 2005 SP1.
+A game names its own once: `compiler_name` of its project.Game, or COMPILER in the tools/settings.py of a
+game. Without that it is Visual C++ 2005 SP1.
 """
 from typing import NamedTuple
 

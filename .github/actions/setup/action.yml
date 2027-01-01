@@ -11,12 +11,18 @@ runs:
     - name: packages
       shell: bash
       run: |
-        python3 -m pip install -r tools/requirements.txt
+        python3 -m pip install -r tools/decomp-tools/requirements.txt
         # the runner's image has them; install them only if an update of it dropped one
         if ! command -v llvm-undname || ! command -v llvm-dlltool-18 || ! { command -v 7zz || command -v 7z; }; then
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends llvm llvm-18 7zip
         fi
+
+    - id: needs
+      shell: bash
+      run: |
+        python3 -c "import pathlib, sys; sys.path.insert(0, 'tools/decomp-tools'); from vc8 import setup
+        print('parts=' + '+'.join(setup.of_game(pathlib.Path('.'))))" >> "$GITHUB_OUTPUT"
 
     # Only main saves a cache: a pull request could fill one with a changed compiler, take that change back, and be judged
     # with it.
@@ -26,7 +32,7 @@ runs:
         path: |
           build/tools
           build/downloads
-        key: matching-tools-${{ hashFiles('tools/settings.py', 'tools/decomp-tools/vc8/toolchain.json', 'tools/decomp-tools/vc8/setup.py') }}
+        key: matching-tools-${{ steps.needs.outputs.parts }}-${{ hashFiles('tools/decomp-tools/vc8/toolchain.json', 'tools/decomp-tools/vc8/setup.py') }}
 
     - name: fetch or verify the compiler
       shell: bash

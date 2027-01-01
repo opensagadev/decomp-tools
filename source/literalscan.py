@@ -13,11 +13,11 @@ or allocation message, a script keyword), and pooling makes N uses of one
 literal one object. The scan is textual (comments and strings are separated
 first, as in oddscan); it needs no compiler and no originals.
 
-    python3 tools/decomp.py literalscan                 # summary
-    python3 tools/decomp.py literalscan --list          # file:line NAME uses class
-    python3 tools/decomp.py literalscan --fix [PATHS]   # inline the constants found (then `make format`)
-    python3 tools/decomp.py literalscan --check         # fail when a count exceeds config/literalscan-budget.json
-    python3 tools/decomp.py literalscan --write-budget  # lower the budget to the current counts
+    python3 tools/decomp-tools/decomp.py literalscan                 # summary
+    python3 tools/decomp-tools/decomp.py literalscan --list          # file:line NAME uses class
+    python3 tools/decomp-tools/decomp.py literalscan --fix [PATHS]   # inline the constants found (then `make format`)
+    python3 tools/decomp-tools/decomp.py literalscan --check         # fail when a count exceeds config/literalscan-budget.json
+    python3 tools/decomp-tools/decomp.py literalscan --write-budget  # lower the budget to the current counts
 
 A use is counted in the declaring function for a local, in the declaring file
 for a `static`, and in all of src/ otherwise; `extern` declarations are not

@@ -1,6 +1,6 @@
 """build/sib.json: for every stub, our own matched function with the most similar code.
 
-    tools/decomp.py siblings        about 40 s; run it again after a pull (the game's function tool prints the result)
+    tools/decomp-tools/decomp.py siblings        about 40 s; run it again after a pull (the game's function tool prints the result)
 
 Code is compared by instructions with registers, stack slots and numbers blanked.
 """

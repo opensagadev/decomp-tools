@@ -1,7 +1,8 @@
 """Check src/ against the hashes its game publishes, without the exe.
 
-A game's tools/manifest.py is the command, and says in its docstring how to call it. It sets what is its own and takes
-the rest from here with `from annotated.verifying import *`, its last import:
+The module manifest is the command, and says in its docstring how to call it: commands/manifest.py, or a game's own
+tools/manifest.py. It sets what is the game's and takes the rest from here with `from annotated.verifying import *`, its
+last import:
 
     HASHES              retail-hashes.csv, which judges alone (annotated/retail.py)
     MANIFEST            a file in build/: the functions of the exe with what their operands refer to (annotated/hashes.py)
@@ -106,7 +107,7 @@ def lint(src, pins, found=None):
             if FORBIDDEN.search(line):
                 return f"{rel}:{k}: inline asm, naked functions and custom code sections aren't allowed in src/; {NO_ASM}"
             if macros and macros.search(line):
-                return f"{rel}:{k}: only a function that ASM pins may use a macro out of ASM_MACROS (tools/manifest.py)"
+                return f"{rel}:{k}: only a function that ASM pins may use a macro out of ASM_MACROS (tools/settings.py)"
     for k, line in enumerate(bare.split("\n"), 1):
         if why := surface.pragma(line):
             return f"{rel}:{k}: {why}"
@@ -121,11 +122,11 @@ def lint(src, pins, found=None):
         elif ("pp", pin) not in pins:
             return (f"{rel}:{k}: `#{directive}` is a branch that no build of the game compiles; delete it "
                     "(unchecked.tsv)")
-    # tools/progress.py counts every annotation it sees, so each one must be
+    # tools/decomp-tools/decomp.py progress counts every annotation it sees, so each one must be
     # one this check compiles and verifies
     if symbols.kept_file() and (mark := IN_FILE.search(text)):
         return (f"{rel}: `{mark[0]}`: {symbols.kept_file().name} has the addresses; delete the comment and run "
-                "tools/decomp.py symbols")
+                "tools/decomp-tools/decomp.py symbols")
     loose = sorted(int(a, 16) for _, a in LOOSE.findall(text))
     if loose and src.suffix not in (".c", ".cpp"):
         return f"{rel}: annotations go in the .c/.cpp that defines the function"
@@ -133,7 +134,7 @@ def lint(src, pins, found=None):
         return f"{rel}: an annotation isn't attached to a function (or a // SYNTHETIC: has no name)"
     # an address the manifest has no entry for is no function start it knows:
     # a // FUNCTION: there can't be verified, a // STUB: can never be promoted,
-    # and tools/progress.py has no size for either
+    # and tools/decomp-tools/decomp.py progress has no size for either
     unknown = [a for a in loose if a not in known_starts()]
     if unknown:
         return (f"{rel}: 0x{unknown[0]:08x} is not a function start in the manifest; fix the address, or "
@@ -321,12 +322,12 @@ def verify(argv, found=None):
         if stubs:
             ann += [(a, n, True) for a, n in unmatched]
         todo.append((src, ann))  # one without annotations is compiled too
-    # what tools/progress.py counts by the symbol file has to be what this compares
+    # what tools/decomp-tools/decomp.py progress counts by the symbol file has to be what this compares
     checked = {a for _, ann in todo for a, _, _ in ann} | {a for src, _ in todo for a, _ in match.annotations(src, stubs=True)}
     for address, (path, name) in sorted(symbols.placed().items()) if symbols.in_use() and not files and not other else ():
         if address not in checked:
             other += 1
-            why = f"{path}: the symbol file has {name} at {address:#010x} there, src/ has not: tools/decomp.py symbols"
+            why = f"{path}: the symbol file has {name} at {address:#010x} there, src/ has not: tools/decomp-tools/decomp.py symbols"
             fails.append((address, name, path, why))
             print(f"LINT  {why}")
     for rel, why in stale_notes({a for _, ann in todo for a, _, is_stub in ann if not is_stub}):
@@ -428,7 +429,7 @@ def verify(argv, found=None):
             address = int(row["address"], 16)
             if row["status"] == "exact" and address not in written and address not in defined:
                 other += 1
-                why = "matching.json calls it exact, but neither src/ nor a library has it: tools/decomp.py results"
+                why = "matching.json calls it exact, but neither src/ nor a library has it: tools/decomp-tools/decomp.py results"
                 fails.append((address, row["symbol"], "matching.json", why))
                 print(f"ROW  {address:08x} {row['symbol']}: {why}")
         for tu, ok in built:
@@ -530,7 +531,7 @@ def allow():
     verify([], found=found)
     with open(manifest.UNCHECKED, "w") as out:
         out.write("# kind\tdigest\tfile\tname   what src/ compiles that nothing compares with the original; "
-                  "docs/manifest.md\n# regenerate: tools/manifest.py allow (never automatically: "
+                  "docs/manifest.md\n# regenerate: tools/decomp-tools/decomp.py manifest allow (never automatically: "
                   "a new line is a maintainer's word for it)\n")
         rows_ = {}
         for kind, pin, rel, name in sorted(found, key=lambda f: (f[0], f[2], f[3], f[1])):

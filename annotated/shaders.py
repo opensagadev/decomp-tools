@@ -1,7 +1,7 @@
 """Compile the game's Direct3D 9 shaders with Microsoft's compiler of the time.
 
-    tools/decomp.py shaders                compile them all into build/exe-shaders.obj, for the linked program
-    tools/decomp.py shaders check [ADDR]   and compare each one's bytes with the original's
+    tools/decomp-tools/decomp.py shaders                compile them all into build/exe-shaders.obj, for the linked program
+    tools/decomp-tools/decomp.py shaders check [ADDR]   and compare each one's bytes with the original's
 
 A game can have its shaders as tables of compiled code. Their sources are *.hlsl files under src/, where one line per
 table says how it is made, in the way of fxc, the SDK's command line compiler:

@@ -41,7 +41,7 @@ LANG_ID := x86:LE:32:default
 # EXE=<path> imports that program instead (e.g. a donor binary).
 ghidra-import: $(GAME_VERIFY) ghidra-check
 ifeq ($(notdir $(EXE)),$(GAME_EXE))
-	tools/decomp.py ghidra_known $(KNOWN_DIR)
+	tools/decomp-tools/decomp.py ghidra_known $(KNOWN_DIR)
 	$(ANALYZE_HEADLESS) $(GHIDRA_PROJ) $(GHIDRA_NAME) \
 		-import $(EXE) -overwrite \
 		-scriptPath $(SCRIPTS) -preScript PreAnalysis.java $(KNOWN) \
@@ -59,7 +59,7 @@ endif
 # bring the imported project up to date with src/ and the name tables (after a
 # pull; GUI closed), and write $(GHIDRA_C)
 ghidra-sync: $(GAME_VERIFY) ghidra-check
-	tools/decomp.py ghidra_known $(KNOWN_DIR)
+	tools/decomp-tools/decomp.py ghidra_known $(KNOWN_DIR)
 	$(ANALYZE_HEADLESS) $(GHIDRA_PROJ) $(GHIDRA_NAME)/types \
 		-import $(KNOWN_DIR)/types.dll -overwrite -noanalysis \
 		-scriptPath $(SCRIPTS) -postScript ApplyPdb.java $(abspath $(KNOWN_DIR))/types.pdb
@@ -74,7 +74,7 @@ ghidra-sync: $(GAME_VERIFY) ghidra-check
 # open the project in the GUI, with the plugin that colours what src/ matches
 # and shows its code (docs/setup.md)
 ghidra: ghidra-check $(PLUGIN)/lib/DecompMatch.jar
-	tools/decomp.py ghidra_status $(PLUGIN)/status.tsv
+	tools/decomp-tools/decomp.py ghidra_status $(PLUGIN)/status.tsv
 	GHIDRA_GUI_JAVA_OPTIONS="$$GHIDRA_GUI_JAVA_OPTIONS -Dghidra.external.modules=$(PLUGIN) -Ddecomp.root=$(CURDIR) -Ddecomp.status=$(PLUGIN)/status.tsv \
 		-Ddecomp.name=$(GAME_NAME) -Ddecomp.module=$(GAME_MODULE) -Ddecomp.exe=$(GAME_EXE)" \
 		$(GHIDRA_RUN) $(abspath $(GHIDRA_PROJ)/$(GHIDRA_NAME).gpr)

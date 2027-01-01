@@ -14,7 +14,7 @@ While src/ has the addresses in comments, those are what counts. FILE is build/s
 and is written from them. With the variable SYMBOLS=FILE, the game's match.py, reloccheck.py and manifest.py take every
 name and address from FILE instead. A // STUB: is not compiled, so it has no linker name: it stays a comment.
 
-A game whose tools/progress.py sets SYMBOL_FILE has no such comments: that file is what counts, and it is committed.
+A game whose module progress sets SYMBOL_FILE has no such comments: that file is what counts, and it is committed.
 After a function or variable got another name, signature or file, `symbols` finds its address again: by its old name in
 another file, by what the original has where matched code refers to it, or by the function's own bytes. What it cannot
 tell it says, and leaves the row for `symbols --set 0xADDRESS NAME`, where NAME is the linker's, or the one in the source
@@ -68,7 +68,7 @@ def in_use():
         # a row without an address is a function that the original only has inlined
         return Map([row for row in load(path, units=True) if row["address"] is not None])
     except (OSError, ValueError) as error:
-        sys.exit(f"{error}\nafter a merge, take both sides' rows and run tools/decomp.py symbols")
+        sys.exit(f"{error}\nafter a merge, take both sides' rows and run tools/decomp-tools/decomp.py symbols")
 
 
 def placed():
@@ -574,7 +574,7 @@ def main(argv):
             print(f"{kind}: {text}")
         return min(len(found), 125)
     shown = args.file.relative_to(match.ROOT) if args.file.is_relative_to(match.ROOT) else args.file
-    again = "tools/decomp.py symbols" + ("" if kept_file() else f" --file {shown}")
+    again = "tools/decomp-tools/decomp.py symbols" + ("" if kept_file() else f" --file {shown}")
     if args.check:
         try:
             wrong = differences(load(args.file, units=True), rows)
@@ -654,8 +654,8 @@ def say_lost(lost):
             print(f"      {name}")
         if len(names) > 8:
             print(f"      or one of {len(names) - 8} more with the same code")
-    print("Say which one has the address: tools/decomp.py symbols --set 0xADDRESS NAME. "
-          "If they are meant to go: tools/decomp.py symbols --drop")
+    print("Say which one has the address: tools/decomp-tools/decomp.py symbols --set 0xADDRESS NAME. "
+          "If they are meant to go: tools/decomp-tools/decomp.py symbols --drop")
 
 
 if __name__ == "__main__":

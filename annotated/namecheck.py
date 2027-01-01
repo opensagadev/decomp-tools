@@ -14,7 +14,7 @@ ROOT = progress.ROOT
 # the function after an annotation, past comments and any data declarations between them
 DECL = re.compile(r"//\s*(?:FUNCTION|STUB):\s*" + progress.MODULE + r"\s+0x([0-9a-fA-F]+)\n(?:\s*//.*\n|\s*[^{}();/]*;[ \t]*(?://.*)?\n)*\s*([^{;]*?)\s*(?:\{|;)", re.M)
 DECLSPEC = re.compile(r"__declspec\((?:[^()]|\([^()]*\))*\)")
-# as in tools/match.py: operators, destructors, template members
+# as in tools/decomp-tools/decomp.py match: operators, destructors, template members
 IDENT = re.compile(r"((?:[A-Za-z_~][\w~]*(?:<[^()]*>)?::)*"
                    r"(?:operator\s*(?:\(\)|[^\s(]+)|[A-Za-z_~][\w~]*)(?:<[^()]*>)?)\s*\(")
 

@@ -22,9 +22,9 @@ resolves to the config/symbols.csv symbol containing it, and an object
 relocation names its target; a relocation to an unmapped local (a $SG string)
 is compared by the bytes it points to.
 
-  python3 tools/decomp.py datadiff                 # ranked report of all differing data
-  python3 tools/decomp.py datadiff --symbol GameMenuInfo [--slots]
-  python3 tools/decomp.py datadiff --json out.json
+  python3 tools/decomp-tools/decomp.py datadiff                 # ranked report of all differing data
+  python3 tools/decomp-tools/decomp.py datadiff --symbol GameMenuInfo [--slots]
+  python3 tools/decomp-tools/decomp.py datadiff --json out.json
 """
 import argparse
 import bisect

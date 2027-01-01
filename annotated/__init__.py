@@ -1,8 +1,9 @@
 """Tools for games whose source marks each function with its address (`// FUNCTION: MODULE 0x...`).
 
-A game's tools/ folder has match.py, reloccheck.py and manifest.py (matching.py, relocations.py and verifying.py say what
-they set), decomp.py with its game.Game, and progress.py. That one counts what is matched and says what is known about each
-address. counting.py does the counting, and the tools here read from it:
+The modules match, reloccheck, manifest, progress and decomp hold what a game sets. They are in commands/ and read the game's
+tools/settings.py; a game can have its own file in tools/ in the place of one. matching.py, relocations.py and verifying.py
+say what the first three set, and decomp has the game's game.Game. progress counts what is matched and says what is known
+about each address. counting.py does the counting, and the tools here read from it:
 
     ROOT, FUNCS, EXE            the checkout, Ghidra's list of the game's functions, and the original. FUNCS need not exist
                                 in a game with SYMBOL_FILE whose every function is written
@@ -40,16 +41,34 @@ TOOLS = ("brief", "committed", "copies", "disasm", "fuzzy", "ghidra_known", "ghi
          "namecheck", "new", "order", "permute", "protos", "results", "retail", "saga", "sagapc_match", "selfcheck", "shaders", "short", "siblings",
          "spell", "statics", "symbols", "targets", "tiny", "twindiff", "twinmap", "units", "vtable")
 
+# modules that are commands: commands/, or a game's own file of the name in tools/
+COMMANDS = ("match", "manifest", "progress", "reloccheck")
+
+
+def command(name, argv):
+    sys.argv = [f"{sys.argv[0]} {name}", *argv]
+    if name == "func":
+        import progress
+        from . import func
+        func.run(progress.EXE.relative_to(progress.ROOT).as_posix())
+    elif name == "progress":
+        importlib.import_module(name).main(argv)
+    else:
+        importlib.import_module(name).run()
+
 
 def run(game, argv=None):
     """`TOOL ARGUMENTS...` for `game`, a game.Game: what a game's own command calls. It runs the tools of `mapped`,
     `vc8` and `source` too."""
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in (*COMMANDS, "func"):
+        importlib.import_module("vc8.project").setup(game)
+        return command(argv[0], argv[1:])
     if argv and argv[0] in TOOLS:
         importlib.import_module("vc8.project").setup(game)
         return source.start(__name__, argv[0], argv[1:])
     if argv and argv[0] in mapped.TOOLS:  # for a game with a symbol file
         return mapped.run(game, argv)
     if not argv or argv[0] not in vc8.TOOLS + source.TOOLS:
-        sys.exit("tools: " + " ".join(TOOLS + mapped.TOOLS + vc8.TOOLS + source.TOOLS))
+        sys.exit("tools: " + " ".join((*COMMANDS, "func") + TOOLS + mapped.TOOLS + vc8.TOOLS + source.TOOLS))
     return vc8.run(game, argv)

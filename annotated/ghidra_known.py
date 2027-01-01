@@ -97,7 +97,7 @@ def read_map(path):
 
 
 def function_starts():
-    """Starts read off the exe itself (tools/manifest.py's signals, without
+    """Starts read off the exe itself (manifest's signals, without
     Ghidra's): call and thunk targets, code after padding (the linker kept
     functions nothing calls), and pointers to code right after a ret."""
     pe = pefile.PE(str(match.EXE), fast_load=True)

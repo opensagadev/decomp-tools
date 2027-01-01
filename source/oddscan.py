@@ -5,13 +5,13 @@ and string literals are separated from code first, braces are tracked to know
 whether a line is inside a function body, a struct/enum body, an `extern "C"`
 block or at file scope. It needs no compiler and no originals.
 
-    python3 tools/decomp.py oddscan                    # summary table (src/), top files
-    python3 tools/decomp.py oddscan --class pragma-seg --list   # file:line list of one class
-    python3 tools/decomp.py oddscan --json > out.json  # everything, including magic-number analysis
-    python3 tools/decomp.py oddscan --magic            # enum and flag candidates, ranked by use
-    python3 tools/decomp.py oddscan --magic --hints DIR   # also match values against the enums of another tree
-    python3 tools/decomp.py oddscan --check            # fail if a class exceeds config/oddscan-budget.json
-    python3 tools/decomp.py oddscan --write-budget     # lower the budget to the current counts
+    python3 tools/decomp-tools/decomp.py oddscan                    # summary table (src/), top files
+    python3 tools/decomp-tools/decomp.py oddscan --class pragma-seg --list   # file:line list of one class
+    python3 tools/decomp-tools/decomp.py oddscan --json > out.json  # everything, including magic-number analysis
+    python3 tools/decomp-tools/decomp.py oddscan --magic            # enum and flag candidates, ranked by use
+    python3 tools/decomp-tools/decomp.py oddscan --magic --hints DIR   # also match values against the enums of another tree
+    python3 tools/decomp-tools/decomp.py oddscan --check            # fail if a class exceeds config/oddscan-budget.json
+    python3 tools/decomp-tools/decomp.py oddscan --write-budget     # lower the budget to the current counts
 
 `--check` fails when a ceiling class exceeds its ceiling; a ceiling above its count is reported so it
 can be lowered. Report classes never fail (budget). Vendored sources (Project.vendored)

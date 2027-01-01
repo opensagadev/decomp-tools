@@ -166,9 +166,9 @@ def tail(said):
 def matching(found, imports, calls, exact):
     """(what is wrong with `match` and `verify`, the functions that got a wrong byte)."""
     import manifest
-    program = str(match.ROOT / "tools/match.py")
+    program = str(match.ROOT / "tools/decomp-tools/decomp.py"), "match"
     out = []
-    said, _ = run([program], FOLDER / "standin" / progress.EXE.name)
+    said, _ = run(program, FOLDER / "standin" / progress.EXE.name)
     if lost := exact - listed("MATCH", said):
         out.append(f"match does not find {len(lost)} exact functions in their own bytes, such as {min(lost):#010x}:\n{tail(said)}")
     whole = dict(found)
@@ -183,7 +183,7 @@ def matching(found, imports, calls, exact):
     exe = FOLDER / "spoiled" / progress.EXE.name
     exe.parent.mkdir(parents=True)
     exe.write_bytes(executable([(a, bad.get(a, data)) for a, data in found], imports))
-    said, _ = run([program], exe)
+    said, _ = run(program, exe)
     for kind, wrong in (("a wrong byte", chosen), ("a call to another function", callers)):
         if accepted := wrong - differing(said):
             out.append(f"match accepts {len(accepted)} of {len(wrong)} functions with {kind}, such as {min(accepted):#010x}")
@@ -215,7 +215,7 @@ def matching(found, imports, calls, exact):
 
 def reading(address):
     """([(command, what it said)] of the tools that broke off, how many ran)."""
-    command, tools = str(match.ROOT / "tools/decomp.py"), []
+    command, tools = str(match.ROOT / "tools/decomp-tools/decomp.py"), []
     for folder in ("standin", "spoiled"):
         for tool in READING:
             if tool.startswith("symbols") and getattr(progress, "SYMBOLS_BY_HAND", False):

@@ -1,7 +1,7 @@
 """clang-tidy over the game's own source, with the flags the other tools here parse it with.
 
-    python3 tools/decomp.py tidy                    # every unit in src/
-    python3 tools/decomp.py tidy src/menu.cpp src/ai   # these units or folders
+    python3 tools/decomp-tools/decomp.py tidy                    # every unit in src/
+    python3 tools/decomp-tools/decomp.py tidy src/menu.cpp src/ai   # these units or folders
 
 `.clang-tidy` of the repository says which checks run. Put a check in it once the source has no finding of it. Then
 every finding is new, and the tool fails on any. It also fails on a NOLINT that names a check which is not on: it excuses

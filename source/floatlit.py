@@ -3,9 +3,9 @@
 A decompiler prints a float constant with the digits of the double it widens to. The compiler only
 sees the value, so the shortest decimal that rounds to the same float (or double) names the same bits:
 
-    python3 tools/decomp.py floatlit --check   # fail when a literal under src/ has more digits than it needs
-    python3 tools/decomp.py floatlit --list    # file:line old -> new
-    python3 tools/decomp.py floatlit --fix     # rewrite them (objects stay byte-identical)
+    python3 tools/decomp-tools/decomp.py floatlit --check   # fail when a literal under src/ has more digits than it needs
+    python3 tools/decomp-tools/decomp.py floatlit --list    # file:line old -> new
+    python3 tools/decomp-tools/decomp.py floatlit --fix     # rewrite them (objects stay byte-identical)
 
 Comments, strings and character literals are left alone; a literal whose value is not exactly
 representable keeps its spelling (rewriting it could change the value)."""

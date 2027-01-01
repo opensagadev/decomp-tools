@@ -1,7 +1,7 @@
-"""What an address of the original and a symbol of ours stand for, so that tools/decomp.py fingerprint can
+"""What an address of the original and a symbol of ours stand for, so that tools/decomp-tools/decomp.py fingerprint can
 compare the two bodies of a function.
 
-Symbols are resolved to the original's addresses as tools/reloccheck.py does; a call or global of ours that has
+Symbols are resolved to the original's addresses as tools/decomp-tools/decomp.py reloccheck does; a call or global of ours that has
 no address pairs with one of the original's that nothing else matches. Run a full `make match` first, or the
 names that other files define stay unresolved.
 """

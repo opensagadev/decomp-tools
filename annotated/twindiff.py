@@ -1,6 +1,6 @@
 """Where saga-pc's compiled twin differs from our original, with saga-pc's lines.
 
-    tools/decomp.py twindiff 0x005d0ab0 [--all]        the twin named in build/sagapc-map.tsv
+    tools/decomp-tools/decomp.py twindiff 0x005d0ab0 [--all]        the twin named in build/sagapc-map.tsv
 
 saga-pc's source compiles to its game's bytes. What this prints is all that has
 to change in that source to give ours: a constant, an offset, a line the other
@@ -59,7 +59,7 @@ def short(addr, target, base, entries, source_lines, everything):
             two = f"{right[k][0]:4x} {right[k][3]}" if k < len(right) else ""
             print(f" * {one:<{width + 5}} | {two}")
     if len(found) > MOST and not everything:
-        print(f"[{len(found) - MOST} more spots: python3 tools/decomp.py twindiff 0x{addr:08x} --all]")
+        print(f"[{len(found) - MOST} more spots: python3 tools/decomp-tools/decomp.py twindiff 0x{addr:08x} --all]")
 
 
 def main(argv):

@@ -12,7 +12,7 @@ questions: what is in the original, does our source compile to the same bytes, a
 |---|---|
 | the original | the game's `.exe` as it was sold, in `res/orig/`. Everyone brings their own copy; it is never committed, and CI does not have it |
 | `src/` | the C and C++ source we write |
-| `tools/settings.py` | what the tools have to know about the game: its name, its compiler, the libraries it was built with, and a few addresses |
+| `tools/settings.py` | what the tools have to know about the game: its name, its compiler, its flags, the libraries it was built with, a few addresses, and the exceptions of the checks, each with its reason |
 | `config/symbols.csv` | what we call things: address, symbol, size, type and unit of every function and variable. The unit is the source file, or for library code the library and its object, `libcmt.lib:exit.obj` |
 | `config/retail-hashes.csv` | what the original contains: address, size and hash of every function and variable. Written from the original, and never changed after that. With it, anyone can check the source without owning the game |
 | the compiler | the one that built the original, Visual C++ 2005 or 2003, with its SDKs. `make setup` downloads them, and wibo to run them on Linux. `vc8/toolchain.json` has every version and the hash of every file |
@@ -41,7 +41,7 @@ them through `compare/elf.py`, which takes functions and variables from the obje
 
 ## The tools
 
-Each runs as `python3 tools/decomp.py TOOL` in a game. `--help` says more.
+Each runs as `python3 tools/decomp-tools/decomp.py TOOL` in a game. `--help` says more.
 
 **Find out what is in the original**
 
@@ -106,6 +106,7 @@ Each runs as `python3 tools/decomp.py TOOL` in a game. `--help` says more.
 | `oddscan` | forms a person would not have written: `goto`, pragmas, casts through integers, magic numbers |
 | `castscan`, `sizeofnames` | casts that nothing needs; sizes written as numbers |
 | `declscan`, `duplicates`, `standalone` | declarations that belong in a header; types defined twice; headers that do not compile alone |
+| `template` | files that should be the same in every game, and are not |
 | `hints`, `layoutcheck` | branch hints and optimization attributes; struct comments that the compiler's layout contradicts |
 | `literalscan`, `floatlit` | constants that only name their literal; floats with needless digits |
 | `magicnames`, `rename` | writes named constants at their literals; renames from a list |
@@ -139,10 +140,10 @@ refuse a new file that is a program or over 1 MB, so that the original never get
 4. The game's CI runs with the new version. Green: merge it. Red: the game stays on its version until decomp-tools is fixed, or
    until that pull request also changes what the new version needs changed.
 
-A game needs two things for this: `branch = latest` in its `.gitmodules`, and `templates/dependabot.yml`. Without the `cooldown`
+A game needs two things for this: `branch = latest` in its `.gitmodules`, and `templates/.github/dependabot.yml`. Without the `cooldown`
 in it, Dependabot holds each new tag back for days.
 
-Every game has the same CI: copy `templates/build.yml` to the game's `.github/workflows/`. It calls `.github/actions/check/` from
+Every game has the same CI: `templates/.github/workflows/build.yml` calls `.github/actions/check/` from
 the submodule, so the CI always has the version of the tools. Three parts run side by side: format and lint; the hashes with
 `matching.json` and the link; and `selfcheck`, only when the version of decomp-tools changed. A pull request with documents alone
 compiles nothing. The program is linked and not uploaded: it is the game. Only a run on `main` saves a cache. A step that fails prints
@@ -158,13 +159,24 @@ an error with a fixed title, listed in the action, for scripts to read. The last
 | `mapped/` | the tools that look at the whole program |
 | `source/` | the checks of the source text; they work for any game in C or C++ |
 | `compare/` | what the tools use to read programs, objects and libraries, to hash them and to count. No commands |
-| `report/` | `matching.json`, the badges, the README numbers, and the comment on pull requests |
+| `report/` | `matching.json`, the badges, the README numbers, the comment on pull requests, and `repos.py`, which lists where a repository's GitHub settings or its files out of `templates/` differ from the others' |
 | `notes/` | what is known about the compiler, and the catalogue that `idiomscan` reads |
-| `templates/` | files to copy into a game's `.github/` |
+| `templates/` | the files and links that every game has the same, each at its place |
 
 ## Set up a game
 
-A game pins this repository as a submodule, `tools/decomp-tools`, and describes itself in one file, `tools/decomp.py`:
+A game pins this repository as a submodule, `tools/decomp-tools`, and describes itself in one file, `tools/settings.py`.
+What never differs between games is not copied. The commands are `decomp.py` here, `requirements.txt` has the Python packages,
+and `make hooks` points Git at `annotated/hooks/`. The Makefile, `.clang-format` and `.clang-tidy` are looked for at the top of a
+repository, so they are links into the submodule. The workflows, the Dependabot file and Git's own files have to be real
+files. `templates/` has those and the links. A new game starts from
+[decomp-template-msvc](https://github.com/opensagadev/decomp-template-msvc), which has all of this.
+
+`tools/extra.mk` is for the `make` targets that only one game has. A module of `annotated/commands/` (`match`, `manifest`,
+`progress`, `reloccheck`) that does not fit a game is replaced by its own `tools/` file of the same name.
+
+A game can have its own `tools/decomp.py` too, which derives a class from `annotated.game.Game` and calls `annotated.run`.
+`tools/decomp-tools/decomp.py` then runs that one. A game without any of these modules derives from `project.Game`:
 
 ```python
 import vc8
@@ -176,18 +188,15 @@ class MyGame(project.Game):    # vc8/project.py says what each method returns
 sys.exit(vc8.run(MyGame()))
 ```
 
-A game that writes `// FUNCTION: MODULE 0xADDRESS` above its functions derives from `annotated.game.Game` instead, which
-has all these methods, and calls `annotated.run`. `annotated/game.py` lists the modules it needs from the game.
-
 A game with a symbol map derives from `mapped.game.Game` and calls `mapped.run`. `mapped/game.py` lists the files it
 keeps and what it has to say about the original's link.
 
 The `make match` of a game with annotations is `annotated/matching.py`, which compiles the source and compares each function, and
 `annotated/relocations.py`, which checks every address, constant and initial value that a byte comparison has to leave
-out. The game's own `tools/match.py` and `tools/reloccheck.py` are the settings for them. With the
+out. With the
 variable `SYMBOLS` set to a symbol file, they and the check below take names and addresses from it instead of from the
-comments. `annotated/func.py` puts the steps of matching one function behind one command, and the game's
-`tools/progress.py` holds what the tools need to know about its files (`annotated/__init__.py` lists it).
+comments. `annotated/func.py` puts the steps of matching one function behind one command, and
+`progress` holds what the tools need to know about a game's files (`annotated/__init__.py` lists it).
 `annotated/counting.py` does its counting.
 
 `annotated/hooks/` has the git hooks such a game runs from its own: they format the staged source, refuse a commit that
@@ -196,13 +205,12 @@ loses a match, and write the message of a commit that adds functions.
 `annotated/ghidra/` has the scripts that build a game's Ghidra project from what the source knows, and a plugin that
 colours what is matched. `annotated/ghidra/ghidra.mk` has its commands.
 
-`annotated/game.mk` has the commands of `make`, the Ghidra ones too. The game's Makefile includes it, and has only what no other
-game needs. A game with a build of its own includes `annotated/commands.mk` instead: the same without the build, the link
+`annotated/game.mk` has the commands of `make`, the Ghidra ones too. A game with a build of its own includes `annotated/commands.mk` instead: the same without the build, the link
 and what follows from them. Its `.clang-format` and `.clang-tidy` are links to `source/clang-format` and `source/clang-tidy`.
 
 `annotated/verifying.py` is the same check for a machine without the original, such as GitHub's: it compares with hashes
-that `annotated/hashes.py` wrote from it, and refuses source that nothing would compare (`annotated/surface.py`). The
-game's `tools/manifest.py` has its settings.
+that `annotated/hashes.py` wrote from it, and refuses source that nothing would compare (`annotated/surface.py`).
+`ASM`, `ALLOWED` and `LAYOUT_EXEMPT` in `tools/settings.py` are its exceptions.
 
 A game names the compiler that built the original once, `COMPILER` in `tools/settings.py`, and `make setup` installs it with the
 game's `LIBRARIES`. `vc8/compilers.py` has the names and what differs; without one it is `vc8-sp1`. `c2trace` works with Visual C++ 2005 SP1 only, and
@@ -212,17 +220,16 @@ A game that none of these compilers built uses `source.run` with a `source.proje
 
 After that every game runs a tool the same way:
 
-    python3 tools/decomp.py whyline SomeFunction
-    python3 tools/decomp.py c2trace registers SomeFunction
-    python3 tools/decomp.py oddscan --check
+    python3 tools/decomp-tools/decomp.py whyline SomeFunction
+    python3 tools/decomp-tools/decomp.py c2trace registers SomeFunction
+    python3 tools/decomp-tools/decomp.py oddscan --check
 
 `vc8/setup.py` needs no such file either, nor any Python package: `python3 vc8/setup.py FOLDER`.
 
 The modules in `compare/` have no command; a game's own compare and report scripts import them.
 
 `report/matching_diff.py` needs no such file: `python3 report/matching_diff.py OLD.json NEW.json`.
-On GitHub, `.github/actions/matching-report/` runs it for every game that has a `matching.json`: copy
-`templates/matching-report.yml` to the game's `.github/workflows/`, and `templates/dependabot.yml` to its `.github/`.
+On GitHub, `.github/actions/matching-report/` runs it for every game that has a `matching.json`.
 
 Needs Python 3.10 with `capstone`, `pefile` and `libclang`. `c2trace` also needs `gdb` and a 32-bit Wine or
 [wibo](https://github.com/decompals/wibo). The compiler and the original game are not part of this repository.

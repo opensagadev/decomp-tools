@@ -256,7 +256,7 @@ def verify(path, new_rows):
         if new_rows:
             marked.add(new_rows, to=Path(folder) / "symbols.csv")
             env["SYMBOLS"] = str(Path(folder) / "symbols.csv")
-        r = subprocess.run([sys.executable, "tools/manifest.py", "verify", "-s", rel], cwd=ROOT, env=env, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "tools/decomp-tools/decomp.py", "manifest", "verify", "-s", rel], cwd=ROOT, env=env, capture_output=True, text=True)
     out = r.stdout + r.stderr
     if LOG:
         with open(LOG, "a") as f:

@@ -1,6 +1,6 @@
 """Groups of functions with the same code, the ones with the most unwritten bytes first.
 
-    tools/decomp.py copies [--addresses] [--top N]
+    tools/decomp-tools/decomp.py copies [--addresses] [--top N]
 
 The compiler puts a copy of a static function or an inline function of a header into every file that uses it. One source
 body writes all of them. What a call or a jump goes to may differ; with --addresses also every global and constant, and

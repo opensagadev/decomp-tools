@@ -1,6 +1,6 @@
 """The functions of the exe as hashes, with an address for each operand: build/manifest.tsv, for the tools that look for
 a match. Written from the exe (generate_manifest), read back by load and check. What a game publishes and what judges it is
-annotated/retail.py's. The game's tools/manifest.py has the settings (annotated/verifying.py lists them).
+annotated/retail.py's. The module manifest has the settings (annotated/verifying.py lists them).
 """
 import bisect
 import contextlib
@@ -119,7 +119,7 @@ def text_bounds(pe, base):
 
 # Which signals end the region of the start before them. Cutting can only
 # make a correct match fail (its length is lost), never let a wrong one pass,
-# so this is tuned by measurement: tools/manifest.py verify over src/.
+# so this is tuned by measurement: tools/decomp-tools/decomp.py manifest verify over src/.
 # Data pointers don't cut: SEH scope tables point at __except blocks inside
 # functions.
 CUTS = ("ghidra", "call", "ilt", "post-int3", "extra")
@@ -208,7 +208,7 @@ def ends(region, insns, addr, starts_set, gbytes, capped):
       except to a known start there (a tail jump to the next function);
     - at a ghidra start, the original's bytes after it up to ghidra's size
       (gbytes, read past the region if need be) aren't all padding
-      (tools/match.py's rule).
+      (match's rule).
     """
     n = len(region)
 
@@ -267,7 +267,7 @@ def manifest_row(a, n, e):
 
 
 def header(what):
-    return f"# {what}   what this is: docs/manifest.md; regenerate: tools/manifest.py generate\n"
+    return f"# {what}   what this is: docs/manifest.md; regenerate: tools/decomp-tools/decomp.py manifest generate\n"
 
 
 @contextlib.contextmanager

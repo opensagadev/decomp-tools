@@ -1,10 +1,10 @@
 """Compile annotated source and compare each function's bytes with the original.
 
-The game's tools/match.py is the command, and says in its docstring how to call it. It sets what is its own and takes the
-rest from here with `from annotated.matching import *`, its last import:
+The module match is the command, and says in its docstring how to call it: commands/match.py, or a game's own tools/match.py.
+It sets what is the game's and takes the rest from here with `from annotated.matching import *`, its last import:
 
     ROOT, SRC, BUILD    the checkout, its source, and the folder for objects
-    VC8                 the compiler's folder, whichever compiler it is (COMPILER in tools/progress.py)
+    VC8                 the compiler's folder, whichever compiler it is (COMPILER in tools/settings.py)
     MODULE              the name in `// FUNCTION: MODULE 0x...`
     FUNCTIONS, ENDS     Ghidra's functions (address, size, name) and the manifest's possible ends (address, length, ...)
     COMPLETE            True when every function is written: code that no function matches is then an error
@@ -18,7 +18,7 @@ rest from here with `from annotated.matching import *`, its last import:
     LABEL               what the last line starts with
 
 A game with COMPLETE set also has GAME, the address ranges of its code, and LIBRARY, the library functions between them,
-in tools/progress.py.
+in the module progress.
 """
 import atexit
 import hashlib
@@ -884,6 +884,6 @@ def main(argv):
     return min(bad + other, 255)
 
 def run():
-    """What tools/match.py does as a command."""
+    """The command."""
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `| head` ends it quietly
     sys.exit(main(sys.argv[1:]))

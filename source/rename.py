@@ -1,8 +1,8 @@
 """Rename identifiers across sources, symbol map, tools and docs from CSV lists.
 
-    python3 tools/decomp.py rename LIST.csv            # dry run: plan, collisions, per-file counts
-    python3 tools/decomp.py rename --apply LIST.csv    # rewrite the tree
-    python3 tools/decomp.py rename --apply --format FILE.csv       # ... and clang-format the touched sources
+    python3 tools/decomp-tools/decomp.py rename LIST.csv            # dry run: plan, collisions, per-file counts
+    python3 tools/decomp-tools/decomp.py rename --apply LIST.csv    # rewrite the tree
+    python3 tools/decomp-tools/decomp.py rename --apply --format FILE.csv       # ... and clang-format the touched sources
 
 Each input CSV has a header with at least the columns `old` and `new` (other
 columns, such as `evidence`, are kept for the reader). A row with an empty

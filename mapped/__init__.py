@@ -1,6 +1,6 @@
 """Tools for games that keep their addresses in one file, `config/symbols.csv` (symbols.py reads it).
 
-A game's tools/decomp.py derives its class from game.Game and calls `mapped.run`.
+A game's tools/decomp-tools/decomp.py derives its class from game.Game and calls `mapped.run`.
 """
 import importlib
 import sys
