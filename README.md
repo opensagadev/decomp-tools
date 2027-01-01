@@ -141,11 +141,12 @@ The game's git hooks do part of this before each commit: they format the source 
 A game needs two things for this: `branch = latest` in its `.gitmodules`, and `templates/dependabot.yml`. Without the `cooldown`
 in it, Dependabot holds each new tag back for days.
 
-Every game has the same CI, `.github/workflows/check.yml` here: copy `templates/build.yml` to the game's `.github/workflows/`.
-Its jobs run side by side: format and lint; the hashes with `matching.json` and the link; and `selfcheck`, only when the version
-of decomp-tools changed. A pull request with documents alone compiles nothing. The program is linked and not uploaded: it is the game.
-Only a run on `main` saves a cache. The
-last job, `build`, is the status to require. `.github/actions/setup/` gets a game's packages and compiler, for its other jobs too.
+Every game has the same CI: copy `templates/build.yml` to the game's `.github/workflows/`. It calls `.github/actions/check/` from
+the submodule, so the CI always has the version of the tools. Three parts run side by side: format and lint; the hashes with
+`matching.json` and the link; and `selfcheck`, only when the version of decomp-tools changed. A pull request with documents alone
+compiles nothing. The program is linked and not uploaded: it is the game. Only a run on `main` saves a cache. A step that fails prints
+an error with a fixed title, listed in the action, for scripts to read. The last job, `build`, is the status to require.
+`.github/actions/setup/` gets a game's packages and compiler, for its other jobs too.
 
 ## The folders
 
@@ -219,7 +220,7 @@ After that every game runs a tool the same way:
 The modules in `compare/` have no command; a game's own compare and report scripts import them.
 
 `report/matching_diff.py` needs no such file: `python3 report/matching_diff.py OLD.json NEW.json`.
-On GitHub, `.github/workflows/matching-report.yml` runs it for every game that has a `matching.json`: copy
+On GitHub, `.github/actions/matching-report/` runs it for every game that has a `matching.json`: copy
 `templates/matching-report.yml` to the game's `.github/workflows/`, and `templates/dependabot.yml` to its `.github/`.
 
 Needs Python 3.10 with `capstone`, `pefile` and `libclang`. `c2trace` also needs `gdb` and a 32-bit Wine or

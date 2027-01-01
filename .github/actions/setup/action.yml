@@ -30,7 +30,7 @@ runs:
 
     - name: fetch or verify the compiler
       shell: bash
-      run: make vc8
+      run: make vc8 || { echo "::error title=compiler::make vc8 failed"; exit 1; }
 
     - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       if: github.ref == 'refs/heads/main' && steps.toolchain.outputs.cache-hit != 'true'

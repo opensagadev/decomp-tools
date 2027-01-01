@@ -1,0 +1,91 @@
+name: Check a game
+description: One part of the checks that need no original, for a game that is checked out with its submodule tools/decomp-tools
+
+# templates/build.yml runs the parts side by side. CI has no exe of the game, ever. A step that fails prints an error whose
+# title is one of: source, matches, matching.json, link, selfcheck, compiler. Scripts read them: keep the titles.
+inputs:
+  part:
+    description: source (format and lint), matches (compile, compare, link) or tools (the shared tools still find mistakes)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Not a `paths` filter: that would leave the required status waiting for ever.
+    - id: changed
+      shell: bash
+      env:
+        PART: ${{ inputs.part }}
+      run: |
+        run=true
+        case "$PART" in
+          source | matches)
+            if [ "$GITHUB_EVENT_NAME" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD) && [ -n "$files" ]; then
+              # `make check` reads the notes on functions, and `results` writes the README's numbers and the badges
+              if ! grep -qvE '^(docs/|[^/]*\.md$|LICENSE$)' <<< "$files" && ! grep -qE '^(docs/(functions|badges)/|README\.md$)' <<< "$files"; then
+                run=false
+                echo "only documents changed: nothing to compile"
+              fi
+            fi ;;
+          tools)
+            # This takes the most time. Where Git can't tell what changed, it runs. So it does by hand (Actions, Run workflow).
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet HEAD^1 HEAD -- tools/decomp-tools; then
+              run=false
+              echo "the same version of the shared tools: not testing them"
+            fi ;;
+          *)
+            echo "::error::no part $PART"
+            exit 1 ;;
+        esac
+        echo "run=$run" >> "$GITHUB_OUTPUT"
+
+    - if: steps.changed.outputs.run == 'true'
+      uses: ./tools/decomp-tools/.github/actions/setup
+
+    # source/unitcache.py: what the scans found in each file, with the files that it includes. An older cache still has the
+    # files that did not change.
+    - id: scans
+      if: inputs.part == 'source' && steps.changed.outputs.run == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/cache
+        key: scans-${{ hashFiles('tools/**/*.py', 'src/**') }}
+        restore-keys: scans-
+    - name: source
+      if: inputs.part == 'source' && steps.changed.outputs.run == 'true'
+      shell: bash
+      run: make -j2 --output-sync=target check-source || { echo "::error title=source::make check-source failed"; exit 1; }
+    - if: inputs.part == 'source' && github.ref == 'refs/heads/main' && steps.changed.outputs.run == 'true' && steps.scans.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/cache
+        key: ${{ steps.scans.outputs.cache-primary-key }}
+
+    # On a pull request, main's hashes of the original must also be unchanged.
+    - name: matches
+      if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'
+      shell: bash
+      run: |
+        base=
+        if [ "$GITHUB_EVENT_NAME" = pull_request ] && git cat-file -e "HEAD^1:config/retail-hashes.csv"; then
+          base="$RUNNER_TEMP/retail-hashes.csv"
+          git show "HEAD^1:config/retail-hashes.csv" > "$base"
+        fi
+        make check BASE="$base" || { echo "::error title=matches::make check failed"; exit 1; }
+    # Compiled and compared anew, so an entry that says `exact` is exact.
+    - name: matching.json
+      if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'
+      shell: bash
+      run: |
+        tools/decomp.py results && git diff --exit-code ||
+          { echo "::error title=matching.json::run tools/decomp.py results and commit what it writes"; exit 1; }
+    - name: link
+      if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'
+      shell: bash
+      run: make -j"$(nproc)" link || { echo "::error title=link::make link failed"; exit 1; }
+
+    # A new version of the shared tools that stopped checking would pass everything above.
+    - name: selfcheck
+      if: inputs.part == 'tools' && steps.changed.outputs.run == 'true'
+      shell: bash
+      run: tools/decomp.py selfcheck || { echo "::error title=selfcheck::this version of decomp-tools misses a mistake in this game"; exit 1; }

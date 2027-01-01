@@ -2,7 +2,7 @@ version: 2
 updates:
   # The actions in .github/, each pinned to a commit with its version behind it; one pull request a week.
   - package-ecosystem: github-actions
-    directories: [/, /.github/actions/setup]
+    directories: [/, "/.github/actions/*"]
     schedule:
       interval: weekly
     groups:
