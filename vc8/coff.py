@@ -63,6 +63,31 @@ def funclet_names(symbols):
     return out
 
 
+def table_names(symbols, references):
+    """{symbol: name} of the exception tables that Visual C++ 2003 numbers through the file ($T1234); here they get the names
+    that VC8 gives them: `__ehfuncinfo$` with the function's name for what its `__ehhandler$` loads, `__unwindtable$` for the
+    table in front of that in its section, and `__sehtable$` for what a function with __try pushes.
+    references: {section: [(offset, symbol)]} of the relocations."""
+    tables = {s for s in symbols if s.section_idx > 0 and re.fullmatch(r"\$T\d+", s.name)}
+    if not tables:
+        return {}
+    starts, out = defaultdict(list), {}
+    for s in symbols:
+        if s.type == FUNCTION and s.section_idx > 0 and not s.name.startswith("$"):
+            starts[s.section_idx].append((s.value, s.name))
+    for section, found in starts.items():
+        found.sort()
+        for at, table in references(section):
+            if table in tables and (owner := [name for value, name in found if value <= at]):
+                function = owner[-1].removeprefix("__ehhandler$")
+                out.setdefault(table, ("__ehfuncinfo$" if function != owner[-1] else "__sehtable$") + function)
+    for s in tables - out.keys():
+        for table in [t for t in out if t.section_idx == s.section_idx and out[t].startswith("__ehfuncinfo$")]:
+            if s.value < table.value and not any(s.value < t.value < table.value for t in tables if t.section_idx == s.section_idx):
+                out[s] = "__unwindtable$" + out[table].removeprefix("__ehfuncinfo$")
+    return out
+
+
 def parse(path):
     data = Path(path).read_bytes()
     _, nsecs, _, symoff, nsyms, optsize, _ = struct.unpack_from("<HHIIIHH", data)
@@ -93,7 +118,11 @@ def parse(path):
     for k in range(nsecs):
         size, ptr = struct.unpack_from("<II", data, 20 + optsize + 40 * k + 16)
         contents.append(data[ptr:ptr + size] if ptr else bytes(size))
-    if names := literal_names(symbols, contents) | funclet_names(symbols):
+    def references(section):
+        rptr, _, nrel = struct.unpack_from("<IIH", data, 20 + optsize + 40 * (section - 1) + 24)
+        return [(at, by_index.get(s)) for at, s, _ in struct.iter_unpack("<IIH", data[rptr:rptr + 10 * nrel])]
+
+    if names := literal_names(symbols, contents) | funclet_names(symbols) | table_names(symbols, references):
         named = {s: s._replace(name=name) for s, name in names.items()}
         symbols = [named.get(s, s) for s in symbols]
         by_index = {i: named.get(s, s) for i, s in by_index.items()}

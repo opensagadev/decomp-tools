@@ -56,6 +56,14 @@ class CoffTests(unittest.TestCase):
         self.assertEqual(named, {"$L88": "__unwindfunclet$_f$0", "$L90": "__unwindfunclet$_f$1",
                                  "$L95": "__unwindfunclet$_g$0"})
 
+    def test_exception_tables_of_visual_cpp_2003_are_named_after_their_function(self):
+        rows = (("_f", 0, 1, coff.FUNCTION), ("__ehhandler$_g", 21, 2, coff.FUNCTION), ("$T9", 8, 3, 0), ("$T8", 0, 3, 0),
+                ("$T7", 0, 4, 0))
+        symbols = {name: coff.Symbol(name, at, section, kind, coff.STATIC) for name, at, section, kind in rows}
+        uses = {1: [(3, symbols["$T7"])], 2: [(22, symbols["$T9"])]}
+        named = {s.name: name for s, name in coff.table_names(symbols.values(), lambda section: uses.get(section, [])).items()}
+        self.assertEqual(named, {"$T7": "__sehtable$_f", "$T9": "__ehfuncinfo$_g", "$T8": "__unwindtable$_g"})
+
     def test_symbol_records_without_a_length_fill_the_section(self):
         glob = coff.Symbol("_glob", 0, 1, 0, coff.EXTERNAL)
         record = struct.pack("<HHIIH", 17, 0x110D, 0x40, 0, 0) + b"glob\0"

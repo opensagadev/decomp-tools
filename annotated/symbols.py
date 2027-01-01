@@ -39,6 +39,7 @@ STATIC, EXTERNAL, FUNCTION = 3, 2, 32  # as an object file has them
 NOT_NAMED = ("___ImageBase", "??_C@", "__real@", "__imp_", "$SG", "$L", ".", "@comp")
 
 COMPILER_MADE = ("??_7", "??_8", "??_R", "__CT", "__TI")  # vtables, type information and what a throw names
+TABLES = ("__ehfuncinfo$", "__unwindtable$", "__sehtable$")  # for exceptions; two can share a section
 
 
 class Exact(str):
@@ -164,6 +165,9 @@ def data_size(tu, symbol):
     if symbol.section_idx > 0:
         if symbol.name.startswith(COMPILER_MADE):  # it has no type, but a section of its own
             return len(tu.secs[symbol.section_idx - 1].content) - symbol.value
+        if symbol.name.startswith(TABLES):
+            return min([s.value for s in tu.obj.symbols if s.section_idx == symbol.section_idx and s.value > symbol.value],
+                       default=len(tu.secs[symbol.section_idx - 1].content)) - symbol.value
         return tu.types[symbol][0] if symbol in tu.types else 0
     return symbol.value if symbol.section_idx == 0 else 0  # a C variable without a value: the linker places it
 
