@@ -148,9 +148,27 @@ def shown(numbers):
     return readme.files(text, numbers, getattr(progress, "BESIDE_BADGES", "")) if readme.MARK in text else {}
 
 
+def made_name(symbol):
+    """The name of a function outside the game's code, where what the compiler makes on its own stands: what an initializer,
+    an atexit destructor or a funclet belongs to."""
+    symbol = symbol.rpartition(":")[2]
+    for mark, what in (("??__E", "dynamic initializer for"), ("??__F", "dynamic atexit destructor for")):
+        if symbol.startswith(mark):  # what follows is the variable
+            return f"{what} {source_name(symbol.removeprefix(mark))}"
+    if symbol.startswith("__ehhandler$"):
+        return f"exception handler of {made_name(symbol.removeprefix('__ehhandler$'))}"
+    if symbol.startswith("__unwindfunclet$"):
+        function, _, number = symbol.removeprefix("__unwindfunclet$").rpartition("$")
+        return f"unwind funclet {number} of {made_name(function)}"
+    for mark, sign in (("??0", ""), ("??1", "~")):
+        if symbol.startswith(mark):
+            return sign + symbol.removeprefix(mark).removeprefix("?$").split("@")[0]
+    return source_name(symbol)
+
+
 def report(percent, defined, original, executable=()):
     """What matching.json says, by the repository's own lists and `unfinished`; percent: the scores; defined: {address: whether
-    it is code} of what a library has and of each variable and literal of src/; original: program()."""
+    it is code} of what a library has, of each function, variable and literal of src/; original: program()."""
     funcs, lib, names, state = progress.load()
     places, listed = symbols.placed(), symbols.in_use().rows
     ranges = {kind: [tuple(int(edge, 16) for edge in pair) for pair in pairs] for kind, pairs in original.items()}
@@ -183,6 +201,9 @@ def report(percent, defined, original, executable=()):
             if library_of(row):
                 functions[address] = entry(address, size, symbol, row["unit"], status)
                 libraries.add(address)
+            elif unit:  # ours, outside the game's code: it counts once it has been compared
+                if status != "unwritten":
+                    functions[address] = entry(address, size, symbol, f"src/{unit}", status, made_name(symbol))
             elif address in defined:  # a jump of an import library
                 functions[address] = entry(address, size, symbol, "", status)
                 libraries.add(address)
