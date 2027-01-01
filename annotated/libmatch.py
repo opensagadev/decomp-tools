@@ -200,6 +200,18 @@ def write(found, needed, library, imports):
             print(f"{address:#010x} {name}: read from the code that refers to it")
         if not read:
             break
+    # what an import library has for a call without __declspec(dllimport): jmp [slot], named as the slot's row says
+    names = {row["symbol"] for row in rows}
+    slots = {row["address"]: row["symbol"].removeprefix(IMPORT) for row in rows if row["symbol"].startswith(IMPORT)}
+    in_code = [r for r in libmatch.code_ranges(rows) if r[0] < library.text_va + len(library.code)]
+    for start, end in runs(library.code, library.text_va, in_code):
+        while start + 6 <= end and library.code[start - library.text_va:start - library.text_va + 2] == b"\xff\x25":
+            slot = struct.unpack_from("<I", library.code, start - library.text_va + 2)[0]
+            name = slots.get(slot)
+            if name and name not in names and imports.get(slot) in (name, reloccheck.undecorated(name)):
+                put(start, name, 6, "")
+                names.add(name)
+            start += 6
     for row, reason in sorted(why, key=lambda w: w[0]["address"]):
         print(f"{row['address']:#010x} {row['symbol']}: left without a size: {reason}")
     save(rows)

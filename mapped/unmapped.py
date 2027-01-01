@@ -952,11 +952,17 @@ def archive_objects():
     return _ARCHIVE_OBJECTS
 
 
+def _is_table(obj, number):
+    """Whether a code section holds only data: dinput8.lib keeps its object tables in .text."""
+    return bool(obj.sections[number - 1]["characteristics"] & 0x20) and not obj._function_starts(number) \
+        and any("local_name" in s and s["section"] == number and not _is_section_symbol(s) for s in obj.symbols)
+
+
 def _data_sections(obj):
     for number, section in enumerate(obj.sections, 1):
         flags = section["characteristics"]
         bss = bool(flags & 0x80)
-        if flags & 0x20 or not flags & 0xc0 or not section["raw_size"] \
+        if not (_is_table(obj, number) if flags & 0x20 else flags & 0xc0) or not section["raw_size"] \
                 or bool(section["raw_offset"]) == bss or section["name"].startswith((".debug", ".drectve")):
             continue
         yield number, section, bss
@@ -1029,7 +1035,8 @@ def referenced_library_symbols(ctx, bindings, linked):
                        and not _is_section_symbol(s)]
             fields = [(offset, symbol, addend) for offset, symbol, addend in _data_relocations(obj, section)
                       if not _is_section_symbol(symbol) and symbol["section"] >= 0 and not symbol["type"] & 0x20
-                      and not (symbol["section"] and obj.sections[symbol["section"] - 1]["characteristics"] & 0x20)]
+                      and not (symbol["section"] and obj.sections[symbol["section"] - 1]["characteristics"] & 0x20
+                               and not _is_table(obj, symbol["section"]))]
             if anchors and fields:
                 sections.append((anchors, fields))
     while True:
