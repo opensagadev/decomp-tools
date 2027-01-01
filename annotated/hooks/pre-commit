@@ -56,14 +56,17 @@ done
 
 # 2. match
 srcs=$(printf '%s\n' $code | grep -E '\.(c|cpp)$' || true)
-[ -d build/tools/msvc8 ] && chain=build/tools || chain=toolchain
-VC8=${VC8:-$chain/msvc8}
-if [ -n "$code" ] && [ -f "$VC8/bin/cl.exe" ]; then
+# "compiler" and "original" for what is there
+have=$(python3 -c 'import sys
+sys.path[:0] = ["tools", "tools/decomp-tools", "tools/decomp-tools/annotated/commands"]
+import match, progress
+print("compiler" * (match.VC8 / "bin/cl.exe").is_file(), "original" * progress.EXE.is_file())')
+if [ -n "$code" ] && [[ $have == *compiler* ]]; then
   printf '%s\n' $code | grep -qE '\.h$' && srcs=""     # header changed: check every TU
   mkdir -p build
   rm -f build/pre-commit-match.log
-  if ! python3 -c 'import sys; sys.path[:0] = ["tools", "tools/decomp-tools"]; import progress; sys.exit(not progress.EXE.is_file())'; then
-    echo "pre-commit: no original in orig/: only what CI checks is checked" >&2
+  if [[ $have != *original* ]]; then
+    echo "pre-commit: no original in res/orig/: only what CI checks is checked" >&2
   elif ! NO_COLOR=1 tools/decomp-tools/decomp.py match $srcs > build/pre-commit-match.log 2>&1; then
     grep -E '^(DIFF|MISS|  wrong target|  original is)' build/pre-commit-match.log || tail -20 build/pre-commit-match.log
     echo "pre-commit: functions above no longer match; fix them or $unfinished" >&2
@@ -78,7 +81,7 @@ if [ -n "$code" ] && [ -f "$VC8/bin/cl.exe" ]; then
   fi
   echo "pre-commit: $(grep -E 'match the (manifest|hashes)' build/pre-commit-manifest.log)"
 elif [ -n "$code" ]; then
-  echo "pre-commit: no VC8 toolchain (make vc8); skipping the match check" >&2
+  echo "pre-commit: no compiler (make vc8); skipping the match check" >&2
 fi
 
 # names in src/ that contradict the names checked by hand (warning only)

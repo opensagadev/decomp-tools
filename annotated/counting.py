@@ -252,12 +252,15 @@ def saga_bodies():
 
 
 def manifest_sizes():
-    """{addr: length} from MANIFEST, the shortest entry per
+    """{addr: length} from MANIFEST: the one that the symbol file has too, else the shortest entry per
     address. A function's real size is always one of its address's manifest
-    lengths, and nearly always the shortest; otherwise this undercounts,
-    never inflates."""
+    lengths, and nearly always the shortest; a nop that aligns a loop can look like its end. Without a row
+    this undercounts, never inflates."""
+    from annotated import symbols
     from compare import recorded
-    return {address: min(sizes) for address, sizes in recorded.lengths(progress.MANIFEST).items()}
+    known = {row["address"]: row["size"] for row in symbols.in_use().rows if row["size"]} if symbols.kept_file() else {}
+    return {address: known[address] if known.get(address) in sizes else min(sizes)
+            for address, sizes in recorded.lengths(progress.MANIFEST).items()}
 
 
 def msvc_short(sym):
