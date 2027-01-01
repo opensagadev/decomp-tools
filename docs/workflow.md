@@ -45,6 +45,8 @@ where it is exact: it matches that game.
 does, and writes the result into `matching.json`. Then it compares the exact functions with the executable
 (`tools/decomp-tools/decomp.py match`) and writes the numbers into the README and `docs/badges/`. It fails when a function that was exact no
 longer is. If that is meant, `tools/decomp-tools/decomp.py results 0x...` records it. The log of the comparison is `build/match.log`.
+It stops if a hash in `config/retail-hashes.csv` is not that of your executable. Without the executable, it leaves `config/symbols.csv`
+as it is, so a rename or a move needs the executable.
 
 The parts, when you need one:
 

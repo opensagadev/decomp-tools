@@ -27,14 +27,20 @@ def digest(data):
 
 def record(path, pe, extents, named=None):
     """Write the hashes of the (address, size) pairs in `extents` from the original's image. named: {(address, size): bytes}
-    of what the original has under another form than its bytes there, such as the name of an import."""
+    of what the original has under another form than its bytes there, such as the name of an import. A hash that the
+    file has already must be the same."""
     lines = [",".join(FIELDS)]
     named = named or {}
     lines += [f"0x{address:08x},{size},{digest(named.get((address, size)) or pe.read_data(address, size))}"
               for address, size in sorted({*extents, *named})]
     text = "\n".join(lines) + "\n"
     path = Path(path)
-    if not path.is_file() or path.read_text() != text:
+    if not path.is_file():
+        path.write_text(text)
+    elif path.read_text() != text:
+        if found := altered(load(path), {(int(a, 16), int(n)): h for a, n, h in (line.split(",") for line in lines[1:])}):
+            raise ValueError(f"{path}: {len(found)} hashes are not those of this original, the first at {found[0][0]:#010x} "
+                             f"({found[0][1]} B). Its bytes never change: put the file back as it was, or delete it to write it anew")
         path.write_text(text)
 
 
