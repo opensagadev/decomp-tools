@@ -34,7 +34,7 @@ WINSDK6 = Path(os.environ.get("WINSDK6", ROOT / progress.TOOLCHAIN / COMPILER.sd
 DXSDK = Path(os.environ.get("DXSDK", ROOT / progress.TOOLCHAIN / "dxsdk"))
 MODULE = settings.NAME
 FUNCTIONS, ENDS = ROOT / "config/functions.tsv", ROOT / "config/retail-hashes.csv"
-COMPLETE = False  # most functions are not written yet
+COMPLETE = getattr(settings, "COMPLETE", False)
 NOT_BUILT = getattr(settings, "NOT_BUILT", ())  # folders of src/ that only another build has (BUILDS)
 LABEL = ""
 
@@ -80,6 +80,12 @@ def corrected(sizes):
 
 def also_wrong(pe, addr, code, relocs):
     return []
+
+
+def made():
+    """The compiled shaders of src/: tables that no C++ file defines (annotated/made.py)."""
+    from annotated import shaders
+    return shaders.made()
 
 
 from annotated.matching import *  # noqa: E402,F403

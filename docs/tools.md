@@ -12,6 +12,7 @@ Everything runs from the top of the game's repository.
 | `make match [FUNC=0x...]`, `make diff FUNC=0x...` | compare with the executable |
 | `make check` | compare with the hashes of the original, as CI does |
 | `make fmt`, `make fmt-check` | format `src/` |
+| `make symbols [SET="0x... NAME"]` | bring `config/symbols.csv` up to date; `SET` gives a new function or variable its address |
 | `make proof` | all of the above in one verdict, and the README numbers |
 | `make check-source` | the limits on odd forms, and clang-tidy, as CI does |
 | `make link` | link `src/` into a program ([workflow.md](workflow.md#the-linked-program)) |

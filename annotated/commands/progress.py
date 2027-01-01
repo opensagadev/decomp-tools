@@ -23,6 +23,8 @@ Inputs (all tracked, so this works on a fresh clone, without the exe):
   config/confirmed.txt      names checked by hand
   config/sagapc-names.csv   may be missing: names saga-pc's byte matches give the
                             rest (tools/decomp-tools/decomp.py sagapc_match --names)
+  NAME_LISTS                may be missing in tools/settings.py: other lists of names, found
+                            in another build of the game
   docs/mapping/linkmap.md   source files the exe names
   build/reference/          may be missing: saga and saga-pc (make reference);
                             marks todo items that have a body there
@@ -51,7 +53,8 @@ SYMBOLS_BY_HAND = getattr(settings, "SYMBOLS_BY_HAND", False)
 LIBRARY = frozenset(settings.LIBRARY_FUNCTIONS)
 
 METHOD = {}                   # addr -> where its name is from: confirmed, saga-pc, saga-pc-guess
-WEAK = ("saga-pc-guess",)
+NAME_LISTS = getattr(settings, "NAME_LISTS", {})
+WEAK = ("saga-pc-guess", *(how for ways in NAME_LISTS.values() for how, (_, sure) in ways.items() if not sure))
 SAGAPC_NAMES = ROOT / "config/sagapc-names.csv"
 
 # Only tools/decomp-tools reads these: its annotated/__init__.py says what they are.
@@ -62,14 +65,15 @@ SYMBOLS = ROOT / "config"
 REFERENCE = ROOT / "build/reference"  # make reference: saga-pc and saga
 NOTES = ROOT / "docs/functions"
 COMPILER_NOTES = "tools/decomp-tools/notes/spots"
-UNPROVEN = ""
+UNPROVEN = getattr(settings, "UNPROVEN", "")
 GAME_FOLDER = settings.GAME_FOLDER
-HEADER = "common.h"  # what a new source file includes
+HEADER = getattr(settings, "HEADER", "common.h")  # what a new source file includes
 AFTERWARDS = ""
 BESIDE_BADGES = (f"[![build](https://img.shields.io/github/actions/workflow/status/{settings.REPOSITORY}/build.yml"
                  "?branch=main&style=for-the-badge&label=build)]"
                  f"(https://github.com/{settings.REPOSITORY}/actions/workflows/build.yml)") if settings.REPOSITORY else ""
-FOUND_BY = {"confirmed": "checked by hand", "saga-pc": "from saga-pc's byte match", "saga-pc-guess": "from saga-pc's byte match"}
+FOUND_BY = {"confirmed": "checked by hand", "saga-pc": "from saga-pc's byte match", "saga-pc-guess": "from saga-pc's byte match",
+            **{how: where for ways in NAME_LISTS.values() for how, (where, _) in ways.items()}}
 
 
 def confirmed_names():
@@ -81,14 +85,17 @@ def confirmed_names():
 
 
 def read_names():
-    """{addr: name}, the names checked by hand before saga-pc's. Fills METHOD."""
+    """{addr: name}, the names checked by hand before those of NAME_LISTS, and these before saga-pc's. Fills METHOD."""
     names = confirmed_names()
     METHOD.update(dict.fromkeys(names, "confirmed"))
-    if SAGAPC_NAMES.exists():
-        for r in csv.DictReader(l for l in open(SAGAPC_NAMES) if not l.startswith("#")):
-            a = int(r["pc_addr"], 16)
-            if a not in names:
-                names[a], METHOD[a] = r["name"], r["method"]
+    for path in (*(ROOT / name for name in NAME_LISTS), SAGAPC_NAMES):
+        if path.exists():
+            for r in csv.DictReader(l for l in open(path) if not l.startswith("#")):
+                a = int(r["pc_addr"], 16)
+                name = r.get("demangled") or r["name"]
+                # one that was checked by hand can have its parameters there
+                if a not in names or r["method"] == "confirmed" and name.lstrip("_").startswith(names[a].lstrip("_")):
+                    names[a], METHOD[a] = name, r["method"]
     return names
 
 

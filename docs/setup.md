@@ -61,7 +61,8 @@ its `PlatformSDK` and `dxsdk` in it, and put its `bin` on `PATH`.
 ### Flags
 
 `CFLAGS` in `tools/settings.py` is the one place. C files get no `/EHsc`. Files with other flags go into `EXCEPTIONS` there, and
-files that another compiler built into `COMPILERS`. Do not use `/Zi`: it needs a helper process wibo cannot run.
+files that another compiler built into `COMPILERS`. When every function is written, `COMPLETE = True` makes code of the original that
+no function matches an error. Do not use `/Zi`: it needs a helper process wibo cannot run.
 
 A new game starts with `/O2 /Oy /GS /EHsc /MT /Gd /Gy /Z7`, or `/MD` where `make init` found that it uses `msvcr80.dll` or
 `msvcr71.dll`. They fit most games of the time, but nothing in the executable names them, so check them with the first functions:

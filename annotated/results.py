@@ -124,12 +124,7 @@ def whole():
 def linked():
     """The bytes of our linked program, or None when there is none to measure."""
     import settings
-    from vc8 import project
     chosen = getattr(settings, "LINK", None)
-    if chosen is None and (progress.ROOT / "tools/exe.py").is_file():  # lb1, until its tools/settings.py has LINK
-        own = project.game.executable
-        ours = own.read_bytes() if own.is_file() else b""
-        return ours if b".rsrc" in ours[:0x400] else None  # without its resources the number says how it was linked
     import match
     from annotated import link
     out = match.BUILD / progress.EXE.name
