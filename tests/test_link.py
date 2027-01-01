@@ -77,6 +77,16 @@ class LinkTests(unittest.TestCase):
             calls, _ = self.linker("")
             self.assertFalse([word for word in calls[0][0] if word.startswith(("/DEBUG", "/PDB"))])
 
+    def test_only_wibo_gets_the_folder_for_temporary_files(self):
+        sys.modules["match"].VC8 = self.root / "vc8"
+        seen = []
+        done = types.SimpleNamespace(returncode=0)
+        with patch.object(self.link.subprocess, "run", lambda command, **options: seen.append(options["env"]) or done):
+            self.link.tool(["/nologo"])
+            self.link.tool(["/nologo"], "wine", {"WINEPREFIX": "x"})
+        self.assertEqual(seen[0]["TMPDIR"], str(self.root / "build/tmp"))
+        self.assertEqual(seen[1], {"WINEPREFIX": "x"})
+
     def test_an_option_that_the_linker_ignores_is_an_error(self):
         with patch.object(self.link.wine, "installed", lambda: False):
             self.assertFalse(self.linker("LINK : warning LNK4044: unrecognized option '/x'; ignored")[1][1])
