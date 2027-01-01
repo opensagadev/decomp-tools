@@ -1,7 +1,8 @@
 """Whether this version of the shared tools works in this game, on a machine without the original.
 
-    selfcheck            for a game's CI: fails when a tool does not work, or accepts code that is wrong
-    selfcheck --keep     leave the stand-in in build/selfcheck/
+    selfcheck             for a game's CI: fails when a tool does not work, or accepts code that is wrong
+    selfcheck --keep      leave the stand-in in build/selfcheck/
+    selfcheck --stand-in  only make the stand-in, in build/selfcheck/standin/, to link src/ with where the original is not
 
 Most tools read the original, so CI can't run them with it. But an exact function is the original's bytes, and the symbol
 file has its address: the stand-in is an executable with each exact function, variable, literal and import of src/ where
@@ -236,6 +237,7 @@ def reading(address):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--stand-in", action="store_true")
     args = parser.parse_args(argv)
     if not symbols.kept_file() or not results.FILE.is_file():
         sys.exit("selfcheck: it needs the game's symbol file and matching.json")
@@ -247,11 +249,13 @@ def main(argv=None):
         found, imports, calls = pieces()
         (FOLDER / "standin").mkdir(parents=True)
         (FOLDER / "standin" / progress.EXE.name).write_bytes(executable(found, imports))
+        if args.stand_in:
+            return print(f"selfcheck: made {FOLDER / 'standin' / progress.EXE.name}")
         problems, spoiled = matching(found, imports, calls, exact)
         broken, count = reading(min(spoiled)) if spoiled else ((), 0)
         problems += [f"{tool}:\n{tail(said)}" for tool, said in broken]
     finally:
-        if not args.keep:
+        if not (args.keep or args.stand_in):
             shutil.rmtree(FOLDER, ignore_errors=True)
     for problem in problems:
         print(f"FAIL  {problem}")

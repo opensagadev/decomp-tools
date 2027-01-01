@@ -120,7 +120,7 @@ It runs on every pull request, without the original:
 1. **Source**: format, clang-tidy and the scans.
 2. **`retail --base`**: no hash of the original has changed.
 3. **`make check`**: every function that `matching.json` calls exact has the original's hash.
-4. **`results --check`**: `matching.json`, the README and the badges say what was measured.
+4. **`results`**, run again: `matching.json`, the README and the badges come out as they are in the repository.
 5. **`selfcheck`**: the tools still notice mistakes. It builds a stand-in for the original from the exact functions, breaks bytes,
    calls and hashes in it, and fails when a tool does not notice.
 6. **Link**: the program links.
