@@ -19,6 +19,7 @@ import reloccheck
 from vc8 import coff, compilers, diffclass, project
 from compare.archive import archive_members
 import mapped.game
+from annotated import matching
 from mapped import symbols
 
 # the environment variables that say where a part of the toolchain is, and its folder in a compile_flags.txt
@@ -179,6 +180,7 @@ class Game(mapped.game.Game):
 
     root = match.ROOT
     build = match.BUILD
+    other_platforms = r"(?i:android)|\biOS\b|IOS_|OpenGL|\bGLES\d*\b"
 
     @functools.cached_property
     def original(self):
@@ -202,9 +204,22 @@ class Game(mapped.game.Game):
         return PE(progress.EXE)
 
     def text_range(self):
+        if not progress.EXE.is_file():
+            return progress.GAME[0][0], progress.DATA_LO
         section = next(s for s in self.program().sections if s["name"] == ".text")
         start = self.program().image_base + section["virtual_address"]
         return start, start + section["virtual_size"]
+
+    def original_sections(self):
+        if not progress.EXE.is_file():
+            return {}
+        pe = self.program()
+        starts = {s["name"]: pe.image_base + s["virtual_address"] for s in pe.sections}
+        return {s["name"]: (starts[s["name"]], starts[s["name"]] + s["virtual_size"]) for s in pe.sections}
+
+    def library_files(self):
+        folders = [match.ROOT / progress.TOOLCHAIN / "msvc8-runtime/lib", match.VC8 / "lib", match.WINSDK6 / "Lib", match.DXSDK / "Lib/x86"]
+        return [path for folder in folders for path in sorted(folder.glob("*.[Ll]ib"))]
 
     def object_path(self, unit):
         return match.obj_path(self.root / unit)
@@ -213,8 +228,12 @@ class Game(mapped.game.Game):
         return symbols.library_entries(self.inventory(), self.archive_path)
 
     def archive_path(self, archive):
-        """libcmt.lib and libcpmt.lib of the compiler, `dxsdk/NAME` of the DirectX SDK, `platformsdk/NAME` of the Windows SDK."""
+        """libcmt.lib and libcpmt.lib of the compiler or of its update, `dxsdk/NAME` of the DirectX SDK, `platformsdk/NAME` of the
+        Windows SDK."""
         folder, _, name = archive.rpartition("/")
+        update = match.ROOT / progress.TOOLCHAIN / "msvc8-runtime/lib" / archive
+        if update.is_file():
+            return update
         path = {"": match.VC8 / "lib", "dxsdk": match.DXSDK / "Lib/x86", "platformsdk": match.WINSDK6 / "Lib"}[folder] / name
         if not path.is_file():
             raise ValueError(f"{path} is missing")
@@ -231,7 +250,7 @@ class Game(mapped.game.Game):
 
     def vendored_units(self):
         """Every unit below `vendored`."""
-        return sorted(p for folder in self.vendored for p in (self.root / folder).rglob("*") if p.suffix in (".c", ".cpp"))
+        return [src for src in matching.sources() if src.relative_to(self.root).as_posix().startswith(self.vendored)]
 
     def analysis_kits(self):
         """The folders of the compiler's headers and the SDKs', for clang."""
@@ -285,6 +304,8 @@ class Game(mapped.game.Game):
             out = ["/TC", "-Wno-implicit-function-declaration"]
         else:
             out = ["/TP", "/EHsc", "-Wno-c++11-narrowing", "-Wno-address-of-temporary"]
+        if self.debug_define and str(unit).startswith(self.not_linked):
+            out.append(f"/D{self.debug_define}")
         return out + [f"/I{(self.root / unit).resolve().parent}"]
 
     def functions(self, selectors, unit=None):

@@ -126,7 +126,8 @@ def linked():
     import settings
     from vc8 import project
     chosen = getattr(settings, "LINK", None)
-    if chosen is None and (own := project.game.executable):  # lb1, until its tools/settings.py has LINK
+    if chosen is None and (progress.ROOT / "tools/exe.py").is_file():  # lb1, until its tools/settings.py has LINK
+        own = project.game.executable
         ours = own.read_bytes() if own.is_file() else b""
         return ours if b".rsrc" in ours[:0x400] else None  # without its resources the number says how it was linked
     import match
