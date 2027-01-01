@@ -183,11 +183,12 @@ def report(percent, defined, original, executable=()):
                 "objdiff_percent": score}
     functions, data = {}, {}
     for address, (size, name) in funcs.items():
-        if address in lib:
-            functions[address] = entry(address, size, "", "", "unwritten", name) | {"library": True}  # no unit says so
+        path, symbol = places.get(address, (None, ""))
+        if address in lib:  # a template or a helper of the compiler can be in an object of ours
+            status = "unwritten" if path is None else "different" if address in unfinished() or address not in defined else "exact"
+            functions[address] = entry(address, size, symbol, path, status, name) | {"library": True}  # no unit says so
         else:
             written, same = address in places, state[address] == progress.MATCHED
-            path, symbol = places.get(address, (None, ""))
             functions[address] = entry(address, size, symbol, path, "exact" if same else "different" if written else "unwritten",
                                        names.get(address))
     libraries = set(lib) - set(places)

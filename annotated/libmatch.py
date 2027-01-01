@@ -4,6 +4,10 @@
     libmatch --library FILE.lib ...    these as well, looked up before those
     libmatch --write                   write what is found into the symbol file, with the libraries' variables
 
+`--write` also sizes a row that has a library function's name and no size, if that function, with its addresses filled
+in, is what stands there. An address that no row has is read from the code, if every use of the name agrees (an import's
+must be its slot). One line says why for each such row that stays without a size.
+
 Prints the address, the size, the object in its library and the symbol of each, then how much of the code outside the game's
 own they are. A function is listed when it is byte for byte the library's with every address in it filled in
 (compare/libmatch.py). `--rest` lists the runs of code that no library explains.
@@ -17,6 +21,7 @@ The names that tools/reloccheck.py gives to library functions are compared with 
 import argparse
 import contextlib
 import re
+import struct
 from pathlib import Path
 
 import match
@@ -24,9 +29,11 @@ import progress
 import reloccheck
 from annotated import libraries, symbols
 from compare import archive, libmatch
+from compare.binary import BinaryError, relocate_function
 from mapped import unmapped
 from mapped.symbols import library_of, member_name
 from vc8 import project
+from vc8.placed import IMPORT
 
 SHORTEST = 16  # bytes of a run worth listing
 
@@ -92,7 +99,79 @@ def unit_of(library, member):
     return f"{library}:{member_name(member)}"
 
 
-def write(found, needed):
+def absent(item, address, code, text_va, known):
+    """(name, address) of each reference of `item` at `address` that `known` has no address for, as the code there has it."""
+    obj, region = item["obj"], item["region"]
+    for relocation in region["relocations"]:
+        name, at = relocation["symbol"], relocation["offset"]
+        target = obj.symbol_by_index[relocation["symbol_index"]]["section"]
+        if name in known or name.startswith("$") or target in (-1, region["symbol"]["section"]):
+            continue
+        value = struct.unpack_from("<I", code, address - text_va + at)[0] - struct.unpack_from("<I", region["bytes"], at)[0]
+        yield name, (value + (address + at + 4 if relocation["type"] == 20 else 0)) & 0xffffffff
+
+
+def size_named(library, rows, imports):
+    """Give the rows with a library function's name and no size that function's size and object, if it is what stands at
+    their address. Returns ({name: address} read from the code for references that no row has, [(row, why not)])."""
+    code, text_va = library.code, library.text_va
+    used = {(entry["archive"], entry["index"]) for entry in project.game.library_entries()}
+    defined, addresses = {}, {}
+    for item in sorted((i for sequence in library.sequences for i in sequence),
+                       key=lambda i: (i["archive"], i["index"]) not in used):
+        defined.setdefault(item["symbol"], []).append(item)
+    for row in rows:
+        addresses.setdefault(row["symbol"], set()).add(row["address"])
+    todo, why = [], []
+    for row in rows:
+        address, name = row["address"], row["symbol"]
+        if row["size"] or symbols.unit_of_row(row) or name not in defined or address is None \
+                or not text_va <= address < text_va + len(code):
+            continue
+        fits = [item for item in defined[name] if address - text_va + item["size"] <= len(code)
+                and all(at in item["_masked"] or code[address - text_va + at] == byte
+                        for at, byte in enumerate(item["region"]["bytes"]))]
+        if len(addresses[name]) > 1:
+            why.append((row, "the name has more than one address"))
+        elif fits:
+            todo.append((row, fits))
+        else:
+            why.append((row, "not the library's bytes"))
+    bindings = libraries.library_bindings(rows)
+    uses = {}
+    for row, fits in todo:
+        for item in fits:
+            known = bindings | libraries.labels(item["obj"], bindings)
+            for name, address in absent(item, row["address"], code, text_va, known):
+                uses.setdefault(name, set()).add(address)
+    read = {name: next(iter(at)) for name, at in uses.items() if len(at) == 1 and name not in addresses
+            and (not name.startswith(IMPORT) or imports.get(min(at)) == reloccheck.undecorated(name[len(IMPORT):]))}
+    bindings |= read
+    taken, new = libmatch.code_ranges(rows), {}
+    for row, fits in todo:
+        address, reason = row["address"], "an address in it is another one"
+        for item in fits:
+            known = bindings | libraries.labels(item["obj"], bindings)
+            try:
+                data, applied = relocate_function(item["obj"], row["symbol"], address, known)
+            except BinaryError as error:
+                reason = str(error)
+                continue
+            if data != code[address - text_va:address - text_va + len(data)]:
+                continue
+            if libmatch.overlaps(taken, address, address + len(data)):
+                reason = f"its {len(data)} bytes run into a row that has a size"
+                continue
+            row.update(size=len(data), unit=unit_of(item["archive"], item["member"]))
+            taken = libmatch.code_ranges(rows)
+            new.update((r["symbol"], read[r["symbol"]]) for r in applied if r["symbol"] in read)
+            break
+        else:
+            why.append((row, reason))
+    return new, why
+
+
+def write(found, needed, library, imports):
     """Bring the symbol file up to date with the functions of identify(), what they refer to, and the libraries' variables."""
     rows = symbols.load(progress.SYMBOL_FILE, units=True)
     ours = {row["address"] for row in rows if symbols.unit_of_row(row)}
@@ -114,6 +193,15 @@ def write(found, needed):
     for name, address in needed.items():
         if name not in names:
             put(address, name, None, "")
+    while True:  # a name read from the code can be a function without a size itself
+        read, why = size_named(library, rows, imports)
+        for name, address in sorted(read.items()):
+            put(address, name, None, "")
+            print(f"{address:#010x} {name}: read from the code that refers to it")
+        if not read:
+            break
+    for row, reason in sorted(why, key=lambda w: w[0]["address"]):
+        print(f"{row['address']:#010x} {row['symbol']}: left without a size: {reason}")
     save(rows)
     context = unmapped.Context(project.game.program(), rows)
     used = {(entry["archive"], entry["index"]) for entry in project.game.library_entries()}
@@ -173,9 +261,10 @@ def main(argv):
     funcs, lib, _, _ = progress.load()
     own = [(a, a + size) for a, (size, _) in funcs.items() if a not in lib and size]
     taken = own + [(progress.THUNKS[0], progress.THUNKS[1] + 5)]
-    found, needed = identify(libmatch.scan(members(args.library), code, text_va), taken, imports)
+    library = libmatch.scan(members(args.library), code, text_va)
+    found, needed = identify(library, taken, imports)
     if args.write:
-        return write(found, needed)
+        return write(found, needed, library, imports)
     for address, f in sorted(found.items()):
         print(f"{address:#010x} {f['size']:6} {f['archive']}:{Path(f['member'].replace(chr(92), '/')).name} {f['symbol']}")
     rest = runs(code, text_va, taken + [(a, a + f["size"]) for a, f in found.items()])
