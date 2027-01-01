@@ -53,10 +53,12 @@ def source_keys(units=None, report=None):
                 stem = stem_of(unit)
                 start = int(row["address"], 16)
                 keys[stem] = min(start, keys.get(stem, start))
+    code = min((keys[stem_of(unit)] for row in report["functions"] for unit in row.get("units") or () if unit.startswith(vendored)),
+               default=None) if vendored else None
     for row in report["data"]:
         for unit in row.get("units") or ():
-            if unit.startswith(vendored) and game.vendored_library:  # A table without code of its own: any place in the library does.
-                keys.setdefault(stem_of(unit), game.libraries[game.vendored_library])
+            if vendored and code and unit.startswith(vendored):  # A table without code of its own: any place in its library does.
+                keys.setdefault(stem_of(unit), code)
     return keys | {stem: keys[before] + 1 for stem, before in data_neighbours(report["data"], keys).items()}
 
 

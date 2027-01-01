@@ -10,7 +10,7 @@ the original has the code in. tools/settings.py says the rest. Each entry of LIN
     LINK = {
         "complete": True,            # src/ lacks nothing: a name that is missing or defined twice is an error
         "libraries": ["kernel32"],   # in the original's order, without .lib: of the system and the SDKs, the name of a .def file
-                                     # of IMPORTS, a static library of the game's own (`libraries` of its class), or a file
+                                     # of IMPORTS, one of STATIC_LIBRARIES, or a file
                                      # below build/tools ("nvapi/x86/nvapi")
         "flags": ["/DEBUG"],         # more options of link.exe
         "resources": "src/resources/game.rc",     # the .manifest of the same name goes in after the link
@@ -21,6 +21,10 @@ the original has the code in. tools/settings.py says the rest. Each entry of LIN
         "stand_in": True,            # it reads the original: without one, link with what `selfcheck --stand-in` makes
     }
     BUILDS = {"Debug": {"exe": "Game_debug.exe", "cflags": ["/DGAME_DEBUG"], "sources": ["debug/log.c"], "flags": ["/DEBUG"]}}
+
+STATIC_LIBRARIES = {"engine": 0x4eeda0} names the static libraries that the game's own code was linked from, and where each
+starts in the original; what lies before the first is linked as objects. LIBRARY_OF_UNIT = {"engine/late": "engine"} names that of
+a source file whose address does not tell.
 
 An entry of BUILDS has what it changes in LINK, and the name of its program, more compiler options and more source files, which
 are linked last, in that order. NOT_BUILT names the folders of src/ with such files. Its objects are in build/Debug/.

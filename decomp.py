@@ -20,8 +20,8 @@ if __name__ == "__main__" and (TOOLS / "decomp.py").is_file():
     sys.exit()
 if not (TOOLS / "settings.py").is_file():
     sys.exit(f"{TOOLS / 'settings.py'} is missing: these are the tools of a game that has this repository as tools/decomp-tools")
-# A game's own match.py in tools/ comes before the one in commands/.
-sys.path[:1] = map(str, (TOOLS, SHARED, SHARED / "annotated/commands"))
+# A game's own match.py in tools/ comes before the one in commands/. Run as a command, the folder of this file is there already.
+sys.path[:1 if __name__ == "__main__" else 0] = map(str, (TOOLS, SHARED, SHARED / "annotated/commands"))
 
 import annotated  # noqa: E402
 from annotated import game  # noqa: E402
@@ -37,8 +37,15 @@ class ThisGame(game.Game):
     # ghidra's dump also names library code; without one, the committed list
     listings = (match.ROOT / f"ghidra/{settings.EXE}.stats.tsv", progress.FUNCS)
     function_tool = "tools/decomp-tools/decomp.py func"
+    executable = match.BUILD / settings.EXE
     vendored = ("src/lib",)
-    analysis_defines = tuple(flag[2:] for flag in settings.CFLAGS if flag.startswith("/D"))
+    include_folders = ("src", *(path.relative_to(match.ROOT).as_posix() for path in sorted(match.SRC.glob("lib/*/include"))))
+    analysis_defines = ("_MT", *(("_DLL",) if settings.CRT == "/MD" else ()), *(flag[2:] for flag in settings.CFLAGS if flag.startswith("/D")))
+    libraries = getattr(settings, "STATIC_LIBRARIES", {})
+    library_of_unit = getattr(settings, "LIBRARY_OF_UNIT", {})
+    not_linked = tuple(f"src/{folder}/" for folder in getattr(settings, "NOT_BUILT", ()))
+    debug_define = next(iter(getattr(settings, "OTHER_BUILDS", ())), None)
+    debug_macros = getattr(settings, "DEBUG_MACROS", None)
 
     def known(self):
         sizes, names = super().known()
