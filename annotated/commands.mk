@@ -3,7 +3,8 @@
 # `clean`, `proof`, `match`, `check-scans` and `refresh`.
 #
 # The game's own values are in tools/settings.py. Before the include, a Makefile may set
-#   PARTS    what `make vc8` downloads besides what tools/settings.py names (tools/decomp-tools/vc8/setup.py)
+#   PARTS     what `make vc8` downloads besides what tools/settings.py names (tools/decomp-tools/vc8/setup.py)
+#   PROGRESS  the options `make progress` gives to tools/progress.py
 
 # --- inputs ------------------------------------------------------------------
 # The exe is the build we match
@@ -40,25 +41,28 @@ diff:
 fmt:
 	$(SOURCES) -exec clang-format -i {} +
 
-# fail if anything under src/ is not formatted (CI runs this)
+# fail if anything under src/ is not formatted (CI runs this): quietly on all
+# cores, and only a failure is run again for its report, one file after another
 fmt-check:
-	$(SOURCES) -exec clang-format --dry-run -Werror {} +
+	@$(SOURCES) -print0 | xargs -0 -n 8 -P "$$(nproc)" clang-format --dry-run -Werror 2>/dev/null \
+	  || $(SOURCES) -exec clang-format --dry-run -Werror {} +
 
 # the checks of the source: format, clang-tidy (tools/decomp-tools/source/clang-tidy), and no more of the forms
-# docs/source-rules.md bans than config/oddscan-budget.json allows. CI runs this one too
+# docs/source-rules.md bans than config/oddscan-budget.json allows. CI runs this one too. A game whose src/ clang can't
+# read yet has no .clang-tidy
 check-source: lint check-scans
 
 lint: fmt-check
-	tools/decomp.py tidy
+	$(if $(wildcard .clang-tidy),tools/decomp.py tidy)
 
 # start a function (FUNC=0x... or a random easy todo): pick its file, insert
 # saga's body (or a TODO), try to match
 new:
 	tools/decomp.py new $(or $(FUNC),random) $(NAME)
 
-# the todo functions most ready to match, and why (N=15)
+# the todo functions most ready to match, and why (N=15; PLAYED=1: only those a play session reached)
 next:
-	tools/decomp.py brief --next $(N)
+	tools/decomp.py brief --next $(N) $(if $(PLAYED),--played)
 
 # everything known about one function before you start (FUNC=0x...)
 brief:
@@ -73,7 +77,7 @@ vc8:
 # print progress. Reads tracked files only: the same numbers with or without
 # an exe
 progress:
-	tools/progress.py
+	tools/progress.py $(PROGRESS)
 
 # build/todo.md: every named function that is not matched yet, by subsystem
 todo:
