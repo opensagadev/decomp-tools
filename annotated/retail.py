@@ -207,6 +207,12 @@ def write():
                 jumps.add((r["address"], 6))
     kept = [r for r in before.values() if r["symbol"] in beside or r["symbol"].startswith(IMPORT) and r["address"] not in slots
             and named.get(r["address"], "") in (None, import_name(r["symbol"]).decode())]
+    # a file without /GF has the literals of its dropped calls too, which nothing refers to: their rows were written by hand
+    placed = {r["symbol"] for r in found}
+    for r in before.values():
+        if (unit := ours.get(r["symbol"])) and UNPOOLED in r["symbol"] and r["symbol"] not in placed \
+                and exe.image.read(r["address"], unit.size) == unit.code:
+            kept.append({**r, "size": unit.size})
     rows += kept
     found += kept
     symbols.write(progress.SYMBOL_FILE, sorted(rows, key=lambda r: (r["address"], r["symbol"])) + inlined)
