@@ -37,7 +37,7 @@ import mapped
 import source
 import vc8
 
-TOOLS = ("brief", "committed", "copies", "disasm", "fuzzy", "ghidra_known", "ghidra_status", "libmatch", "like", "link", "linkmap", "linkstat",
+TOOLS = ("brief", "committed", "copies", "disasm", "flags", "fuzzy", "ghidra_known", "ghidra_status", "libmatch", "like", "link", "linkmap", "linkstat", "mac",
          "namecheck", "new", "order", "permute", "port", "protos", "results", "retail", "saga", "sagapc_match", "selfcheck", "shaders", "short", "siblings",
          "spell", "statics", "symbols", "targets", "tiny", "twindiff", "twinmap", "units", "vtable")
 

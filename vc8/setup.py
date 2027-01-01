@@ -10,7 +10,7 @@
     msvc71-sp1     the same of its service pack 1
     msvc8-runtime  libcmt.lib and libcpmt.lib of the security update KB971090 (needs 7-Zip)
     dxsdk-aug2007  headers and x86 libraries of the DirectX SDK of August 2007, in dxsdk/
-    dxsdk-apr2006  the same of April 2006, for a game that imports d3dx9_30.dll (needs 7-Zip)
+    dxsdk-apr2006  the same of April 2006, for a game that imports d3dx9_30.dll
     nvapi          NVIDIA's nvapi.lib and its license
     d3dx9          Microsoft's shader compiler, two DLLs in their cabinets (100 MB to download; needs 7-Zip)
     wibo           bin/wibo, which runs the compiler on Linux

@@ -38,6 +38,10 @@ RULES = {"deletion": True, "non_fast_forward": True, "pull_request": ["squash"],
 
 MEANT = {
     "decomp-template-msvc": {"required_status_checks": "it also tries `make init` with each compiler"},
+    "lb1": {".clang-tidy": "clang can't read all of src/ yet (opensagadev/lb1#35)",
+            ".github/workflows/matching-report.yml": "Alfred (tools/alfred.py) posts the report in his own comment",
+            ".github/dependabot.yml": "the titles and labels that lb1's pull requests have",
+            ".gitignore": "the folders of `make play` and of Nix"},
     "saga-pc": {".github/workflows/build.yml": "one more job, for the Debug exe"},
     "saga": {"required_status_checks": "another compiler and several platforms, built with Bazel"},
     "decomp-tools": {"required_status_checks": "`test`, its own tests"},

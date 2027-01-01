@@ -100,6 +100,18 @@ def built():
             if match.annotations(src) and match.obj_path(src).exists()]
 
 
+def of_original(symbols, addr, size):
+    """fingerprint.features() of the original's function, which need not be written."""
+    code = symbols.exe.read(addr, size).rstrip(PAD)
+
+    def refer(i, at, value, n):
+        if addr <= value < addr + len(code):
+            return "local", value
+        return symbols.address(value, n) if match.IMG_LO <= value < match.IMG_HI else None
+
+    return fingerprint.features(code, addr, refer)
+
+
 def facts(symbols, original, src, addr, name, obj):
     """The project.Facts of the annotated function `name`, whose compiled file is `obj`."""
     tu = reloccheck.TU(src, obj)
@@ -109,12 +121,6 @@ def facts(symbols, original, src, addr, name, obj):
     fields = {r.address - symbol.value: r.symbol for r in section.relocations
               if r.address >= symbol.value and r.type in (coff.DIR32, coff.REL32)}
     size = original.size(addr, len(code))
-    retail = symbols.exe.read(addr, size).rstrip(PAD)
-
-    def theirs(i, at, value, n):
-        if addr <= value < addr + len(retail):
-            return "local", value
-        return symbols.address(value, n) if match.IMG_LO <= value < match.IMG_HI else None
 
     def ours(i, at, value, n):
         offset = i.address - addr + at
@@ -126,5 +132,5 @@ def facts(symbols, original, src, addr, name, obj):
             return "local", addr + sym.value - symbol.value + addend
         return symbols.ours(tu, sym, addend, n)
 
-    return project.Facts(fingerprint.features(retail, addr, theirs), fingerprint.features(code, addr, ours),
+    return project.Facts(of_original(symbols, addr, size), fingerprint.features(code, addr, ours),
                          symbols.show, original.exact(addr, code, fields), size)

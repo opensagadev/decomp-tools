@@ -30,7 +30,7 @@ Only for some tools:
 | gdb | any | `tools/decomp-tools/decomp.py c2trace` only |
 | lld | 17 or later | `make ghidra-import` only |
 | Ghidra and a JDK | 12.x, 25 | optional: the easiest way to read the original |
-| 7-Zip | any | the packages of `msvc8-runtime` and `dxsdk-apr2006` only |
+| 7-Zip | any | the packages of `msvc8-runtime` and `d3dx9` only |
 
 If your time zone is not UTC and `make match` says `0/0 bytes matched`, run `export TZ=UTC` first: in some zones the
 compiler calls a Windows function that wibo 1.3.0 lacks, and stops.
@@ -61,7 +61,8 @@ its `PlatformSDK` and `dxsdk` in it, and put its `bin` on `PATH`.
 ### Flags
 
 `CFLAGS` in `tools/settings.py` is the one place. C files get no `/EHsc`. Files with other flags go into `EXCEPTIONS` there, and
-files that another compiler built into `COMPILERS`. Do not use `/Zi`: it needs a helper process wibo cannot run.
+files that another compiler built into `COMPILERS`. When every function is written, `COMPLETE = True` makes code of the original that
+no function matches an error. Do not use `/Zi`: it needs a helper process wibo cannot run.
 
 A new game starts with `/O2 /Oy /GS /EHsc /MT /Gd /Gy /Z7`, or `/MD` where `make init` found that it uses `msvcr80.dll` or
 `msvcr71.dll`. They fit most games of the time, but nothing in the executable names them, so check them with the first functions:

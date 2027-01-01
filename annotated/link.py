@@ -2,7 +2,8 @@
 
     link [-o EXE]         default: build/NAME.exe, with its .map beside it
     link --build Debug    another build: BUILDS of tools/settings.py names it
-    link --report         also list what is missing and what several objects define, in build/link.txt
+    link --report         also list what is missing and what several objects define, in build/link.txt, and say how many
+                          C and C++ files the original was linked from
 
 Compiles what changed and links it with the libraries of the toolchain and the import libraries of IMPORTS, in the order that
 the original has the code in. tools/settings.py says the rest. Each entry of LINK may be left out:
@@ -70,7 +71,7 @@ FAILED = re.compile(r"fatal error|error LNK1|warning LNK4044: (?!unrecognized op
 LIBRARIES = ("kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "oleaut32", "uuid", "libcpmt", "libcmt", "winmm",
              "d3dx9", "d3d9", "dxguid", "DxErr9", "dsound", "dinput8", "XInput")
 FLAGS = ("/nologo", "/machine:x86", "/incremental:no", "/manifest:no")
-TOOLCHAIN = match.ROOT / progress.TOOLCHAIN
+TOOLCHAIN = match.VC8.parent  # another checkout's, where $VC8 says so
 
 
 def choices(build=None):
@@ -272,6 +273,8 @@ def main(argv=None):
                   f"{len(TWICE.findall(said))} functions defined in two files\n")
     if resource:
         resources.finish(out, (match.ROOT / chosen["resources"]).with_suffix(".manifest"), chosen.get("language", resources.AMERICAN))
+    if args.report:
+        linkreport.languages(progress.EXE, out)
     print(f"link: {shown}, {out.stat().st_size:,} bytes from {len(objects)} files\n{gapped}", end="")
     return 0
 

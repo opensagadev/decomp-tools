@@ -23,14 +23,20 @@ clean:
 proof: hooks
 	@$(MAKE) --no-print-directory fmt
 	tools/decomp-tools/decomp.py symbols
-	tools/decomp-tools/decomp.py retail
+	@if [ -f "$(EXE)" ]; then set -x; tools/decomp-tools/decomp.py retail; fi
 	tools/decomp-tools/decomp.py results
-	tools/decomp-tools/decomp.py match > build/match.log 2>&1 || { grep -E "^(DIFF|MISS|  wrong)" build/match.log || tail -20 build/match.log; exit 1; }
-	@tail -1 build/match.log
+	@if [ ! -f "$(EXE)" ]; then echo "proof: no $(EXE), so nothing was compared with it"; \
+	 elif tools/decomp-tools/decomp.py match > build/match.log 2>&1; then tail -1 build/match.log; \
+	 else grep -E "^(DIFF|MISS|  wrong)" build/match.log || tail -20 build/match.log; exit 1; fi
 
 # compile every function in src/ and diff it against the original (FUNC=0x... for one)
 match:
 	tools/decomp-tools/decomp.py match $(FUNC)
+
+# after a rename, a move or a new function: bring config/symbols.csv up to date from
+# src/. SET="0x... name" gives a new function or variable its address
+symbols:
+	tools/decomp-tools/decomp.py symbols $(if $(SET),--set $(SET))
 
 check-scans:
 	tools/decomp-tools/decomp.py oddscan --check
@@ -38,11 +44,13 @@ check-scans:
 
 # with the exe: regenerate every tracked file that is derived from it, from
 # ghidra's dump or from src/ (tools/decomp-tools/docs/manifest.md has the list). No change
-# afterwards = nothing was stale; otherwise commit what changed
+# afterwards = nothing was stale; otherwise commit what changed. REFRESH_NAMES in
+# tools/extra.mk: a target there that writes a list of NAME_LISTS, from functions.tsv
 refresh: verify
 	@mkdir -p build
 	@if [ -f "$(STATS)" ]; then tools/decomp-tools/decomp.py progress --functions "$(STATS)"; \
 	 else echo "refresh: no $(STATS) (make ghidra-import), config/functions.tsv left as it is"; fi
+	$(if $(REFRESH_NAMES),@$(MAKE) --no-print-directory $(REFRESH_NAMES))
 	tools/decomp-tools/decomp.py retail
 	@if [ -d build/reference/saga-pc ]; then tools/decomp-tools/decomp.py sagapc_match --names; \
 	 else echo "refresh: no build/reference/saga-pc (make reference), its names left as they are"; fi
@@ -60,4 +68,4 @@ init:
 	@[ -n "$(NAME)" ] && [ "$(EXE)" != "res/orig/$(GAME_EXE)" ] || { echo 'Usage: make init EXE=/path/to/Game.exe NAME=SHORTNAME TITLE="Full name" [COMPILER=NAME]'; exit 2; }
 	env -u EXE python3 tools/init.py "$(EXE)" "$(NAME)" --title "$(TITLE)" $(if $(COMPILER),--compiler "$(COMPILER)")
 
-.PHONY: all build link clean init proof match check-scans refresh
+.PHONY: all build link clean init proof match symbols check-scans refresh

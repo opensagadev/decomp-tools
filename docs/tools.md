@@ -12,6 +12,7 @@ Everything runs from the top of the game's repository.
 | `make match [FUNC=0x...]`, `make diff FUNC=0x...` | compare with the executable |
 | `make check` | compare with the hashes of the original, as CI does |
 | `make fmt`, `make fmt-check` | format `src/` |
+| `make symbols [SET="0x... NAME"]` | bring `config/symbols.csv` up to date; `SET` gives a new function or variable its address |
 | `make proof` | all of the above in one verdict, and the README numbers |
 | `make check-source` | the limits on odd forms, and clang-tidy, as CI does |
 | `make link` | link `src/` into a program ([workflow.md](workflow.md#the-linked-program)) |
@@ -76,6 +77,8 @@ Run one as `tools/decomp-tools/decomp.py TOOL ARGUMENTS`. `--help` says more. Wh
 | `c2trace` | how the compiler chose registers, stack slots and operand order |
 | `datadiff` * | why a table or a variable differs, slot by slot |
 | `twindiff` * | where saga-pc's compiled version differs from this game's original |
+| `mac` * | what a Mac build of the same engine, with its symbols, has in common with the original and not with ours |
+| `refsyms` | the prototype, locals and struct fields that a dump of debug symbols of another game on the engine has |
 
 ### Try other source
 
@@ -84,13 +87,14 @@ Run one as `tools/decomp-tools/decomp.py TOOL ARGUMENTS`. `--help` says more. Wh
 | `permute` * | random variations of a function, scored against the original; prints the best as a patch |
 | `spell` * | scores many spellings of a function in one call |
 | `statics` * | tries the globals of a file as `static` |
+| `flags` * | compiles a file with other compiler options and scores its functions |
 | `order` | the moves that bring a file's functions into the original's order ([notes/function-order.md](../notes/function-order.md)) |
 
 ### Link and count
 
 | tool | does |
 |---|---|
-| `link` | links the program, with a stand-in for everything still missing; `--build` makes another build, such as a Debug one; `--report` lists what is missing or defined twice |
+| `link` | links the program, with a stand-in for everything still missing; `--build` makes another build, such as a Debug one; `--report` lists what is missing or defined twice, and how many C and C++ files each side has |
 | `shaders` * | compiles the Direct3D shaders with Microsoft's compiler of the time, and compares them |
 | `linkorder`, `linkstat` *, `unitmap` | the source files in the original's link order; how much of the program the source makes; how much of each original file is in the right file of ours |
 | `results` | writes `matching.json`, the README numbers and the badges. Refuses when an exact function is lost |
