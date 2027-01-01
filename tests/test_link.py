@@ -51,45 +51,39 @@ class LinkTests(unittest.TestCase):
         self.matching.use_build("Debug", ["/DDEBUG"])
         self.assertEqual((self.matching.obj_path(game.SRC / "a/b.c"), game.cflags(None)), (self.root / "build/Debug/a__b.c.obj", ["/O2", "/DDEBUG"]))
 
-    def linker(self, *answers):
-        """Runs link.run() with what link.exe says each time; the arguments it got."""
-        calls, answers = [], iter(answers)
+    def linker(self, said, code=0):
+        """Runs link.run() with what link.exe says; the arguments it got, and the result."""
+        calls = []
 
-        def tool(arguments, *runner):
-            calls.append((arguments, runner))
+        def linker(arguments):
+            calls.append(arguments)
             (self.root / "a.exe").write_bytes(b"MZ")
-            return next(answers), 0
-        with patch.object(self.link, "tool", tool), patch.object(self.link.wine, "runner", lambda _: ("wine", {})):
+            return said, code
+        with patch.object(self.link, "linker", linker):
             done = self.link.run([self.root / "a.obj"], self.root / "a.exe", ["kernel32", self.root / "own.lib"], ["/DEBUG", "/PDBALTPATH:x"])
-        return calls, done
+        return *calls, done
 
-    def test_a_pdb_needs_wine(self):
-        with patch.object(self.link.wine, "installed", lambda: True):
-            calls, done = self.linker("")
-            self.assertEqual(done, ("", True))
-            self.assertIn("/PDBALTPATH:x", calls[0][0])
-            self.assertEqual(calls[0][1], ("wine", {}))
-            self.assertEqual([word.rpartition("\\")[2] for word in calls[0][0][-3:]], ["a.obj", "kernel32.lib", "own.lib"])
-            self.assertIn("msvc8-runtime", next(word for word in calls[0][0] if word.startswith("/libpath:")))
-            calls, _ = self.linker("LINK : fatal error LNK1101: incorrect MSPDB80.DLL version", "")
-            self.assertEqual([runner for _, runner in calls], [("wine", {}), ()])
-        with patch.object(self.link.wine, "installed", lambda: False):
-            calls, _ = self.linker("")
-            self.assertFalse([word for word in calls[0][0] if word.startswith(("/DEBUG", "/PDB"))])
+    def test_the_arguments_of_the_linker(self):
+        arguments, done = self.linker("")
+        self.assertEqual(done, ("", True))
+        self.assertLess({"/DEBUG", "/PDBALTPATH:x", "/subsystem:windows"}, set(arguments))
+        self.assertEqual([word.rpartition("\\")[2] for word in arguments[-3:]], ["a.obj", "kernel32.lib", "own.lib"])
+        self.assertIn("msvc8-runtime", next(word for word in arguments if word.startswith("/libpath:")))
 
-    def test_only_wibo_gets_the_folder_for_temporary_files(self):
-        sys.modules["match"].VC8 = self.root / "vc8"
+    def test_temporary_files_go_below_build(self):
         seen = []
-        done = types.SimpleNamespace(returncode=0)
-        with patch.object(self.link.subprocess, "run", lambda command, **options: seen.append(options["env"]) or done):
-            self.link.tool(["/nologo"])
-            self.link.tool(["/nologo"], "wine", {"WINEPREFIX": "x"})
-        self.assertEqual(seen[0]["TMPDIR"], str(self.root / "build/tmp"))
-        self.assertEqual(seen[1], {"WINEPREFIX": "x"})
+        done = types.SimpleNamespace(returncode=0, stdout=b"a\r\n")
+        with patch.object(self.link.subprocess, "run", lambda command, **options: seen.append((command, options["env"])) or done):
+            self.assertEqual(self.link.linker(["/lib", "/nologo"]), ("a\n", 0))
+        command, environment = seen[0]
+        self.assertEqual(command[:3], ["wibo", str(self.root / "vc8/bin/link.exe"), "/lib"])
+        self.assertEqual(environment["TMPDIR"], str(self.root / "build/tmp"))
 
     def test_an_option_that_the_linker_ignores_is_an_error(self):
-        with patch.object(self.link.wine, "installed", lambda: False):
-            self.assertFalse(self.linker("LINK : warning LNK4044: unrecognized option '/x'; ignored")[1][1])
+        self.assertFalse(self.linker("LINK : warning LNK4044: unrecognized option '/x'; ignored")[1][1])
+
+    def test_a_linker_that_wibo_stops_is_an_error(self):
+        self.assertFalse(self.linker("wibo: call reached missing import", -6)[1][1])
 
     def test_the_report_says_what_is_missing_and_what_is_there_twice(self):
         report = importlib.import_module("annotated.linkreport")

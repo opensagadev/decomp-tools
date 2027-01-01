@@ -143,7 +143,7 @@ class UnitCache:
         return digest(self.common, unit, hashlib.sha256(text).hexdigest(), extra)
 
     def names(self):
-        """{lower-case base name: sorted project files with that name} (includes ignore case under wine)."""
+        """{lower-case base name: sorted project files with that name} (includes ignore case under wibo)."""
         if self._names is None:
             table = {}
             for top in PROJECT_DIRS:

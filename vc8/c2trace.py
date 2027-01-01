@@ -6,7 +6,7 @@
     c2trace operands 0x00456e00
 
 The function's file is compiled with its own flags plus a /FAsc listing by a scratch copy of the compiler
-in the build folder (c2trace/) that runs under gdb and Wine or wibo. The copy's c2.dll differs from the
+in the build folder (c2trace/) that runs under gdb and wibo. The copy's c2.dll differs from the
 original in one byte (an int3 at the start of each function's back end); its hash is checked first.
 
 registers: the global register allocator. The allocator runs per register class (float values first,
@@ -103,8 +103,6 @@ PATCH_OFFSET, PATCH_OLD, PATCH_NEW = 0x106670, b"\x51", b"\xcc"
 KINDS = {3: "temporary", 4: "local", 5: "parameter", 7: "global", 8: "static", 13: "constant"}
 # PATCH_OFFSET and the addresses in c2trace_gdb.py are those of c2.dll 14.00.50727.762.
 TRACED = compilers.get("vc8-sp1")
-WINE_LOADERS = ("/usr/lib/wine/wine", "/usr/lib/i386-linux-gnu/wine/wine", "/opt/wine-stable/bin/wine",
-                "/usr/lib/wine/i386-unix/wine")
 ALL_INTEGER = {"eax", "ecx", "edx", "ebx", "ebp", "esi", "edi"}
 
 
@@ -116,20 +114,6 @@ class TraceError(Exception):
 
 def folder():
     return project.game.build / "c2trace"
-
-
-def loader(command):
-    """The 32-bit ELF program that gdb can start for `command` (the `wine` command is often a shell script)."""
-    for candidate in (os.path.realpath(shutil.which(command) or command), *WINE_LOADERS):
-        try:
-            with open(candidate, "rb") as stream:
-                header = stream.read(5)
-        except OSError:
-            continue
-        if header == b"\x7fELF\x01":
-            return candidate
-    raise TraceError(f"{command} is not a 32-bit program, and no 32-bit Wine loader found (looked for "
-                     + ", ".join(WINE_LOADERS) + ")")
 
 
 def scratch_compiler(compiler):
@@ -249,7 +233,7 @@ def run_trace(view, function, copy):
     env = dict(game.environment(), C2TRACE_OUT=str(events), C2TRACE_FUNCTION=function.symbol, C2TRACE_VIEW=view)
     start, *arguments = with_copy(game.command(function.unit, "/FAsc", f"/Fa{game.windows(listing)}",
                                                f"/Fo{game.windows(obj)}", compiler=bin_dir), function.unit, copy)
-    command = ["gdb", "-q", "-batch", "-nx", "-x", str(GDB_SCRIPT), "--args", loader(start), *arguments]
+    command = ["gdb", "-q", "-batch", "-nx", "-x", str(GDB_SCRIPT), "--args", start, *arguments]
     result = subprocess.run(command, cwd=game.root, env=env, capture_output=True, text=True, errors="replace",
                             timeout=900)
     lines = events.read_text().splitlines() if events.is_file() else []

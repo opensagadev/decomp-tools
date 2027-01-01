@@ -163,7 +163,7 @@ The modules in `compare/` have no command; a game's own compare and report scrip
 `report/matching_diff.py` needs no such file: `python3 report/matching_diff.py OLD.json NEW.json`.
 On GitHub, `.github/actions/matching-report/` runs it for every game that has a `matching.json`.
 
-Needs Python 3.10 with `capstone`, `pefile` and `libclang`. `c2trace` also needs `gdb` and a 32-bit Wine or
+Needs Python 3.10 with `capstone`, `pefile` and `libclang`. `c2trace` also needs `gdb` and
 [wibo](https://github.com/decompals/wibo). The compiler and the original game are not part of this repository.
 
 ## Test
