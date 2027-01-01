@@ -71,7 +71,7 @@ FAILED = re.compile(r"fatal error|error LNK1|warning LNK4044: (?!unrecognized op
 LIBRARIES = ("kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "oleaut32", "uuid", "libcpmt", "libcmt", "winmm",
              "d3dx9", "d3d9", "dxguid", "DxErr9", "dsound", "dinput8", "XInput")
 FLAGS = ("/nologo", "/machine:x86", "/incremental:no", "/manifest:no")
-TOOLCHAIN = match.ROOT / progress.TOOLCHAIN
+TOOLCHAIN = match.VC8.parent  # another checkout's, where $VC8 says so
 
 
 def choices(build=None):
