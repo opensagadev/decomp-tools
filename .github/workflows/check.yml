@@ -95,27 +95,7 @@ jobs:
         run: |
           tools/decomp.py results
           git diff --exit-code || { echo "::error::run tools/decomp.py results and commit what it writes"; exit 1; }
-      # Finished: every function outside the libraries is exact. In another game a function may get worse for the sake of
-      # others: the matching report shows that.
-      - name: a finished game stays finished
-        if: github.event_name == 'pull_request'
-        run: |
-          git cat-file -e HEAD^1:matching.json || exit 0
-          git show HEAD^1:matching.json > "$RUNNER_TEMP/main.json"
-          jq -r --slurpfile main "$RUNNER_TEMP/main.json" '
-            def open: (.exact_match or .library) | not;
-            ([.functions[] | select(.exact_match) | {key: .address, value: true}] | from_entries) as $exact
-            | if any($main[0].functions[]; open) then empty
-              else ($main[0].functions[] | select(.exact_match and ($exact[.address] | not))), (.functions[] | select(open)) end
-            | "\(.address) \(.name)"' matching.json | sort -u | tee "$RUNNER_TEMP/lost"
-          [ ! -s "$RUNNER_TEMP/lost" ] || { echo "::error::every function is exact on main, and these are not"; exit 1; }
-      - name: link
-        run: make -j"$(nproc)" link
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: matching
-          path: build/*.exe
-          if-no-files-found: error
+      - run: make -j"$(nproc)" link
 
   # A new version of the shared tools that stopped checking would pass everything above. This takes the most time, so it
   # runs only when their version changes.

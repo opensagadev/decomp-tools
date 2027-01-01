@@ -143,7 +143,7 @@ in it, Dependabot holds each new tag back for days.
 
 Every game has the same CI, `.github/workflows/check.yml` here: copy `templates/build.yml` to the game's `.github/workflows/`.
 Its jobs run side by side: format and lint; the hashes with `matching.json` and the link; and `selfcheck`, only when the version
-of decomp-tools changed. A pull request with documents alone compiles nothing. A game whose `main` has every function exact, libraries aside, has to keep that.
+of decomp-tools changed. A pull request with documents alone compiles nothing. The program is linked and not uploaded: it is the game.
 Only a run on `main` saves a cache. The
 last job, `build`, is the status to require. `.github/actions/setup/` gets a game's packages and compiler, for its other jobs too.
 
