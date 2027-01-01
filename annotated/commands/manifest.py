@@ -13,7 +13,7 @@
 
 A function passes when it has the hash of the original's bytes with every
 address filled in from config/symbols.csv (tools/decomp-tools/annotated/retail.py).
-docs/manifest.md says what that proves and what the file publishes.
+tools/decomp-tools/docs/manifest.md says what that proves and what the file publishes.
 
 A full verify also checks that no address has two functions
 (duplicate_addresses), that no two files' matched address ranges interleave

@@ -37,7 +37,7 @@ check-scans:
 	tools/decomp-tools/decomp.py floatlit --check
 
 # with the exe: regenerate every tracked file that is derived from it, from
-# ghidra's dump or from src/ (docs/manifest.md has the list). No change
+# ghidra's dump or from src/ (tools/decomp-tools/docs/manifest.md has the list). No change
 # afterwards = nothing was stale; otherwise commit what changed
 refresh: verify
 	@mkdir -p build

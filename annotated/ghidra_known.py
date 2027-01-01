@@ -74,7 +74,7 @@ def defining_obj(src, out):
 
 def link(objs, out):
     """types.dll/.pdb/.map from the objects; unresolved symbols don't matter."""
-    lld = shutil.which("lld-link") or match.die("lld-link not found (part of LLVM: docs/setup.md)")
+    lld = shutil.which("lld-link") or match.die("lld-link not found (part of LLVM: tools/decomp-tools/docs/setup.md)")
     rsp = out / "objs.rsp"
     rsp.write_text("".join(f'"{o}"\n' for o in objs))
     r = subprocess.run([lld, "/dll", "/noentry", "/force", "/nodefaultlib", "/debug", "/opt:noref,noicf",

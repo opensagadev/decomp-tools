@@ -36,7 +36,7 @@ fi
 # a game with a flake.nix has pefile, capstone and clang-format in its devshell
 if ! python3 -c 'import pefile, capstone' 2>/dev/null || ! command -v clang-format >/dev/null; then
   [ -f flake.nix ] && exec nix develop --command "$0" "$@"
-  echo "pre-commit: pefile, capstone or clang-format is missing: see docs/setup.md" >&2
+  echo "pre-commit: pefile, capstone or clang-format is missing: see tools/decomp-tools/docs/setup.md" >&2
   exit 1
 fi
 

@@ -138,7 +138,7 @@ def starts(pe, base):
     not read here: the manifest must cover functions nobody has annotated yet,
     and a PR must not decide what it's checked against. (Ghidra's dump is seeded
     from src/ at make ghidra-import, so merged code does reach the next refresh;
-    docs/manifest.md.)
+    tools/decomp-tools/docs/manifest.md.)
     """
     ghidra, ilt = match.ghidra_sizes(), (reloccheck.ILT_LO, reloccheck.ILT_HI)
     lo, hi = text_bounds(pe, base)
@@ -267,7 +267,7 @@ def manifest_row(a, n, e):
 
 
 def header(what):
-    return f"# {what}   what this is: docs/manifest.md; regenerate: tools/decomp-tools/decomp.py manifest generate\n"
+    return f"# {what}   what this is: tools/decomp-tools/docs/manifest.md; regenerate: tools/decomp-tools/decomp.py manifest generate\n"
 
 
 @contextlib.contextmanager

@@ -24,7 +24,7 @@ exact functions react: `BoulderSpawn`, `BlockadeRunnerDEjectCreature`, `FixUpLev
 `BoltTypes_Configure`; header moves showed `DebrisSetup2`, `SubItemMenu`
 and `_do_maya_mouse_camera` react too. If one of them flips after an unrelated
 change, it is this effect. Do not edit the function, and do not add or move a declaration only to flip it back
-([source rules](https://github.com/opensagadev/saga-pc/blob/main/docs/source-rules.md)): accept the flip of a correct change as described below, and do not tune
+([source rules](../docs/source-rules.md)): accept the flip of a correct change as described below, and do not tune
 headers to fix other functions. The compiler is deterministic: identical source and headers give
 identical code.
 
