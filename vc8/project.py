@@ -78,7 +78,7 @@ class Game(source.project.Project):
         raise NotImplementedError
 
     def command(self, unit, *options, compiler=None):
-        """The command line that compiles `unit` as the build does, with `options` added. The first word starts Wine or
+        """The command line that compiles `unit` as the build does, with `options` added. The first word starts
         wibo, the second is cl.exe and the last is the source file. compiler: another folder to run cl.exe from."""
         raise NotImplementedError
 

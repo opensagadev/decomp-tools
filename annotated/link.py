@@ -30,8 +30,7 @@ a source file whose address does not tell.
 An entry of BUILDS has what it changes in LINK, and the name of its program, more compiler options and more source files, which
 are linked last, in that order. NOT_BUILT names the folders of src/ with such files. Its objects are in build/Debug/.
 
-Two things need Wine, because wibo can't run them: the resource compiler, and /DEBUG, whose PDB a server process writes.
-Without Wine the program has neither. The icon and the like come from the original, so without it there are no resources.
+The icon and the like come from the original, so without it the program has no resources.
 
 Without "complete" the program is linked again with build/gaps.obj, which stands in for what is still missing:
 
@@ -63,7 +62,7 @@ from annotated import linkstat, matching
 from compare import resources
 from compare.binary import PE
 from mapped import linkorder
-from vc8 import coff, gaps, project, wine
+from vc8 import coff, gaps, project
 
 TWICE = re.compile(r"warning LNK4006: ", re.M)
 # LNK4044: an option that link.exe does not know. That of Visual C++ 2003 has no /manifest
@@ -83,22 +82,24 @@ def windows(path):
     return "Z:" + str(path).replace("/", "\\")
 
 
-def tool(arguments, runner="wibo", environment=None):
+def tool(program, *arguments):
+    """Run a program of the compiler's folder; what it says, and its exit code."""
+    work = match.ROOT / "build/tmp"  # wibo lists the folder of a file that it opens, so /tmp can be slow
+    work.mkdir(parents=True, exist_ok=True)
+    done = subprocess.run(["wibo", str(match.VC8 / "bin" / program), *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, env={**os.environ, "TMPDIR": str(work)})
+    return done.stdout.decode("latin-1").replace("\r", ""), done.returncode
+
+
+def linker(arguments):
     """Run link.exe; what it says, and its exit code. The arguments go through a file: a command line may not be as long."""
     work = match.ROOT / "build/tmp"
     work.mkdir(parents=True, exist_ok=True)
-    # What it says goes to a file too: the PDB server lives on, and would keep a pipe open.
-    with tempfile.NamedTemporaryFile("w", dir=work, suffix=".rsp", encoding="latin-1") as response, tempfile.TemporaryFile() as said:
+    with tempfile.NamedTemporaryFile("w", dir=work, suffix=".rsp", encoding="latin-1") as response:
         # Visual C++ 2003 does not read UTF-16, and a line has a limit too.
         response.write("\n".join(subprocess.list2cmdline([word]) for word in arguments if word != "/lib"))
         response.flush()
-        mode = ["/lib"] if "/lib" in arguments else []
-        # wibo keeps its temporary files there; Wine has folders of its own and can crash with TMPDIR set
-        environment = environment or {**os.environ, "TMPDIR": str(work)}
-        done = subprocess.run([runner, str(match.VC8 / "bin/link.exe"), *mode, f"@{windows(response.name)}"], stdin=subprocess.DEVNULL,
-                              stdout=said, stderr=subprocess.STDOUT, env=environment)
-        said.seek(0)
-        return said.read().decode("latin-1").replace("\r", ""), done.returncode
+        return tool("link.exe", *["/lib"] * ("/lib" in arguments), f"@{windows(response.name)}")
 
 
 def import_library(definition):
@@ -114,7 +115,7 @@ def import_library(definition):
 def static_library(name, objects):
     made = match.BUILD / f"{name}.lib"
     made.unlink(missing_ok=True)
-    said, code = tool(["/lib", "/nologo", f"/out:{windows(made)}", *map(windows, objects)])
+    said, code = linker(["/lib", "/nologo", f"/out:{windows(made)}", *map(windows, objects)])
     if code or not made.is_file():
         matching.die(f"link: no library {name}: {said[-3000:]}")
     return made
@@ -139,12 +140,12 @@ def program_and_libraries(units, listed):
 
 
 def compiled_resources(chosen):
-    """The object of the game's .rc file; None where it has none, or the original or Wine is missing."""
+    """The object of the game's .rc file; None where it has none, or the original is missing."""
     source = chosen.get("resources")
     if not source or "DERIVED" in os.environ:  # the stand-in has none
         return None
-    if not progress.EXE.is_file() or not wine.installed():
-        print(f"link: no {'Wine' if progress.EXE.is_file() else progress.EXE.name}, so the program gets no resources (icon, version)", file=sys.stderr)
+    if not progress.EXE.is_file():
+        print(f"link: no {progress.EXE.name}, so the program gets no resources (icon, version)", file=sys.stderr)
         return None
     source, folder = match.ROOT / source, match.BUILD / "resources"
     found = resources.extract(PE(progress.EXE), folder, f"{source.stem}.ico")
@@ -154,9 +155,9 @@ def compiled_resources(chosen):
     include = [f"/i{windows(path)}" for path in (folder, match.VC8 / "include", match.WINSDK6 / "Include")]
     for command in (["rc.exe", *include, f"/fo{windows(made)}", windows(source)],
                     ["cvtres.exe", "/nologo", "/readonly", "/machine:x86", f"/out:{windows(out)}", windows(made)]):
-        done = wine.run([match.VC8 / "bin" / command[0], *command[1:]], TOOLCHAIN)
-        if done.returncode:
-            matching.die(f"link: {command[0]} fails on {source.name}:\n{done.stdout}{done.stderr}")
+        said, code = tool(*command)
+        if code:
+            matching.die(f"link: {command[0]} fails on {source.name}:\n{said}")
     return out
 
 
@@ -169,25 +170,12 @@ def run(objects, out, libraries=(), flags=(), subsystem="windows"):
     folds = ("/opt:ref", "/opt:icf") if getattr(settings, "FOLDS", False) else ("/opt:noref", "/opt:noicf")
     if not any(flag.lower().startswith("/subsystem:") for flag in flags):
         flags = [f"/subsystem:{subsystem}", *flags]
-    runner = ()
-    if "/DEBUG" in flags:
-        if wine.installed():
-            runner = wine.runner(TOOLCHAIN)
-        else:
-            flags = without_pdb(flags)
     for old in (out, out.with_suffix(".pdb")):
         old.unlink(missing_ok=True)
-    said, _ = tool([*FLAGS, *folds, *flags, f"/out:{windows(out)}", f"/map:{windows(out.with_suffix('.map'))}",
-                    *(f"/libpath:{windows(folder)}" for folder in folders), *map(windows, objects),
-                    *(windows(library) if isinstance(library, Path) else f"{library}.lib" for library in libraries)], *runner)
-    if "LNK1101" in said and runner:
-        print("link: this Wine cannot write a PDB (docs/setup.md)", file=sys.stderr)
-        return run(objects, out, libraries, without_pdb(flags))
-    return said, out.is_file() and not FAILED.search(said)
-
-
-def without_pdb(flags):
-    return [flag for flag in flags if flag != "/DEBUG" and not flag.startswith("/PDB")]
+    said, code = linker([*FLAGS, *folds, *flags, f"/out:{windows(out)}", f"/map:{windows(out.with_suffix('.map'))}",
+                      *(f"/libpath:{windows(folder)}" for folder in folders), *map(windows, objects),
+                      *(windows(library) if isinstance(library, Path) else f"{library}.lib" for library in libraries)])
+    return said, out.is_file() and code >= 0 and not FAILED.search(said)  # below 0: wibo stopped and left a part of the program
 
 
 def linked(objects, out, libraries, chosen):

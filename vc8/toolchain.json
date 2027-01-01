@@ -24,8 +24,8 @@
         "sha256": "497d1ffe57f75db8b458167bdea475f3962829e139b355a2672a4ef51c716413"
       },
       "bin/mspdb80.dll": {
-        "from": "msvc8/bin/mspdb80.dll",
-        "sha256": "92e4d5684040e87abe599db87d79cf1d75e7ab07726c590996b9c32242bc9d0e"
+        "from": "msvc8/bin/mspdbcore.dll",
+        "sha256": "75df53ed64493816388aff9cf4bbf8c87aa9cbf461df5038770ef632269c558e"
       },
       "bin/1033/clui.dll": {
         "from": "msvc8/bin/1033/clui.dll",
@@ -54,14 +54,6 @@
       "bin/1033/cvtresui.dll": {
         "from": "msvc8/bin/1033/cvtresui.dll",
         "sha256": "72acc9b0538cfd158194d972cc7e94c8d15bc5dc32e2aed4053fbdefc9e989f7"
-      },
-      "bin/mspdbsrv.exe": {
-        "from": "msvc8/bin/mspdbsrv.exe",
-        "sha256": "a216a6a07adb23894bef5f658a9b12adc14b1f471eac73abb53e8d54cdff1e4f"
-      },
-      "bin/mspdbcore.dll": {
-        "from": "msvc8/bin/mspdbcore.dll",
-        "sha256": "75df53ed64493816388aff9cf4bbf8c87aa9cbf461df5038770ef632269c558e"
       },
       "bin/msobj80.dll": {
         "from": "msvc8/bin/msobj80.dll",
@@ -354,12 +346,12 @@
     }
   },
   "wibo": {
-    "name": "wibo 1.3.0",
+    "name": "wibo 1.3.0-opensaga.1",
     "folder": "bin",
     "files": {
       "wibo": {
-        "from": "https://github.com/decompals/wibo/releases/download/1.3.0/wibo-i686",
-        "sha256": "0c84510f18d3236771d31865900b3cf99911541f1c2cda2895f9be287cabe191"
+        "from": "https://github.com/opensagadev/wibo/releases/download/1.3.0-opensaga.1/wibo-i686",
+        "sha256": "89bde719857e2d4f394e40796ad410218989adba4b8b3de5fdad69d9f706dfc4"
       }
     }
   },

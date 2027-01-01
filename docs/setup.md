@@ -32,7 +32,7 @@ Only for some tools:
 | Ghidra and a JDK | 12.x, 25 | optional: the easiest way to read the original |
 
 If your time zone is not UTC and `make match` says `0/0 bytes matched`, run `export TZ=UTC` first: in some zones the
-compiler calls a Windows function that wibo 1.3.0 lacks, and stops.
+compiler calls a Windows function that wibo lacks, and stops.
 
 ## The compiler
 
@@ -50,7 +50,10 @@ match, set the other one, and run `make vc8` and `make refresh`.
 
 `make vc8` downloads into `build/tools/`: that compiler with its own headers and libraries
 (`msvc8/` or its folder above), the libraries that `LIBRARIES` in `tools/settings.py` names, such as a DirectX SDK (`dxsdk/`), and
-[wibo](https://github.com/decompals/wibo) (`bin/`), which runs the compiler on Linux.
+[wibo](https://github.com/decompals/wibo) (`bin/`), which runs the compiler on Linux. That wibo is a build of
+[opensagadev/wibo](https://github.com/opensagadev/wibo): wibo's main with two open pull requests,
+[183](https://github.com/decompals/wibo/pull/183) for PDB files and [188](https://github.com/decompals/wibo/pull/188) for the
+resource compiler. Once a release of wibo has both, `vc8/toolchain.json` goes back to it.
 The script is [vc8/setup.py](../vc8/setup.py). It checks every file against [vc8/toolchain.json](../vc8/toolchain.json).
 This repository has only the hashes, never the files.
 
@@ -61,7 +64,7 @@ its `PlatformSDK` and `dxsdk` in it, and put its `bin` on `PATH`.
 
 `CFLAGS` in `tools/settings.py` is the one place. C files get no `/EHsc`. Files with other flags go into `EXCEPTIONS` there, and
 files that another compiler built into `COMPILERS`. When every function is written, `COMPLETE = True` makes code of the original that
-no function matches an error. Do not use `/Zi`: it needs a helper process wibo cannot run.
+no function matches an error. Do not use `/Zi`: all files would write their debug data into one PDB.
 
 A new game starts with `/O2 /Oy /GS /EHsc /MT /Gd /Gy /Z7`, or `/MD` where `make init` found that it uses `msvcr80.dll` or
 `msvcr71.dll`. They fit most games of the time, but nothing in the executable names them, so check them with the first functions:

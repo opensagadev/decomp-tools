@@ -365,17 +365,6 @@ class SetupTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.folder = Path(directory.name)
 
-    def test_gdb_needs_a_32_bit_program(self):
-        script, loader = self.folder / "wine", self.folder / "wine32"
-        script.write_text("#!/bin/sh\n")
-        loader.write_bytes(b"\x7fELF\x01rest")
-        with mock.patch.object(c2trace, "WINE_LOADERS", (str(loader),)):
-            self.assertEqual(c2trace.loader(str(script)), str(loader))
-        with mock.patch.object(c2trace, "WINE_LOADERS", ()):
-            self.assertEqual(c2trace.loader(str(loader)), str(loader))  # wibo is one itself
-            with self.assertRaisesRegex(c2trace.TraceError, "no 32-bit Wine loader"):
-                c2trace.loader(str(script))
-
     def test_scratch_copy_is_patched_only_from_the_known_dll(self):
         compiler, game = self.folder / "bin", project.Game()
         game.build = self.folder / "build"
