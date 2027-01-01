@@ -16,3 +16,8 @@ class TidyTests(unittest.TestCase):
 
     def test_no_finding(self):
         self.assertEqual(tidy.findings("12 warnings generated.\nSuppressed 12 warnings.\n"), [])
+
+    def test_nolint_of_a_check_that_is_not_on(self):
+        text = "int a; // NOLINT(some-check)\n// NOLINTNEXTLINE(other-check, some-check): why\nint b; // NOLINT(clang-diagnostic-x)\n"
+        self.assertEqual(tidy.idle("src/a.c", text, {"some-check"}),
+                         ["src/a.c:2:4: error: other-check is not on, so nothing needs this [NOLINT]"])

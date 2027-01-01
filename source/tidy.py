@@ -4,10 +4,12 @@
     python3 tools/decomp.py tidy src/menu.cpp src/ai   # these units or folders
 
 `.clang-tidy` of the repository says which checks run. Put a check in it once the source has no finding of it. Then
-every finding is new, and the tool fails on any.
+every finding is new, and the tool fails on any. It also fails on a NOLINT that names a check which is not on: it excuses
+nothing.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from fnmatch import fnmatch
 import os
 import re
 import subprocess
@@ -19,6 +21,7 @@ GAME = project.current
 ROOT = GAME.root
 # Every unit that includes a header reports its findings again: one is known by its first line.
 FINDING = re.compile(r"^\S.*:\d+:\d+: (?:warning|error|fatal error): ")
+NOLINT = re.compile(r"\bNOLINT(?:NEXTLINE|BEGIN|END)?\(([^)]*)\)")
 QUIET = re.compile(r"^\d+ warnings?(?: and \d+ errors?)? generated\.$|^\d+ errors? generated\.$|^Suppressed |^Use -header-filter"
                    r"|^Error while processing|^Found compiler error|^\d+ warnings? treated as errors?$")
 
@@ -26,6 +29,20 @@ QUIET = re.compile(r"^\d+ warnings?(?: and \d+ errors?)? generated\.$|^\d+ error
 def command(tool, unit):
     return [tool, "--quiet", f"--config-file={ROOT / '.clang-tidy'}", unit, "--",
             *GAME.analysis_flags(), *GAME.analysis_language(unit)]
+
+
+def enabled(tool):
+    """The names of the checks that .clang-tidy turns on, without the compiler's warnings."""
+    listed = subprocess.run([tool, "--list-checks", f"--config-file={ROOT / '.clang-tidy'}"], capture_output=True, text=True)
+    return {line.strip() for line in listed.stdout.splitlines() if line.startswith("    ")}
+
+
+def idle(name, text, checks):
+    """A finding for each check that a NOLINT in the file names and that is not on."""
+    return [f"{name}:{number}:{match.start() + 1}: error: {check} is not on, so nothing needs this [NOLINT]"
+            for number, line in enumerate(text.splitlines(), 1) for match in NOLINT.finditer(line)
+            for check in (word.strip() for word in match[1].split(","))
+            if not check.startswith("clang-diagnostic-") and not any(fnmatch(known, check) for known in checks)]
 
 
 def findings(output):
@@ -70,5 +87,10 @@ def main(argv=None):
                 if first not in seen:
                     seen.add(first)
                     print(text)
+    checks = enabled(tool)
+    for path in [] if args.paths else project.source_files(ROOT, (".c", ".cpp", ".h", ".inc")):
+        for text in idle(path.relative_to(ROOT).as_posix(), path.read_text(encoding="latin-1"), checks):
+            seen.add(text)
+            print(text)
     print(f"tidy: {len(units)} units, {len(seen)} findings" + (f"; failed: {', '.join(failed)}" if failed else ""))
     return 1 if failed or seen else 0
