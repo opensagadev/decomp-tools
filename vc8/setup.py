@@ -8,11 +8,11 @@
     msvc8-rtm      the compiler of the first release, for libraries that were built with it
     msvc71         the compiler, linker and headers of Visual C++ 2003, with its Platform SDK
     msvc71-sp1     the same of its service pack 1
-    msvc8-runtime  libcmt.lib and libcpmt.lib of the security update KB971090 (needs 7-Zip)
+    msvc8-runtime  libcmt.lib and libcpmt.lib of the security update KB971090
     dxsdk-aug2007  headers and x86 libraries of the DirectX SDK of August 2007, in dxsdk/
     dxsdk-apr2006  the same of April 2006, for a game that imports d3dx9_30.dll
     nvapi          NVIDIA's nvapi.lib and its license
-    d3dx9          Microsoft's shader compiler, two DLLs in their cabinets (100 MB to download; needs 7-Zip)
+    d3dx9          Microsoft's shader compiler, two DLLs
     wibo           bin/wibo, which runs the compiler on Linux
     objdiff        bin/objdiff-cli, which compares two objects
     libogg-1.1.3, libvorbis-1.2.0
@@ -121,36 +121,6 @@ def from_git(part, staged, work):
         (checkout / pin["from"]).rename(staged / name)
 
 
-def from_package(part, staged, work):
-    """Take files and folders out of a self-extracting package. 7-Zip opens each layer as data; nothing is run."""
-    seven = shutil.which("7zz") or shutil.which("7z")
-    if seven is None:
-        raise ValueError("7-Zip is needed for this part (package p7zip-full or 7zip)")
-
-    def extract(archive, member, folder):
-        run(seven, "e", "-y", "-bd", f"-o{folder}", "--", archive, member)
-        if (folder / member).is_symlink() or not (folder / member).is_file():
-            raise ValueError(f"{archive.name} has no {member}")
-        return folder / member
-
-    package = work / "package"
-    download(part["package"]["url"], package)
-    if sha256(package) != part["package"]["sha256"]:
-        raise ValueError("the download is not the pinned file")
-    for depth, layer in enumerate(part["package"]["layers"]):
-        inner = extract(package, layer, work / f"layer{depth}")
-        package.unlink()    # the layers are large
-        package = inner
-    for name, pin in part.get("files", {}).items():
-        (staged / name).parent.mkdir(parents=True, exist_ok=True)
-        extract(package, pin["from"], work / "members").rename(staged / name)
-    if trees := part.get("trees"):
-        run(seven, "x", "-y", "-bd", f"-o{work / 'trees'}", "--", package, *(pin["from"] for pin in trees.values()))
-        for name, pin in trees.items():
-            (staged / name).parent.mkdir(parents=True, exist_ok=True)
-            (work / "trees" / pin["from"]).rename(staged / name)
-
-
 def from_url(part, staged, _):
     for name, pin in part["files"].items():
         (staged / name).parent.mkdir(parents=True, exist_ok=True)
@@ -168,7 +138,7 @@ def install(name, target):
     target.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".setup-", dir=target) as work:
         staged = Path(work) / "staged"
-        source = from_git if "git" in part else from_package if "package" in part else from_url
+        source = from_git if "git" in part else from_url
         source(part, staged, Path(work))
         wrong = changed(part, staged)
         if wrong:

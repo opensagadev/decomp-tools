@@ -23,7 +23,7 @@ from pathlib import Path
 import match
 
 HOST = Path(__file__).with_name("hlsl.cpp")
-CABS = [match.VC8.parent / "d3dx9" / name for name in ("AUG2007_d3dx9_35_x86.cab", "OCT2006_d3dx9_31_x86.cab")]
+DLLS = [match.VC8.parent / "d3dx9" / name for name in ("d3dx9_35.dll", "d3dx9_31.dll")]
 FLAGS = {"/Zi": 0x1, "/Gpp": 0x20, "/Gfp": 0x400, "/LD": 0x10000}
 ENTRY = re.compile(r"^// GLOBAL: " + match.MODULE + r" 0x([0-9a-f]{8}) (\w+) (\w+) (\w+)(.*)$", re.M)
 
@@ -40,11 +40,10 @@ def host(folder):
     exe, obj = folder / "hlsl.exe", folder / "hlsl.obj"
     if exe.is_file() and exe.stat().st_mtime > HOST.stat().st_mtime:
         return exe
-    seven = shutil.which("7zz") or shutil.which("7z") or sys.exit("shaders: 7-Zip is needed")
-    for cab in CABS:
-        if not cab.is_file():
-            sys.exit(f"shaders: no {cab}: make vc8")
-        subprocess.run([seven, "e", "-y", f"-o{folder}", cab, "*.dll"], check=True, stdout=subprocess.DEVNULL)
+    for dll in DLLS:
+        if not dll.is_file():
+            sys.exit(f"shaders: no {dll}: make vc8")
+        shutil.copy(dll, folder)
     run = match.cl(HOST, f"/FoZ:{obj}")
     if not run.returncode:
         run = subprocess.run(["wibo", match.VC8 / "bin/link.exe", "/nologo", f"/out:Z:{exe}", f"Z:{obj}",
@@ -82,7 +81,7 @@ def compiled():
 def made():
     """What annotated/made.py asks for: [(address, linker name, file, bytes)] of the shaders. No bytes without the
     shader compiler: CI does not have it, so there nobody compares them."""
-    here = all(cab.is_file() for cab in CABS) and shutil.which("wibo") and (shutil.which("7zz") or shutil.which("7z"))
+    here = all(dll.is_file() for dll in DLLS) and shutil.which("wibo")
     code = {va: data for va, _, data in compiled()} if here else {}
     return [(va, f"?{name}@@3PAIA", src.relative_to(match.SRC).as_posix(), code.get(va))
             for va, name, src, *_ in entries()]
