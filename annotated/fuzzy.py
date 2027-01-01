@@ -10,7 +10,7 @@ ratio over the instruction keys (mnemonic + masked bytes), i.e.
 2*matching / (ours + original). A stub that doesn't compile (#if 0) is 0.
 
 Scores are kept in build/fuzzy-cache.json under the key of the object they
-were measured on (match.tu_key: the source and everything it includes) and of the original, so
+were measured on (match.tu_key: the source and everything it includes), of the original and of the sizes, so
 only stubs whose code could have changed are scored again; `--force` scores
 all.
 """
@@ -23,6 +23,7 @@ import match
 import progress
 from vc8 import diffclass, idiomscan
 
+PAD = b"\xcc\x90"  # between two functions; the size of a function can include it
 CACHE = match.ROOT / "build/fuzzy-cache.json"
 
 
@@ -55,7 +56,7 @@ def stub_scores(orig_size, force=False):
     for src, stubs in todo:
         rel = src.relative_to(match.ROOT).as_posix()
         obj, _ = match.build(src)  # doesn't compile: every stub in it scores 0
-        key = obj and f"{match.obj_key(obj)} {original}"
+        key = obj and f"{match.obj_key(obj)} {original} {[orig_size(addr) for addr, _ in stubs]}"
         hit = cache.get(rel)
         if key and hit and hit.get("key") == key:
             scores = {int(a): p for a, p in hit["scores"].items()}
@@ -69,7 +70,7 @@ def stub_scores(orig_size, force=False):
                     scores[addr] = 0.0
                     continue
                 size = orig_size(addr) or len(code)
-                orig = pe.get_data(addr - base, size)
+                orig = pe.get_data(addr - base, size).rstrip(PAD)
                 scores[addr] = round(score(code, relocs, orig, addr, names), 1)
         if key:
             fresh[rel] = {"key": key, "scores": {str(a): p for a, p in scores.items()}}
@@ -86,7 +87,7 @@ def measure(original, funcs, src, addr, name):
     target, base, exact = original.sides(addr, code, relocs)
     if exact:
         return 100.0, "exact", []
-    raw = original.pe.get_data(addr - original.base, original.size(addr, len(code))).rstrip(b"\xcc\x90")
+    raw = original.pe.get_data(addr - original.base, original.size(addr, len(code))).rstrip(PAD)
     return (score(code, relocs, raw, addr, original.names), diffclass.describe(target, base)["diff_class"],
             idiomscan.signatures(diffclass.plain(target), diffclass.plain(base)))
 
