@@ -43,11 +43,7 @@ def items():
     """[Item] of each library row with a size."""
     rows = symbols.in_use().rows
     at = {row["symbol"]: row for row in rows if library_of(row)}
-    bindings = bindings_for(rows)
-    for name in [name for name in bindings if name.startswith("??_G")]:  # the compiler has two names for a deleting destructor
-        bindings.setdefault("??_E" + name[4:], bindings[name])
-    if handlers := next((row["size"] for row in rows if row["symbol"] == HANDLERS), None):
-        bindings.setdefault(HANDLERS[:-5] + "count", handlers // 4)  # the linker's: a number, not an address
+    bindings = library_bindings(rows)
     prepared, out, pointers = PreparedBindings(bindings), [], locators(rows)
     for obj, names in members().values():
         # its own copy of a literal, which src/ can have too, at another address
@@ -80,9 +76,20 @@ def items():
     return sorted(out, key=lambda item: item.row["address"])
 
 
+def library_bindings(rows):
+    """{name: address} that a library's code can refer to."""
+    bindings = bindings_for(rows)
+    for name in [name for name in bindings if name.startswith("??_G")]:  # the compiler has two names for a deleting destructor
+        bindings.setdefault("??_E" + name[4:], bindings[name])
+    if handlers := next((row["size"] for row in rows if row["symbol"] == HANDLERS), None):
+        bindings.setdefault(HANDLERS[:-5] + "count", handlers // 4)  # the linker's: a number, not an address
+    return bindings
+
+
 def labels(obj, bindings):
     """{name: address} of the names without a row in the code of the object, by a function of the same section that has one."""
-    placed = {s["section"]: bindings[s["name"]] - s["value"] for s in obj.symbols if s["type"] & 0x20 and s["name"] in bindings}
+    placed = {s["section"]: bindings[s["name"]] - s["value"] for s in obj.symbols
+              if s["section"] > 0 and s["type"] & 0x20 and s["name"] in bindings}
     return {s["name"]: placed[s["section"]] + s["value"] for s in obj.symbols
             if s["section"] in placed and s["name"] not in bindings and not s["name"].startswith((".", "$L"))}
 
