@@ -25,7 +25,9 @@ import os
 import re
 import sys
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import lru_cache
+from multiprocessing import get_context
 from pathlib import Path
 
 import manifest
@@ -142,6 +144,15 @@ def lint(src, pins, found=None):
     return None
 
 
+@lru_cache(maxsize=None)
+def norm(path):
+    return os.path.realpath(path).lower() + "/"
+
+
+def _expanded(src):
+    return _lint_expanded(src)
+
+
 def lint_expanded(src, pins, found=None):
     """After the preprocessor: every line comes from src/ or the toolchain's
     headers (nothing else on the machine gets read into a build log), and
@@ -149,7 +160,6 @@ def lint_expanded(src, pins, found=None):
     forbidden keyword together. The headers have asm of their own. What of src/
     then holds the checkout's path or the time has to be pinned or gone; found
     as in lint()."""
-    norm = lambda p: os.path.realpath(p).lower() + "/"  # noqa: E731
     tools = tuple(norm(d) for d in (match.VC8, match.vc8_bin(src).parent, match.DXSDK, match.WINSDK6))
     root = norm(match.SRC)
     allowed = {norm(p) for p in (*(match.ROOT / k for k in manifest.ALLOWED), *setup.FETCHED)}  # lint() checked their content
@@ -334,8 +344,12 @@ def verify(argv, found=None):
         other += 1
         fails.append((0, "-", rel, why))
         print(f"LINT  {why}")
-    with ThreadPoolExecutor(os.cpu_count()) as ex:
-        refused = dict(zip((src for src, _ in todo), ex.map(lambda t: lint_expanded(t[0], pins, found), todo)))
+    # It mostly reads text, so threads would wait for each other; `found` is filled in this process.
+    global _lint_expanded
+    _lint_expanded = lambda src: lint_expanded(src, pins, found)  # noqa: E731
+    with (ThreadPoolExecutor(os.cpu_count()) if found is not None else
+          ProcessPoolExecutor(os.cpu_count(), get_context("fork"))) as ex:
+        refused = dict(zip((src for src, _ in todo), ex.map(_expanded, [src for src, _ in todo], chunksize=1)))
     match.compile_all([src for src, _ in todo if not refused[src]])  # never compile a refused file
     tus = {src: reloccheck.TU(src, match.compile_tu(src)) for src, _ in todo if not refused[src]}
     reloccheck.demangle_all(tus.values())

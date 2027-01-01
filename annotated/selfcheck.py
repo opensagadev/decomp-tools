@@ -165,12 +165,8 @@ def tail(said):
 
 def matching(found, imports, calls, exact):
     """(what is wrong with `match` and `verify`, the functions that got a wrong byte)."""
-    import manifest
     program = str(match.ROOT / "tools/decomp-tools/decomp.py"), "match"
     out = []
-    said, _ = run(program, FOLDER / "standin" / progress.EXE.name)
-    if lost := exact - listed("MATCH", said):
-        out.append(f"match does not find {len(lost)} exact functions in their own bytes, such as {min(lost):#010x}:\n{tail(said)}")
     whole = dict(found)
     callers = spread(a for a in exact if a in calls and a in whole)
     chosen = spread(a for a in exact - callers if a in whole)
@@ -183,12 +179,25 @@ def matching(found, imports, calls, exact):
     exe = FOLDER / "spoiled" / progress.EXE.name
     exe.parent.mkdir(parents=True)
     exe.write_bytes(executable([(a, bad.get(a, data)) for a, data in found], imports))
-    said, _ = run(program, exe)
+    with ThreadPoolExecutor() as pool:  # each run has one process, so the two and verify go side by side
+        runs = [pool.submit(run, program, FOLDER / folder / progress.EXE.name) for folder in ("standin", "spoiled")]
+        out += verifying(whole, chosen)
+    said, _ = runs[0].result()
+    if lost := exact - listed("MATCH", said):
+        out.append(f"match does not find {len(lost)} exact functions in their own bytes, such as {min(lost):#010x}:\n{tail(said)}")
+    said, _ = runs[1].result()
     for kind, wrong in (("a wrong byte", chosen), ("a call to another function", callers)):
         if accepted := wrong - differing(said):
             out.append(f"match accepts {len(accepted)} of {len(wrong)} functions with {kind}, such as {min(accepted):#010x}")
     if more := differing(said) - chosen - callers:
         out.append(f"match refuses {len(more)} functions that have nothing wrong, such as {min(more):#010x}:\n{tail(said)}")
+    return out, chosen
+
+
+def verifying(whole, chosen):
+    """What `manifest.py verify` accepts although a hash of it is wrong. whole: {address: bytes}; chosen: functions."""
+    import manifest
+    out = []
     # The check without the original goes through all of the game, so it sees the variables and the libraries too.
     wrong = {"DIFF": chosen, "LIBRARY": spread(item.row["address"] for item in libraries.items() if item.row["address"] in whole),
              "DATA": spread(int(row["address"], 16) for row in results.rows("data")
@@ -210,7 +219,7 @@ def matching(found, imports, calls, exact):
             found |= listed("ROW", said.getvalue()) & expected
         if not expected <= found <= set().union(*wrong.values()):  # src/ and a library can have the same constant
             out.append(f"verify refuses {len(found)} instead of {len(expected)} with another hash as {word}:\n{tail(said.getvalue())}")
-    return out, chosen
+    return out
 
 
 def reading(address):

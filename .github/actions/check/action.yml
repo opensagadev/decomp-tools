@@ -61,7 +61,8 @@ runs:
         path: build/cache
         key: ${{ steps.scans.outputs.cache-primary-key }}
 
-    # On a pull request, main's hashes of the original must also be unchanged.
+    # `results` compiles and compares everything anew, as `make check` does, so an entry that says `exact` is exact. `make check`
+    # runs only to say why it failed. On a pull request, main's hashes of the original must also be unchanged.
     - name: matches
       if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'
       shell: bash
@@ -70,14 +71,14 @@ runs:
         if [ "$GITHUB_EVENT_NAME" = pull_request ] && git cat-file -e "HEAD^1:config/retail-hashes.csv"; then
           base="$RUNNER_TEMP/retail-hashes.csv"
           git show "HEAD^1:config/retail-hashes.csv" > "$base"
+          tools/decomp-tools/decomp.py retail --base "$base" || { echo "::error title=matches::make check failed"; exit 1; }
         fi
-        make check BASE="$base" || { echo "::error title=matches::make check failed"; exit 1; }
-    # Compiled and compared anew, so an entry that says `exact` is exact.
+        tools/decomp-tools/decomp.py results || { make check; echo "::error title=matches::make check failed"; exit 1; }
     - name: matching.json
       if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'
       shell: bash
       run: |
-        tools/decomp-tools/decomp.py results && git diff --exit-code ||
+        git diff --exit-code ||
           { echo "::error title=matching.json::run tools/decomp-tools/decomp.py results and commit what it writes"; exit 1; }
     - name: link
       if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'

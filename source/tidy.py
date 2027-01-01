@@ -15,12 +15,15 @@ import re
 import subprocess
 import sys
 
-from . import project
+from vc8 import setup
+
+from . import lintcache, project, unitcache
 
 GAME = project.current
 ROOT = GAME.root
 # Every unit that includes a header reports its findings again: one is known by its first line.
 FINDING = re.compile(r"^\S.*:\d+:\d+: (?:warning|error|fatal error): ")
+PARTS = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"[^"\n]+\.c(?:pp)?"', re.M)  # a unit with others in it is always run
 NOLINT = re.compile(r"\bNOLINT(?:NEXTLINE|BEGIN|END)?\(([^)]*)\)")
 QUIET = re.compile(r"^\d+ warnings?(?: and \d+ errors?)? generated\.$|^\d+ errors? generated\.$|^Suppressed |^Use -header-filter"
                    r"|^Error while processing|^Found compiler error|^\d+ warnings? treated as errors?$")
@@ -29,6 +32,14 @@ QUIET = re.compile(r"^\d+ warnings?(?: and \d+ errors?)? generated\.$|^\d+ error
 def command(tool, unit):
     return [tool, "--quiet", f"--config-file={ROOT / '.clang-tidy'}", unit, "--",
             *GAME.analysis_flags(), *GAME.analysis_language(unit)]
+
+
+def passes(tool):
+    """What a unit without findings depends on besides its own text. All headers count for every unit."""
+    version = subprocess.run([tool, "--version"], capture_output=True, text=True).stdout
+    headers = project.source_files(ROOT, (".h", ".inc"))
+    return lintcache.text_digest(version, (ROOT / ".clang-tidy").read_text(), setup.PINS.read_text(),
+                                 [(p.relative_to(ROOT).as_posix(), p.read_text("latin-1")) for p in headers])
 
 
 def enabled(tool):
@@ -71,8 +82,20 @@ def main(argv=None):
             raise SystemExit("tidy: no unit there")
     tool = GAME.clang_tidy()
 
+    unchanged = passes(tool)
+
     def run(unit):
-        return subprocess.run(command(tool, unit), cwd=ROOT, capture_output=True, text=True)
+        line, text = command(tool, unit), (ROOT / unit).read_text("latin-1")
+        note = unitcache.cache_root() / "tidy" / (lintcache.text_digest(unchanged, line, text) + ".json")
+        alone = not PARTS.search(text)
+        if alone and note.is_file():
+            note.touch()  # unitcache.evict() keeps what was used last
+            return subprocess.CompletedProcess(line, 0, "", "")
+        done = subprocess.run(line, cwd=ROOT, capture_output=True, text=True)
+        if alone and done.returncode == 0 and not findings(done.stdout):
+            note.parent.mkdir(parents=True, exist_ok=True)
+            note.write_text("{}")
+        return done
 
     seen, failed = set(), []
     with ThreadPoolExecutor(max(1, args.jobs)) as executor:
