@@ -27,8 +27,8 @@ A game can have more: `tools/extra.mk`, or a Makefile of its own, and then its `
 ## The tools behind them
 
 Run one as `tools/decomp-tools/decomp.py TOOL ARGUMENTS`. `--help` says more. What they have to know about a game is in its
-`tools/settings.py`. Those marked * read the original in `res/orig/`. `sagapc_match`, `twinmap`, `twindiff` and `saga` are for games on
-the engine of the LEGO games and need `make reference`.
+`tools/settings.py`. Those marked * read the original in `res/orig/`. `sagapc_match`, `port`, `twinmap`, `twindiff` and
+`saga` are for games on the engine of the LEGO games and need `make reference`.
 
 ### One step of the work at a time
 
@@ -60,6 +60,7 @@ the engine of the LEGO games and need `make reference`.
 |---|---|
 | `brief` | what is known about a function before you write it, and which ones are ready |
 | `new` *, `tiny` * | starts a function in its file, with the sister game's source; writes the one-line functions itself |
+| `port` * | writes a whole source file from saga-pc, or from another game with SAGA_PC=FOLDER: every function in it that compiles to this original's bytes; `--list` says what each file would give |
 | `siblings` *, `like` * | our matched functions that are the most similar, or have the same instructions at a differing spot |
 | `copies` *, `vtable` * | functions that the compiler made more than once from one source body; the virtual functions of a class |
 | `fuzzy` *, `committed` * | how close the unfinished functions are, in percent; how close the committed text of one is |
