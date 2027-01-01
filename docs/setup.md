@@ -30,7 +30,6 @@ Only for some tools:
 | gdb | any | `tools/decomp-tools/decomp.py c2trace` only |
 | lld | 17 or later | `make ghidra-import` only |
 | Ghidra and a JDK | 12.x, 25 | optional: the easiest way to read the original |
-| 7-Zip | any | the packages of `msvc8-runtime` and `d3dx9` only |
 
 If your time zone is not UTC and `make match` says `0/0 bytes matched`, run `export TZ=UTC` first: in some zones the
 compiler calls a Windows function that wibo 1.3.0 lacks, and stops.
@@ -53,7 +52,7 @@ match, set the other one, and run `make vc8` and `make refresh`.
 (`msvc8/` or its folder above), the libraries that `LIBRARIES` in `tools/settings.py` names, such as a DirectX SDK (`dxsdk/`), and
 [wibo](https://github.com/decompals/wibo) (`bin/`), which runs the compiler on Linux.
 The script is [vc8/setup.py](../vc8/setup.py). It checks every file against [vc8/toolchain.json](../vc8/toolchain.json).
-Compilers are not redistributable, so the repository has hashes, never the files.
+This repository has only the hashes, never the files.
 
 To keep them elsewhere, run `make vc8 TOOLCHAIN=FOLDER`, set `VC8`, `WINSDK6` and `DXSDK` to the compiler's folder,
 its `PlatformSDK` and `dxsdk` in it, and put its `bin` on `PATH`.

@@ -3,86 +3,86 @@
     "name": "Visual C++ 2005 SP1 (14.00.50727.762)",
     "version": "14.00.50727.762",
     "git": {
-      "url": "https://github.com/archaic-msvc/msvc800_sp1",
-      "commit": "4b1bafba636f67eb76f548f0f0e7f38864091a4a"
+      "url": "https://github.com/opensagadev/decomp-sdks",
+      "commit": "dc224b886f3a64b91f8908e9fdb55b59d810de98"
     },
     "files": {
       "bin/cl.exe": {
-        "from": "VC/bin/cl.exe",
+        "from": "msvc8/bin/cl.exe",
         "sha256": "71c93ca5bddc9b2816d0e053cac2b952f926f6b9321fab6b1ab6e8603621324c"
       },
       "bin/c1.dll": {
-        "from": "VC/bin/c1.dll",
+        "from": "msvc8/bin/c1.dll",
         "sha256": "be425bf69704a3717a0265574a357cc64e7daf42ae269c30ba5cda651e244254"
       },
       "bin/c1xx.dll": {
-        "from": "VC/bin/c1xx.dll",
+        "from": "msvc8/bin/c1xx.dll",
         "sha256": "391b9d99bfd3566922623b156e38b7e3f780f2a18fdaa440982ad09961297b0d"
       },
       "bin/c2.dll": {
-        "from": "VC/bin/c2.dll",
+        "from": "msvc8/bin/c2.dll",
         "sha256": "497d1ffe57f75db8b458167bdea475f3962829e139b355a2672a4ef51c716413"
       },
       "bin/mspdb80.dll": {
-        "from": "VC/bin/mspdb80.dll",
+        "from": "msvc8/bin/mspdb80.dll",
         "sha256": "92e4d5684040e87abe599db87d79cf1d75e7ab07726c590996b9c32242bc9d0e"
       },
       "bin/1033/clui.dll": {
-        "from": "VC/bin/1033/clui.dll",
+        "from": "msvc8/bin/1033/clui.dll",
         "sha256": "86a77aa0754b7cb8622ad85944f7443feea0ad3d458ef9f46baadbe15eddafaa"
       },
       "bin/link.exe": {
-        "from": "VC/bin/link.exe",
+        "from": "msvc8/bin/link.exe",
         "sha256": "16beda175e8e83f45187c0cd18eed06d0ec26a401d0bbc3544074c57eeebaff5"
       },
       "bin/1033/linkui.dll": {
-        "from": "VC/bin/1033/linkui.dll",
+        "from": "msvc8/bin/1033/linkui.dll",
         "sha256": "6a5b8a15f45413aa58ce5baa39ba76478682a3a8d1bc4c8c29c9bbba0d8c9b75"
       },
       "bin/rc.exe": {
-        "from": "VC/bin/rc.exe",
+        "from": "msvc8/bin/rc.exe",
         "sha256": "81ef287d42d1c1fa292ba6d01e99d07a4c1c4513f774925e3d5a237202dad8b7"
       },
       "bin/rcdll.dll": {
-        "from": "VC/bin/rcdll.dll",
+        "from": "msvc8/bin/rcdll.dll",
         "sha256": "9ee1e23a11a0dba89eb553cf4571bd450376ee204b18bd277b8f56e889f0f701"
       },
       "bin/cvtres.exe": {
-        "from": "VC/bin/cvtres.exe",
+        "from": "msvc8/bin/cvtres.exe",
         "sha256": "9a3b3f6380fa732adce3793054013332c67cabb0ebe15d732821dcb3fd44ea77"
       },
       "bin/1033/cvtresui.dll": {
-        "from": "VC/bin/1033/cvtresui.dll",
+        "from": "msvc8/bin/1033/cvtresui.dll",
         "sha256": "72acc9b0538cfd158194d972cc7e94c8d15bc5dc32e2aed4053fbdefc9e989f7"
       },
       "bin/mspdbsrv.exe": {
-        "from": "VC/bin/mspdbsrv.exe",
+        "from": "msvc8/bin/mspdbsrv.exe",
         "sha256": "a216a6a07adb23894bef5f658a9b12adc14b1f471eac73abb53e8d54cdff1e4f"
       },
       "bin/mspdbcore.dll": {
-        "from": "VC/bin/mspdbcore.dll",
+        "from": "msvc8/bin/mspdbcore.dll",
         "sha256": "75df53ed64493816388aff9cf4bbf8c87aa9cbf461df5038770ef632269c558e"
       },
       "bin/msobj80.dll": {
-        "from": "VC/bin/msobj80.dll",
+        "from": "msvc8/bin/msobj80.dll",
         "sha256": "02747cf37e2c8303d6d7c62bcdd83a458b52b62fa302c11038a6fea44a085edd"
       }
     },
     "trees": {
       "include": {
-        "from": "VC/include",
+        "from": "msvc8/include",
         "sha256": "a5c3b1621b1c75f82abf6f7f2dd8092c136f5a1a712c9b6d33fec7f870e15bee"
       },
       "lib": {
-        "from": "VC/lib",
+        "from": "msvc8/lib",
         "sha256": "b450fa7467065578f8597b5f3e16aae1c089e382639e1f63ab1dca6bd790b505"
       },
       "PlatformSDK/Include": {
-        "from": "VC/PlatformSDK/Include",
+        "from": "msvc8/PlatformSDK/Include",
         "sha256": "f5b938b1f3a3b5d1a2bea81cb613dac8626ed51d878dbd8c0cd9c92636b62a5e"
       },
       "PlatformSDK/Lib": {
-        "from": "VC/PlatformSDK/Lib",
+        "from": "msvc8/PlatformSDK/Lib",
         "sha256": "6a096e262282ec22926358fbdc90aecdd89d289ffbccda0ddee933315d6d4e1d"
       }
     }
@@ -90,42 +90,42 @@
   "msvc8-rtm": {
     "name": "Visual C++ 2005 RTM (14.00.50727.42)",
     "git": {
-      "url": "https://github.com/widberg/msvc8.0",
-      "commit": "d6c4aa208c8345c78a9f68ba6ef911ee94c6a6e1"
+      "url": "https://github.com/opensagadev/decomp-sdks",
+      "commit": "dc224b886f3a64b91f8908e9fdb55b59d810de98"
     },
     "files": {
       "bin/cl.exe": {
-        "from": "bin/cl.exe",
+        "from": "msvc8-rtm/bin/cl.exe",
         "sha256": "3cbf4306526c06a07d09fd4785ac290c7ac7b52355944e7b377e08f5d8e7ece7"
       },
       "bin/c1.dll": {
-        "from": "bin/c1.dll",
+        "from": "msvc8-rtm/bin/c1.dll",
         "sha256": "be84b91b22bf67435525904e63db3c33afa6ea64dae9200e73db23439804254a"
       },
       "bin/c1xx.dll": {
-        "from": "bin/c1xx.dll",
+        "from": "msvc8-rtm/bin/c1xx.dll",
         "sha256": "e4890058a1f928538b27246af1f5c6f95551fc0ad380639b1bf1d6b143b80d09"
       },
       "bin/c2.dll": {
-        "from": "bin/c2.dll",
+        "from": "msvc8-rtm/bin/c2.dll",
         "sha256": "ebca6ef587d6e028b50cc79fe71dd6155230ecb51014295399e8f00e8865ff86"
       },
       "bin/mspdb80.dll": {
-        "from": "bin/mspdb80.dll",
+        "from": "msvc8-rtm/bin/mspdb80.dll",
         "sha256": "8db1e85503bff64aa0197c06933aa41eaa2f6dee2e223b6160d3eb463ec0f6dd"
       },
       "bin/1033/clui.dll": {
-        "from": "bin/1033/clui.dll",
+        "from": "msvc8-rtm/bin/1033/clui.dll",
         "sha256": "bb1ddaa62048ddbef54a25d43695124c87ce559cf52cff0ffed17bf77741bec8"
       }
     },
     "trees": {
       "include": {
-        "from": "include",
+        "from": "msvc8-rtm/include",
         "sha256": "3fd4ab20f344ff3738fd92163c4c5d21812be516f8afe338ac87829d3d2b9740"
       },
       "PlatformSDK/Include": {
-        "from": "PlatformSDK/Include",
+        "from": "msvc8-rtm/PlatformSDK/Include",
         "sha256": "80f53e7c9351babb4fa6243dae172e78f23ba8138f794088710b1d5aa25c51a7"
       }
     }
@@ -134,66 +134,66 @@
     "name": "Visual C++ 2003 (13.10.3077)",
     "version": "13.10.3077",
     "git": {
-      "url": "https://github.com/archaic-msvc/msvc710",
-      "commit": "2932d76fe417b0bc49010b26d4be2e5b743cc4be"
+      "url": "https://github.com/opensagadev/decomp-sdks",
+      "commit": "dc224b886f3a64b91f8908e9fdb55b59d810de98"
     },
     "files": {
       "bin/cl.exe": {
-        "from": "Vc7/bin/cl.exe",
+        "from": "msvc71/bin/cl.exe",
         "sha256": "2ecf86a3edfd3deae498e08298e210e984537ce9e11759930561e43f40bd2515"
       },
       "bin/c1.dll": {
-        "from": "Vc7/bin/c1.dll",
+        "from": "msvc71/bin/c1.dll",
         "sha256": "11f452af93f8e686b36b348763b33d32ae2766f1b0c360a447053bf44ec50fcc"
       },
       "bin/c1xx.dll": {
-        "from": "Vc7/bin/c1xx.dll",
+        "from": "msvc71/bin/c1xx.dll",
         "sha256": "353f3d5dcd050b876e1c044b99c4bf47958d255f395a4919f406a19921be4dfa"
       },
       "bin/c2.dll": {
-        "from": "Vc7/bin/c2.dll",
+        "from": "msvc71/bin/c2.dll",
         "sha256": "bcd28f39b1798b07989c30a1df471cf87fc20e3802d130901a08f83800e6b81e"
       },
       "bin/mspdb71.dll": {
-        "from": "Vc7/bin/mspdb71.dll",
+        "from": "msvc71/bin/mspdb71.dll",
         "sha256": "85ebd7dcbe1b9fa756f23e5f811d7dfeccdac0de14271f2c18affbf918d8cb79"
       },
       "bin/msobj71.dll": {
-        "from": "Vc7/bin/msobj71.dll",
+        "from": "msvc71/bin/msobj71.dll",
         "sha256": "19ce191c44e783e70c762ef13c1e918fc07745c8f64fcfc7b217e73ef667c168"
       },
       "bin/link.exe": {
-        "from": "Vc7/bin/link.exe",
+        "from": "msvc71/bin/link.exe",
         "sha256": "0d5f9712d0da843d787bf4ce4e678abc6b737940996706b2c86101eac9df3e3c"
       },
       "bin/rc.exe": {
-        "from": "Vc7/bin/rc.exe",
+        "from": "msvc71/bin/rc.exe",
         "sha256": "139597123a5daa11148da6704c779152dc6b693bde65222e6855639164aaf9bb"
       },
       "bin/rcdll.dll": {
-        "from": "Vc7/bin/rcdll.dll",
+        "from": "msvc71/bin/rcdll.dll",
         "sha256": "f0c29d72e249614ab801efc35de4fe939b3e7edd6d6f45c3df63f580c459f47c"
       },
       "bin/cvtres.exe": {
-        "from": "Vc7/bin/cvtres.exe",
+        "from": "msvc71/bin/cvtres.exe",
         "sha256": "c08ec0a3053434a0ba017d50cf1fcd8a3bcc32cb67e43a2aefe3c01a41eedbf7"
       }
     },
     "trees": {
       "include": {
-        "from": "Vc7/include",
+        "from": "msvc71/include",
         "sha256": "236771d20563049e446f57f42404b4b82ed88e92b0079435a270e8a2c2a3a75c"
       },
       "lib": {
-        "from": "Vc7/lib",
+        "from": "msvc71/lib",
         "sha256": "3179d8da96eec984d1f83117b7f824ad9559b7f642129d6424646dd549c094c2"
       },
       "PlatformSDK/Include": {
-        "from": "Vc7/PlatformSDK/Include",
+        "from": "msvc71/PlatformSDK/Include",
         "sha256": "688db8d8f61db4ede409ef905b8863d4fb395cf8c5417d07746a2e0d69ce9dfb"
       },
       "PlatformSDK/Lib": {
-        "from": "Vc7/PlatformSDK/Lib",
+        "from": "msvc71/PlatformSDK/Lib",
         "sha256": "5844bc44ab155cbd6af2919d9c61514f590064dc3fa8bf0360a4fc84f5c9e7a3"
       }
     }
@@ -202,87 +202,83 @@
     "name": "Visual C++ 2003 SP1 (13.10.6030)",
     "version": "13.10.6030",
     "git": {
-      "url": "https://github.com/archaic-msvc/msvc710_sp1",
-      "commit": "cf62606064633dd8441aa2feffe34792099cc366"
+      "url": "https://github.com/opensagadev/decomp-sdks",
+      "commit": "dc224b886f3a64b91f8908e9fdb55b59d810de98"
     },
     "files": {
       "bin/cl.exe": {
-        "from": "Vc7/bin/cl.exe",
+        "from": "msvc71-sp1/bin/cl.exe",
         "sha256": "333254d73ee602f6ec14b00e9bf40f533a1b181429943e3634971642af00c9f7"
       },
       "bin/c1.dll": {
-        "from": "Vc7/bin/c1.dll",
+        "from": "msvc71-sp1/bin/c1.dll",
         "sha256": "a47ff094f591ac85777f568c44f2d0c9e94295184faa1fb785bbc6f89d887f07"
       },
       "bin/c1xx.dll": {
-        "from": "Vc7/bin/c1xx.dll",
+        "from": "msvc71-sp1/bin/c1xx.dll",
         "sha256": "42fd57f25e0b536b0b7a817f4ab3ec0aa23fcc5f8e52104ad6f12de167ad2cfa"
       },
       "bin/c2.dll": {
-        "from": "Vc7/bin/c2.dll",
+        "from": "msvc71-sp1/bin/c2.dll",
         "sha256": "7a6f6d8e4da7b518384ff78f2c41028805d3a1d1a40dc2cc857c391ec81763f5"
       },
       "bin/mspdb71.dll": {
-        "from": "Vc7/bin/mspdb71.dll",
+        "from": "msvc71-sp1/bin/mspdb71.dll",
         "sha256": "e952861ef44831b5cfaf44cc33dcfadcb77b550a3d1e27337e4727c07d332051"
       },
       "bin/msobj71.dll": {
-        "from": "Vc7/bin/msobj71.dll",
+        "from": "msvc71-sp1/bin/msobj71.dll",
         "sha256": "0ab2538c9a2cb03e5642c0bc744c193d79bab2bf22f906a6ee5ba9e7a0fb525b"
       },
       "bin/link.exe": {
-        "from": "Vc7/bin/link.exe",
+        "from": "msvc71-sp1/bin/link.exe",
         "sha256": "3e6526234cce5ce962d22f267f84f01d3c540b8ee9129c53f127c5e124fa2b20"
       },
       "bin/rc.exe": {
-        "from": "Vc7/bin/rc.exe",
+        "from": "msvc71-sp1/bin/rc.exe",
         "sha256": "139597123a5daa11148da6704c779152dc6b693bde65222e6855639164aaf9bb"
       },
       "bin/rcdll.dll": {
-        "from": "Vc7/bin/rcdll.dll",
+        "from": "msvc71-sp1/bin/rcdll.dll",
         "sha256": "f0c29d72e249614ab801efc35de4fe939b3e7edd6d6f45c3df63f580c459f47c"
       },
       "bin/cvtres.exe": {
-        "from": "Vc7/bin/cvtres.exe",
+        "from": "msvc71-sp1/bin/cvtres.exe",
         "sha256": "c08ec0a3053434a0ba017d50cf1fcd8a3bcc32cb67e43a2aefe3c01a41eedbf7"
       }
     },
     "trees": {
       "include": {
-        "from": "Vc7/include",
+        "from": "msvc71-sp1/include",
         "sha256": "d00b33038b0a7cca0f5d54f29d5073b1fb5f7a57c69038c3ddf71c71ba85b304"
       },
       "lib": {
-        "from": "Vc7/lib",
+        "from": "msvc71-sp1/lib",
         "sha256": "7eeb23076454ea05e0c9b4fbc939ebe532face7708f75a346ec1bf5533a37b83"
       },
       "PlatformSDK/Include": {
-        "from": "Vc7/PlatformSDK/Include",
+        "from": "msvc71-sp1/PlatformSDK/Include",
         "sha256": "37d411bc1ff6618e417b01f9932136ac01322e95b658d72408635a0f303d7cb8"
       },
       "PlatformSDK/Lib": {
-        "from": "Vc7/PlatformSDK/Lib",
+        "from": "msvc71-sp1/PlatformSDK/Lib",
         "sha256": "5844bc44ab155cbd6af2919d9c61514f590064dc3fa8bf0360a4fc84f5c9e7a3"
       }
     }
   },
   "msvc8-runtime": {
     "name": "Visual C++ 2005 SP1 runtime libraries of KB971090 (8.0.50727.4053)",
-    "package": {
-      "url": "https://download.microsoft.com/download/D/2/3/D23F9F62-3DEE-4EC0-B3B9-D64E9F573D1F/VS80sp1-KB971090-X86-INTL.exe",
-      "sha256": "38494dccecaa3fec1fd7b1cd9b93df5f77bee7305971513364e8fcf9339d3618",
-      "layers": [
-        "VS80sp1-KB971090-X86-INTL.msp",
-        "PCW_CAB_VS_10837"
-      ]
+    "git": {
+      "url": "https://github.com/opensagadev/decomp-sdks",
+      "commit": "dc224b886f3a64b91f8908e9fdb55b59d810de98"
     },
     "files": {
       "lib/libcmt.lib": {
-        "from": "FL_libcmt_lib_____X86.3643236F_FC70_11D3_A536_0090278A1BB8",
+        "from": "msvc8-runtime/lib/libcmt.lib",
         "sha256": "cbc9a9f5f706aa63deda800a01386dd0b46c121f60bb7ea28bd74e5d9399c581"
       },
       "lib/libcpmt.lib": {
-        "from": "FL_libcpmt_lib_____X86.3643236F_FC70_11D3_A536_0090278A1BB8",
+        "from": "msvc8-runtime/lib/libcpmt.lib",
         "sha256": "fe8597decade589a232c45aed8c52d939d9a26f64069cfccb3a77caf9abe4138"
       }
     }
@@ -291,16 +287,16 @@
     "name": "DirectX SDK (August 2007)",
     "folder": "dxsdk",
     "git": {
-      "url": "https://github.com/NovaRain/DXSDK_Collection",
-      "commit": "61827822ad945fac5acb3123ab00c378654bfcd7"
+      "url": "https://github.com/opensagadev/decomp-sdks",
+      "commit": "dc224b886f3a64b91f8908e9fdb55b59d810de98"
     },
     "trees": {
       "Include": {
-        "from": "DXSDK_Aug2007/Include",
+        "from": "dxsdk-aug2007/Include",
         "sha256": "043829133e4ed294ff66e6de77a04a24272660cc12425e843d07d2055920fd12"
       },
       "Lib/x86": {
-        "from": "DXSDK_Aug2007/Lib/x86",
+        "from": "dxsdk-aug2007/Lib/x86",
         "sha256": "e6adfeef4606a24b97c6925e72d5290c992e45463e72c093ab4ed96740bcbb91"
       }
     }
@@ -309,16 +305,16 @@
     "name": "DirectX SDK (April 2006)",
     "folder": "dxsdk",
     "git": {
-      "url": "https://github.com/opensagadev/DXSDK_Collection",
-      "commit": "e4826987790b91234bce4f9f30276fe65bb225fe"
+      "url": "https://github.com/opensagadev/decomp-sdks",
+      "commit": "dc224b886f3a64b91f8908e9fdb55b59d810de98"
     },
     "trees": {
       "Include": {
-        "from": "DXSDK_Apr2006/Include",
+        "from": "dxsdk-apr2006/Include",
         "sha256": "19bd820abdcc656cc83d55d6ba9705466d7fa1ba79640e87aeba95e1baa1e5e1"
       },
       "Lib/x86": {
-        "from": "DXSDK_Apr2006/Lib/x86",
+        "from": "dxsdk-apr2006/Lib/x86",
         "sha256": "141b9d6321ad3f57243291a4d9356d40753ca0d639540f323cd84163732d950c"
       }
     }
@@ -342,19 +338,18 @@
   },
   "d3dx9": {
     "name": "Direct3D's HLSL compiler (DirectX End-User Runtimes, June 2010)",
-    "package": {
-      "url": "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe",
-      "sha256": "053f76dcbb28802e23341b6a787e3b0791c0fa5c8d4d011b1044172dbf89c73b",
-      "layers": []
+    "git": {
+      "url": "https://github.com/opensagadev/decomp-sdks",
+      "commit": "dc224b886f3a64b91f8908e9fdb55b59d810de98"
     },
     "files": {
-      "AUG2007_d3dx9_35_x86.cab": {
-        "from": "AUG2007_d3dx9_35_x86.cab",
-        "sha256": "6891a70890d5b0bed82a41c47211690a73b24b6df331b83135ed647ff13b1aca"
+      "d3dx9_31.dll": {
+        "from": "d3dx9/d3dx9_31.dll",
+        "sha256": "e2065619fe6eb0034833b1dc0369deb4a6edc3110e38a1132eeafcf430c578a5"
       },
-      "OCT2006_d3dx9_31_x86.cab": {
-        "from": "OCT2006_d3dx9_31_x86.cab",
-        "sha256": "fd8c9c23aea007aa92eca130446913ef04d9fc78e0e6fc3c49c25d210889de61"
+      "d3dx9_35.dll": {
+        "from": "d3dx9/d3dx9_35.dll",
+        "sha256": "2198022938156b790e9cfb0f7997494b66a11a1ad49b395be58251d635b66b26"
       }
     }
   },

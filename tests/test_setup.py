@@ -3,7 +3,6 @@ import hashlib
 import io
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -122,27 +121,6 @@ class SetupTests(unittest.TestCase):
             setup.install("wibo", self.target)
         self.assertEqual(self.found(), {"bin/wibo", "bin/other"})
         self.assertTrue((self.target / "bin/wibo").stat().st_mode & 0o100)
-
-    @unittest.skipUnless(shutil.which("7zz") or shutil.which("7z"), "needs 7-Zip")
-    def test_files_from_a_layered_package(self):
-        seven = shutil.which("7zz") or shutil.which("7z")
-
-        def pack(archive, name, data):
-            (self.root / name).write_bytes(data)
-            subprocess.run([seven, "a", "-bd", archive, name], cwd=self.root, check=True, capture_output=True)
-            return (self.root / archive).read_bytes()
-        package = pack("package.7z", "CAB", pack("inner.7z", "member", b"library"))
-        self.pins["msvc8-runtime"] = {
-            "name": "runtime", "package": {"url": "https://example.invalid/update.exe", "sha256": digest(package),
-                                           "layers": ["CAB"]},
-            "files": {"lib/libcmt.lib": {"from": "member", "sha256": digest(b"library")}}}
-        with patch.object(setup, "download", lambda url, path: path.write_bytes(package)):
-            setup.install("msvc8-runtime", self.target)
-        self.assertEqual((self.target / "msvc8-runtime/lib/libcmt.lib").read_bytes(), b"library")
-        shutil.rmtree(self.target)
-        with patch.object(setup, "download", lambda url, path: path.write_bytes(package + b"x")), \
-                self.assertRaisesRegex(ValueError, "not the pinned file"):
-            setup.install("msvc8-runtime", self.target)
 
     def test_alias_of_a_header_leaves_the_tree_as_pinned(self):
         (self.root / "tree").mkdir()
