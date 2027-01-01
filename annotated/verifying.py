@@ -9,6 +9,8 @@ the rest from here with `from annotated.verifying import *`, its last import:
     UNCHECKED           what src/ may compile unchecked, one digest a line (annotated/surface.py)
     ALLOWED             {file: sha256} of third-party code that may have asm and the like, and of its license
     ASM                 {address: sha256} of the game's own asm functions, from the // FUNCTION: line to the closing brace
+    ASM_MACROS          may be missing: {file: sha256} of headers whose macros are the asm of the game's own source. Only
+                        functions that ASM pins may use them, so such a header holds nothing else
     LAYOUT_EXEMPT       {file: why} of the files whose functions may interleave with others
     NOTES               the folder of the notes on functions, 0x<address>.md
     ONLY_NOTES          the folder that may hold nothing but .md files
@@ -57,13 +59,23 @@ def as_compiled(text):
     return re.sub(r"\\\r?\n", "", text)
 
 
+def asm_macros():
+    """What finds a use of a macro out of the headers manifest.ASM_MACROS names, or None."""
+    names = set()
+    for rel in getattr(manifest, "ASM_MACROS", {}):
+        if (match.ROOT / rel).is_file():
+            names.update(re.findall(r"^\s*#\s*define\s+(\w+)", as_compiled((match.ROOT / rel).read_text(errors="replace")), re.M))
+    return re.compile(r"\b(?:" + "|".join(sorted(names)) + r")\b") if names else None
+
+
 def pinned_asm(text):
     """The functions in text that are the asm manifest.ASM pins: from the first line of the digest to the closing brace."""
     pins, out = set(manifest.ASM.values()), []
     ends = [0, *(m.end() for m in re.finditer(r"^}$", text, re.M))] if pins else []
+    macros = asm_macros()
     for start, end in zip(ends, ends[1:]):
         block = text[start:end]
-        if FORBIDDEN.search(block):
+        if FORBIDDEN.search(block) or macros and macros.search(block):
             starts = [0, *(m.end() for m in re.finditer("\n", block))]
             out += [block[n:] for n in starts if hashlib.sha256(block[n:].encode()).hexdigest() in pins]
     return out
@@ -88,9 +100,13 @@ def lint(src, pins, found=None):
     for f in pinned_asm(text):
         code = code.replace(f, "\n" * f.count("\n"))
     bare = surface.uncommented(code)
-    for k, line in enumerate(bare.split("\n"), 1):
-        if FORBIDDEN.search(line):
-            return f"{rel}:{k}: inline asm, naked functions and custom code sections aren't allowed in src/; {NO_ASM}"
+    if getattr(manifest, "ASM_MACROS", {}).get(rel) != hashlib.sha256(src.read_bytes()).hexdigest():
+        macros = asm_macros()
+        for k, line in enumerate(bare.split("\n"), 1):
+            if FORBIDDEN.search(line):
+                return f"{rel}:{k}: inline asm, naked functions and custom code sections aren't allowed in src/; {NO_ASM}"
+            if macros and macros.search(line):
+                return f"{rel}:{k}: only a function that ASM pins may use a macro out of ASM_MACROS (tools/manifest.py)"
     for k, line in enumerate(bare.split("\n"), 1):
         if why := surface.pragma(line):
             return f"{rel}:{k}: {why}"
@@ -138,8 +154,10 @@ def lint_expanded(src, pins, found=None):
     allowed = {norm(p) for p in (*(match.ROOT / k for k in manifest.ALLOWED), *setup.FETCHED)}  # lint() checked their content
     rel = src.relative_to(match.ROOT)
     # each asm line of a pinned function may come out of the preprocessor once
-    pinned = Counter(line.strip() for f in pinned_asm(as_compiled(src.read_text(errors="replace")))
-                     for line in f.splitlines() if FORBIDDEN.search(line))
+    asm = [line for f in pinned_asm(as_compiled(src.read_text(errors="replace"))) for line in f.splitlines()]
+    pinned = Counter(line.strip() for line in asm if FORBIDDEN.search(line))
+    macros = asm_macros()
+    uses = sum(bool(macros.search(line)) for line in asm) if macros else 0  # each may become one line of asm
     try:
         lines = match.preprocess(src)
     except LookupError as e:
@@ -169,6 +187,9 @@ def lint_expanded(src, pins, found=None):
             if FORBIDDEN.search(code):
                 if pinned[line.strip()]:
                     pinned[line.strip()] -= 1
+                    continue
+                if uses:
+                    uses -= 1
                     continue
                 return f"{rel}: after macros, inline asm / naked / code sections: {line.strip()[:80]}; {NO_ASM}"
     for pin, statement in surface.path_uses("\n".join(ours), match.ROOT):

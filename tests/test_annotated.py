@@ -186,6 +186,29 @@ class AnnotatedTests(unittest.TestCase):
                 fetched.write_text("changed")
                 self.assertIsNotNone(surface.stray(fetched))
 
+    def test_only_pinned_functions_use_the_asm_macros(self):
+        sys.modules["reloccheck"].match = sys.modules["match"]
+        root, manifest = sys.modules["match"].ROOT, sys.modules["manifest"]
+        digest = lambda text: hashlib.sha256(text.encode()).hexdigest()  # noqa: E731
+        header = "#define MARK(n) \\\n    __asm { __emit n }\n"
+        pinned, loose = "void A()\n{\n    MARK(1);\n}", "void B()\n{\n    MARK(1);\n}"
+        sys.modules["reloccheck"].Exe = object
+        from annotated import verifying
+        (root / "src").mkdir()
+        manifest.ASM, manifest.ASM_MACROS = {0x401000: digest(pinned)}, {"src/mark.h": digest(header)}
+        with (patch.multiple(verifying, match=sys.modules["match"], manifest=manifest),
+              patch.multiple(verifying.surface, match=sys.modules["match"], manifest=manifest, known=lambda src: False),
+              patch.object(verifying.symbols, "kept_file", lambda: None)):
+            for name, text, why in (("mark.h", header, None), ("a.cpp", pinned + "\n", None),
+                                    ("a.cpp", pinned + "\n" + loose + "\n", "only a function that ASM pins"),
+                                    ("a.cpp", "#define M MARK(1)\n" + pinned + "\n", "only a function that ASM pins"),
+                                    ("a.cpp", pinned.replace("1", "2") + "\n", "only a function that ASM pins"),
+                                    ("mark.h", header + "\n", "inline asm")):
+                with self.subTest(text):
+                    (root / "src" / name).write_text(text)
+                    found = verifying.lint(root / "src" / name, set())
+                    self.assertTrue(found is None if why is None else why in (found or ""), found)
+
     def test_annotations_name_the_function_below(self):
         from annotated import matching
         text = ("// FUNCTION: GAME 0x00401000\n__declspec(noinline)\nint Thing::Get(int a, char *b) { return 0; }\n"
