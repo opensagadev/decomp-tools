@@ -1,8 +1,8 @@
 version: 2
 updates:
-  # The actions in .github/workflows/, each pinned to a commit with its version behind it; one pull request a week.
+  # The actions in .github/, each pinned to a commit with its version behind it; one pull request a week.
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, /.github/actions/setup]
     schedule:
       interval: weekly
     groups:

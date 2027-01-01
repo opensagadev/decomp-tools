@@ -141,6 +141,11 @@ The game's git hooks do part of this before each commit: they format the source 
 A game needs two things for this: `branch = latest` in its `.gitmodules`, and `templates/dependabot.yml`. Without the `cooldown`
 in it, Dependabot holds each new tag back for days.
 
+Every game has the same CI, `.github/workflows/check.yml` here: copy `templates/build.yml` to the game's `.github/workflows/`.
+Its jobs run side by side, and only those that a pull request can break: format and lint, the hashes with `matching.json` and
+the link, and `selfcheck` when more than source changed. A game whose `main` has every function exact has to keep that. The
+last job, `build`, is the status to require. `.github/actions/setup/` gets a game's packages and compiler, for its other jobs too.
+
 ## The folders
 
 | folder | has |

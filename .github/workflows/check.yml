@@ -1,0 +1,128 @@
+name: Check a game
+
+# A game's workflow calls this one (templates/build.yml). Every check that needs no original, side by side: CI has no exe
+# of the game, ever. A game's own workflow has one job after it, `build`, which is the status its main branch requires.
+on:
+  workflow_call:
+    inputs:
+      link:
+        description: Whether to run `make link` and keep the exe. Not for a game that builds it in a job of its own
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  # What the pull request can have broken. Not a `paths` filter: that would leave the required status waiting for ever.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      source: ${{ steps.changed.outputs.source }}
+      tools: ${{ steps.changed.outputs.tools }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # a pull request's first parent is the current main
+          persist-credentials: false
+      - id: changed
+        run: |
+          source=true tools=true
+          # A push to main always checks everything. So does a pull request where Git can't tell what changed.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD) && [ -n "$files" ]; then
+            # `make check` reads the notes on functions, and `results` writes the README's numbers and the badges
+            if ! grep -qvE '^(docs/|[^/]*\.md$|LICENSE$)' <<< "$files" && ! grep -qE '^(docs/(functions|badges)/|README\.md$)' <<< "$files"; then
+              source=false
+              echo "only documents changed: nothing to compile"
+            fi
+            if ! grep -qvE '^(src/|config/|docs/|matching\.json$|[^/]*\.md$|LICENSE$)' <<< "$files"; then
+              tools=false
+              echo "the tools did not change: not testing them"
+            fi
+          fi
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+          echo "tools=$tools" >> "$GITHUB_OUTPUT"
+
+  source:
+    name: format and lint
+    needs: changes
+    if: needs.changes.outputs.source == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false # else the token sits in .git/config, where a build could read it
+      - &tools
+        name: shared tools
+        run: git submodule update --init --depth 1 tools/decomp-tools
+      - &setup
+        uses: ./tools/decomp-tools/.github/actions/setup
+      # source/unitcache.py: what the scans found in each file, with the files that it includes. An older cache still has
+      # the files that did not change.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/cache
+          key: scans-${{ hashFiles('tools/**/*.py', 'src/**') }}
+          restore-keys: scans-
+      - run: make check-source
+
+  match:
+    name: matches
+    needs: changes
+    if: needs.changes.outputs.source == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *tools
+      - *setup
+      # On a pull request, main's hashes of the original must also be unchanged.
+      - name: matches
+        run: |
+          base=
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git cat-file -e "HEAD^1:config/retail-hashes.csv"; then
+            base="$RUNNER_TEMP/retail-hashes.csv"
+            git show "HEAD^1:config/retail-hashes.csv" > "$base"
+          fi
+          make check BASE="$base"
+      # Compiled and compared anew, so an entry that says `exact` is exact.
+      - name: matching.json
+        run: |
+          tools/decomp.py results
+          git diff --exit-code || { echo "::error::run tools/decomp.py results and commit what it writes"; exit 1; }
+      # In a game that is not finished, a function may get worse for the sake of others: the matching report shows that.
+      - name: a finished game stays finished
+        if: github.event_name == 'pull_request'
+        run: |
+          open='[.functions[] | select(.exact_match | not) | "\(.address) \(.name)"]'
+          if git cat-file -e HEAD^1:matching.json && [ "$(git show HEAD^1:matching.json | jq "$open | length")" = 0 ]; then
+            jq -r "$open[]" matching.json | tee "$RUNNER_TEMP/open"
+            [ ! -s "$RUNNER_TEMP/open" ] || { echo "::error::main has every function exact, and this has not"; exit 1; }
+          fi
+      - name: link
+        if: inputs.link
+        run: make link
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.link
+        with:
+          name: matching
+          path: build/*.exe
+          if-no-files-found: error
+
+  # A new version of the shared tools that stopped checking would pass everything above. This takes the most time, and a
+  # pull request that leaves the tools and the workflows alone can't break what it tests.
+  tools:
+    name: shared tools find mistakes
+    needs: changes
+    if: needs.changes.outputs.tools == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *tools
+      - *setup
+      - run: tools/decomp.py selfcheck
