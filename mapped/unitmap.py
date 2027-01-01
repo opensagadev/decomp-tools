@@ -1,30 +1,23 @@
-"""Unit table: one row per source file of the original, with measures of our sources.
+"""Unit table: one row per source file of the original, with measures of the game's sources.
 
-Names and boundaries come from config/layout-target.csv, which the game makes; this tool only groups that table into one row per
-compiland and measures our current sources against it:
+The names and boundaries in config/units.csv are kept by hand; this tool measures the current sources against them:
 
-  unit         the target source path (src/...). A unity compiland is one row;
-               the files it #includes are listed in `inner_files`, in table
-               order (`?` = undetermined). An undetermined compiland gets the
-               placeholder `src/<area>/?0x<start>`, which is never a real file.
-  marker       the unit-start helper cluster at the compiland start, recomputed
-               from the original's .text (compare/units.py)
+  unit         the target source path (src/...). A source file that includes others is one row;
+               the files it includes are listed in `inner_files` (`?` = undetermined). A file without a
+               known name has the placeholder `src/<area>/?0x<start>`, which is never a real file.
+  marker       the unit-start helper cluster at the start, from the original's .text (compare/units.py)
   functions, bytes                 mapped functions in the range
   implemented, exact_bytes         bytes we compile / bytes that match exactly
   lost, foreign                    objdiff bytes lost, and lost outside the
                                    main (largest) current file
   our_files                        current source files with bytes
 
-The measures come from config/symbols.csv and matching.json (run
-the match check first for current numbers). The tree of another
-port is not an input; `--other DIR` only adds its candidate file per
-function to `--show`.
+The measures come from config/symbols.csv and matching.json (run the match check first for current numbers).
 
 Usage:
-  python3 tools/decomp-tools/decomp.py unitmap                    # regenerate config/units.csv
-  python3 tools/decomp-tools/decomp.py unitmap --progress         # compilands in their target file vs split
-  python3 tools/decomp-tools/decomp.py unitmap --show 0x553700    # one compiland with its functions
-  python3 tools/decomp-tools/decomp.py unitmap --check            # names/boundaries match the layout table
+  python3 tools/decomp-tools/decomp.py unitmap                    # write the measures into config/units.csv
+  python3 tools/decomp-tools/decomp.py unitmap --progress         # source files in their target file vs split
+  python3 tools/decomp-tools/decomp.py unitmap --show 0x553700    # one source file with its functions
 """
 import argparse
 import bisect
@@ -39,76 +32,11 @@ from compare.coverage import LIBRARIES
 from vc8 import project
 
 
-# ---------------------------------------------------------------- names
-
-CXX_NAME = re.compile(r"\?+(\w+)(?:@(\w+))?@")
-DEFINITION = re.compile(r"((?:\w+\s*::\s*)*~?\w+)\s*\(")
-NOT_NAMES = {"if", "while", "for", "switch", "return", "sizeof", "STATIC_ASSERT", "defined"}
-
-
-def source_name(symbol):
-    """(name, class) of a linker name; class is None for free functions."""
-    if symbol.startswith("?"):
-        match = CXX_NAME.match(symbol)
-        if not match:
-            return symbol, None
-        name, scope = match.group(1), match.group(2)
-        return name, scope if scope and not scope.startswith("Y") else None
-    return symbol.lstrip("_").split("@")[0], None
-
-
-def definitions_in(text):
-    """Names of functions defined at column 0 of a C/C++ source."""
-    names = []
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        if not line or line[0] in " \t#/{}*" or "(" not in line or line.startswith(("typedef", "extern \"C\" {")):
-            continue
-        head = " ".join(lines[i:i + 6])
-        brace, semi = head.find("{"), head.find(";")
-        if brace < 0 or (0 <= semi < brace) or "=" in head[:head.find("(")]:
-            continue
-        match = DEFINITION.search(head[:head.find("(") + 1])
-        if not match:
-            continue
-        name = re.sub(r"\s+", "", match.group(1))
-        if name.split("::")[-1] in NOT_NAMES:
-            continue
-        names.append(name)
-    return names
-
-
-def other_index(root):
-    """name -> set of source paths of another port (relative to root/src)."""
-    index = collections.defaultdict(set)
-    src = Path(root) / "src"
-    for path in sorted([*src.rglob("*.c"), *src.rglob("*.cpp")]):
-        rel = path.relative_to(src).as_posix()
-        for name in definitions_in(path.read_text(errors="replace")):
-            index[name].add(rel)
-            if "::" in name:
-                index[name.split("::")[-1]].add(rel)
-    return index
-
-
-def other_file(index, symbol, limit=3):
-    """Candidate files of another port that define the symbol's function; generic names
-    defined in more than `limit` files give no evidence."""
-    name, scope = source_name(symbol)
-    files = index.get(f"{scope}::{name}") if scope else None
-    files = {f for f in (files or index.get(name) or ()) if not f.startswith(project.game.other_port_only)}
-    return sorted(files) if len(files) <= limit else []
-
-
 # ---------------------------------------------------------------- compilands
 
-LAYOUT = "config/layout-target.csv"
 UNITS = "config/units.csv"
-CSV_FIELDS = ("start", "end", "unit", "inner_files", "area", "evidence", "confidence", "marker", "functions",
-              "bytes", "implemented", "exact_bytes", "lost", "foreign", "our_files")
-# Columns derived from the layout table alone (validated by `--check`).
 IDENTITY = ("start", "end", "unit", "inner_files", "area", "evidence", "confidence")
-RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
+CSV_FIELDS = (*IDENTITY, "marker", "functions", "bytes", "implemented", "exact_bytes", "lost", "foreign", "our_files")
 
 
 def read_csv(path):
@@ -116,54 +44,17 @@ def read_csv(path):
         return list(csv.DictReader(stream))
 
 
-def placeholder(start):
-    """Stable name of an undetermined compiland: area directory and start VA."""
-    return f"src/{project.game.area_of(start)}/?0x{start:06x}"
-
-
 def is_placeholder(unit):
     return "/?0x" in unit
 
 
-def compilands(layout):
-    """Group the layout table into compilands (dicts with the IDENTITY columns
-    as ints/strings plus the table rows). Consecutive rows of one named
-    compiland are one unity compiland; every undetermined row is its own; the
-    section row (EH funclets and initializers) is not a compiland."""
-    out = []
-    for row in layout:
-        if row["evidence"] == "section":
-            continue
-        start, end = int(row["start"], 16), int(row["end"], 16)
-        name = row["compiland"]
-        if name and out and out[-1]["name"] == name and (row["inner_file"] or out[-1]["inner"]):
-            out[-1]["end"] = end
-            out[-1]["rows"].append(row)
-            out[-1]["inner"].append(row["inner_file"] or "?")
-            continue
-        out.append({"start": start, "end": end, "name": name, "rows": [row],
-                    "inner": [row["inner_file"]] if row["inner_file"] else []})
-    for i, c in enumerate(out):
-        head = c["rows"][0]
-        c["unit"] = f"src/{c['name']}" if c["name"] else placeholder(c["start"])
-        c["area"] = c["unit"].split("/")[1]
-        if len(c["rows"]) == 1:
-            c["evidence"], c["confidence"] = head["evidence"], head["confidence"]
-        else:
-            # Inner rows carry the evidence of their included file; the name of
-            # the unity itself is a reviewed decision.
-            low = out[i - 1]["end"] if i else 0
-            c["start"], confidence = project.game.unity_start(c["name"], low, c["start"])
-            c["evidence"] = head["evidence"] if not head["inner_file"] else "review"
-            c["confidence"] = confidence or min((r["confidence"] for r in c["rows"]), key=RANK.get)
-        c["inner_files"] = " ".join(c["inner"])
-    return out
+def compilands(rows):
+    """The rows of the unit table, with their addresses as numbers."""
+    return [{**{key: row[key] for key in IDENTITY}, "start": int(row["start"], 16), "end": int(row["end"], 16)} for row in rows]
 
 
 def identity(c):
-    return {"start": f"0x{c['start']:06x}", "end": f"0x{c['end']:06x}", "unit": c["unit"],
-            "inner_files": c["inner_files"], "area": c["area"], "evidence": c["evidence"],
-            "confidence": c["confidence"]}
+    return {**{key: c[key] for key in IDENTITY}, "start": f"0x{c['start']:06x}", "end": f"0x{c['end']:06x}"}
 
 
 def assign(comps, functions):
@@ -264,7 +155,7 @@ def print_progress(stats, comps, verbose=False):
     labels = {"target": "all code in the target file", "target-ext": "  same path, other extension",
               "one-file": "all code in one other file (rename)", "split": "split over several files",
               "empty": "nothing implemented", "undetermined": "undetermined (no target name)"}
-    print(f"{stats['compilands']} compilands (config/layout-target.csv)")
+    print(f"{stats['compilands']} compilands (config/units.csv)")
     for kind in PLACEMENTS:
         k = stats["by_placement"][kind]
         print(f"  {labels[kind]:38} {k['compilands']:4}  {k['functions']:6} functions {k['bytes']:9} bytes")
@@ -332,43 +223,16 @@ def markers(functions):
     return dict(original_units.marker_clusters(text, start, pieces, original_units.helper_patterns(text, start, pieces)))
 
 
-def check(layout_path=None, units_path=None):
-    """Errors where config/units.csv names or boundaries differ from the layout table."""
-    layout_path, units_path = layout_path or project.game.root / LAYOUT, units_path or project.game.root / UNITS
-    expected = [identity(c) for c in compilands(read_csv(layout_path))]
-    with open(units_path, newline="") as stream:
-        reader = csv.DictReader(stream)
-        actual = [{k: r.get(k, "") for k in IDENTITY} for r in reader]
-        columns = reader.fieldnames
-    errors = []
-    if tuple(columns or ()) != CSV_FIELDS:
-        errors.append(f"columns {columns} differ from {list(CSV_FIELDS)}")
-    for want, have in zip(expected, actual):
-        if want != have:
-            errors.append(f"{want['start']} {want['unit']}: expected {want}, found {have}")
-    if len(expected) != len(actual):
-        errors.append(f"{len(actual)} rows, layout table has {len(expected)} compilands")
-    return errors
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--layout", default=str(project.game.root / LAYOUT), help="compiland table to follow")
-    parser.add_argument("--csv", default=str(project.game.root / UNITS), help="table to write")
+    parser.add_argument("--csv", default=str(project.game.root / UNITS), help="the unit table")
     parser.add_argument("--show", help="print the functions of the compiland containing this address")
     parser.add_argument("--progress", action="store_true", help="summarize compilands in their target file vs split")
     parser.add_argument("--verbose", action="store_true", help="with --progress: list the compilands per class")
     parser.add_argument("--json", action="store_true", help="with --progress: print JSON")
-    parser.add_argument("--check", action="store_true", help="compare --csv with the layout table and exit")
-    parser.add_argument("--other", help="optional checkout of another port: adds its candidate file "
-                        "per function to --show (a hint only)")
     args = parser.parse_args(argv)
-    if args.check:
-        errors = check(args.layout, args.csv)
-        print("\n".join(errors) or f"{args.csv} follows {args.layout}")
-        return 1 if errors else 0
     functions = load_functions()
-    comps = assign(compilands(read_csv(args.layout)), functions)
+    comps = assign(compilands(read_csv(args.csv)), functions)
     if args.progress:
         stats = progress(comps)
         if args.json:
@@ -378,15 +242,13 @@ def main(argv=None):
         return 0
     if args.show:
         va = int(args.show, 16)
-        index = other_index(args.other) if args.other else None
         for c in comps:
             if c["start"] <= va < c["end"]:
                 print(json.dumps(measure(c), indent=1))
                 for f in c["functions"]:
                     pct = "-" if f["percent"] is None else f"{f['percent']:.1f}"
-                    hint = ",".join(other_file(index, f["symbol"]))[:40] if index else ""
                     print(f"0x{f['va']:06x} {f['size']:6} {pct:>6} {'X' if f['exact'] else ' '} "
-                          f"{((f['ours'] or ['-'])[0]):40} {hint:40} {f['symbol']}")
+                          f"{((f['ours'] or ['-'])[0]):40} {f['symbol']}")
                 return 0
         print("no compiland contains", args.show)
         return 1

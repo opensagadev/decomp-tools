@@ -1,8 +1,7 @@
 """What a game with a symbol map tells the tools of this package, besides vc8/project.py.
 
 config/symbols.csv      the symbol map (symbols.py)
-config/layout-target.csv   the original's source files: start, end, compiland, inner_file, evidence, confidence
-config/units.csv        what `unitmap` makes of it, and what `linkorder` follows
+config/units.csv        the original's source files: start, end, unit, evidence, confidence; `linkorder` follows it
 matching.json           the report of the game's match check
 """
 from functools import cached_property
@@ -28,7 +27,6 @@ class Game(project.Game):
                     "dxsdk/dsound.lib", "dxsdk/d3d9.lib", "dxsdk/d3dx9.lib", "dxsdk/XInput.lib", "platformsdk/Uuid.Lib")
 
     not_linked = ()             # folders below src/ that the original does not have
-    other_port_only = ()        # folders of another port's src/ without a counterpart here (`unitmap --other`)
 
     def inventory(self):
         """Every row of the symbol map."""
@@ -79,15 +77,6 @@ class Game(project.Game):
     def library_member_path(self, archive, index, body=None):
         """A file with one member of an archive. `body`: its content, when the caller has it."""
         raise NotImplementedError
-
-    def area_of(self, address):
-        """The folder of src/ that the code around `address` belongs to, for a source file without a known name."""
-        return "unknown"
-
-    def unity_start(self, unit, low, start):
-        """(start, confidence or None) of `unit`, a source file that includes others. `start` is its first function;
-        a game that knows better gives an address from `low` on."""
-        return start, None
 
     def unit_markers(self, functions):
         """({address: helper functions that stand there}, whether they come from the original), see compare/units.py."""
