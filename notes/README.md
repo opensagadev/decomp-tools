@@ -56,6 +56,10 @@ Open the one section (`##` heading) that fits your diff, not the whole page. For
 Each entry there says how sure it is: `[confirmed]` seen in a match or a compiler test, `[likely]` strong evidence,
 `[guess]` worth checking, `[open]` not answered.
 
+## The engine
+
+[What holds for the engine in every game, and which structs differ](engine/README.md).
+
 ## Working method
 
 1. `whyline <function>` lists each differing spot with the source lines behind our side. Read the **first** spot only;
