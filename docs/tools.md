@@ -13,7 +13,7 @@ Everything runs from the top of the game's repository.
 | `make check` | compare with the hashes of the original, as CI does |
 | `make fmt`, `make fmt-check` | format `src/` |
 | `make proof` | all of the above in one verdict, and the README numbers |
-| `make check-source` | banned forms and clang-tidy, as CI does |
+| `make check-source` | the limits on odd forms, and clang-tidy, as CI does |
 | `make link` | link `src/` into a program ([workflow.md](workflow.md#the-linked-program)) |
 | `make progress` | print the numbers |
 | `make refresh` | rebuild the generated files in `config/` ([manifest.md](manifest.md#generated-and-committed)) |

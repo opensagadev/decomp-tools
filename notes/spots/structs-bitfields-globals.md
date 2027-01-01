@@ -4,6 +4,11 @@ Why the compiler does this: [`idioms.md`](../idioms.md).
 
 Bitfield insert sequences, flag words, global-vs-static behaviour and struct layouts that differ from saga.
 
+- [confirmed] **An enum is `int`-sized and signed**, in C and in C++: only an `int` field, local or parameter can become enum-typed
+  without another code; an unsigned field changes its comparisons. A constant `>= 0x80000000` of an enum is negative: write such a
+  mask as a `#define` with `u` (saga-pc).
+- [confirmed] **A bitfield is not a mask**: read-modify-writes narrow to the byte that holds the bit, a field of several bits is stored
+  with `xor r, [m]; and r, mask; xor [m], r`, and a signed one is read with `shl`/`sar` (saga-pc, I26).
 - [confirmed] **`test byte [x+1], 4` on a flags word** means the source tested a byte (or
   bitfield), not `u32 & 0x400`.
 - [confirmed] **`static` globals are not reloaded after float stores**; `extern` ones are.

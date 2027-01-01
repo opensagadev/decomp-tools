@@ -47,8 +47,8 @@ fmt-check:
 	@$(SOURCES) -print0 | xargs -0 -n 8 -P "$$(nproc)" clang-format --dry-run -Werror 2>/dev/null \
 	  || $(SOURCES) -exec clang-format --dry-run -Werror {} +
 
-# the checks of the source: format, clang-tidy (tools/decomp-tools/source/clang-tidy), and no more of the forms
-# tools/decomp-tools/docs/source-rules.md bans than config/oddscan-budget.json allows. CI runs this one too. A game whose
+# the checks of the source: format, clang-tidy (tools/decomp-tools/source/clang-tidy), and no more odd
+# forms (pragmas, inline assembly, ...) than config/oddscan-budget.json allows. CI runs this one too. A game whose
 # src/ clang can't read yet has no .clang-tidy
 check-source: lint check-scans
 

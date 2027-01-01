@@ -122,7 +122,7 @@ Never open the GUI while one of the other targets runs: headless Ghidra holds th
 
 | path | contents |
 |---|---|
-| `src/` | the decompiled source ([which file](source-rules.md#which-file)) |
+| `src/` | the decompiled source ([which file](source-rules.md)) |
 | `config/` | the hashes, names and other data ([manifest.md](manifest.md#files)) |
 | `tools/settings.py` | what the tools have to know about the game |
 | `tools/decomp-tools/` | [the tools](tools.md), these pages and the compiler notes |

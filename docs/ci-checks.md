@@ -7,7 +7,7 @@ request that changes only documents compiles nothing. What a game checks besides
 | job, step | rule | run locally |
 |---|---|---|
 | `check (source)` | `src/` follows [.clang-format](../source/clang-format) | `make fmt` fixes it, `make fmt-check` checks |
-| `check (source)` | no more of the forms [source-rules.md](source-rules.md) bans than there are, float literals in their shortest form, and no clang-tidy finding | `make check-source` |
+| `check (source)` | no more pragmas, inline assembly, `noinline` and other odd forms than `config/oddscan-budget.json` allows, float literals in their shortest form, and no clang-tidy finding | `make check-source` |
 | `check (matches)` | every function that `matching.json` does not call `different` has the hash of the original's code ([how](manifest.md)), every variable that of its value, and the rules below hold | `make check` |
 | `check (matches)`, `matching.json` | compiled and compared anew, it comes out as it is in the repository, and so do the README's numbers and `docs/badges/` | `tools/decomp-tools/decomp.py results` (also part of `make proof`) |
 | `check (tools)` | with a stand-in for the original, the tools notice each wrong byte, callee and hash. Runs only when the version of decomp-tools changes | `tools/decomp-tools/decomp.py selfcheck` |
@@ -41,9 +41,10 @@ Policies. It is safe here because the workflow never runs code from the pull req
 Each scan has its limits in `config/SCAN-budget.json`. A count above its value under `ceilings` fails, and a form that the file does
 not name has the limit 0. Counts under `report` are only printed.
 
-- `oddscan: ...`: a banned form is in more places than `config/oddscan-budget.json` allows.
-  `tools/decomp-tools/decomp.py oddscan --list --class CLASS` lists them. Remove the new one. Raise the number only for a place
-  the source rules allow, and say why in the commit. After removing old ones, `tools/decomp-tools/decomp.py oddscan --write-budget`
+- `oddscan: ...`: a form with a limit is in more places than `config/oddscan-budget.json` allows.
+  `tools/decomp-tools/decomp.py oddscan --list --class CLASS` lists them. Remove the new one. Raise the number only
+  where the original has to be that way, and say why in the commit. After removing old ones,
+  `tools/decomp-tools/decomp.py oddscan --write-budget`
   lowers it.
 - `floatlit: ...`: `tools/decomp-tools/decomp.py floatlit --fix` shortens the literals. The value stays the same.
 - `FILE:LINE:COLUMN: error: ... [CHECK]`: a clang-tidy finding. Fix it; when the original has to be that way, write

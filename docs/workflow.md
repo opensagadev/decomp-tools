@@ -51,7 +51,7 @@ The parts, when you need one:
 | run | what it checks | needs |
 |---|---|---|
 | `make check` | every function that `matching.json` calls exact, and every new one, against [the hash of the original's](manifest.md). CI runs this one, and its answer is the final one | compiler |
-| `make check-source` | the forms [source-rules.md](source-rules.md) bans, and clang-tidy. CI runs it too | compiler, clang-tidy |
+| `make check-source` | clang-tidy, and the limits on forms such as pragmas. CI runs it too | compiler, clang-tidy |
 | `make link` | the source files fit together into one program, `build/` ([what it is](#the-linked-program)). CI runs it too | compiler |
 | `make match` | the same against the real bytes, with a diff, and what each relocation points at | compiler, exe |
 | `tools/decomp-tools/decomp.py reloccheck` | also the initial value of every variable those relocations point at | compiler, exe |
@@ -88,8 +88,8 @@ To start, it needs the DLLs beside it that the original needs.
 
 ## Rules for a contribution
 
-Write source that plausibly is the original and compiles to identical code with the compiler of the original. No hacks: a function that
-matches only with a banned form stays inexact, and is recorded so. These rules are for people and AI agents.
+Write source that plausibly is the original and compiles to identical code with the compiler of the original.
+These rules are for people and AI agents.
 
 ### Before you start
 
@@ -110,13 +110,6 @@ matches only with a banned form stays inexact, and is recorded so. These rules a
 - Ask the owner first for: a new exception in `tools/settings.py` (`ASM`, `ALLOWED`, `LAYOUT_EXEMPT`) or
   `config/unchecked.tsv`, a raised ceiling in `config/oddscan-budget.json`, a rewrite of someone else's branch, or
   deleting files that you did not create.
-
-### Names and types
-
-- A name comes from evidence: a string, RTTI, a symbol of another release. Never invent a plausible one. A name the bytes
-  contradict is wrong, whatever its source: leave the function out and write down why in `docs/functions/<addr>.md`.
-- A related game's source being "exact" means it matches *its* game. Compare the disassembly with it before you trust it.
-- Declare only the struct fields you have evidence for. After a change to a shared header, run a full `make match`.
 
 ### Before every commit
 
