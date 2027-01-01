@@ -67,6 +67,11 @@ with a `.map` beside it. A function that is not written yet stops the program an
 counts both, so it says what a complete program still lacks. Nothing in it comes from the original executable, and
 nothing is at the original's address.
 
+When nothing is missing any more, `"complete": True` in `LINK` in `tools/settings.py` makes a name that is missing or defined twice
+an error, listed in `build/link.txt`. `LINK` also has the libraries in the original's order, the resources and more options, and
+`BUILDS` has other builds of the same source, such as a Debug one (`tools/decomp-tools/decomp.py link --help`). Without
+Wine the program has no PDB, and no resources either, which also need the original.
+
 To start, it needs the DLLs beside it that the original needs.
 
 ## When something bigger changes

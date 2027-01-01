@@ -22,6 +22,7 @@ class Game(project.Game):
 
     # the original's link
     libraries = {}              # {static library: address where its code starts}, in link order
+    library_of_unit = {}        # {source file below src/, without its suffix: library}, where its address does not tell
     vendored_library = None     # the one of them that holds the sources below `vendored`
     # archives of the compiler and the SDKs whose data the map may place, as archive_path() takes them
     library_data = ("libcmt.lib", "libcpmt.lib", "dxsdk/DxErr9.lib", "dxsdk/dxguid.lib", "dxsdk/dinput8.lib",

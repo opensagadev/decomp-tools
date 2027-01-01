@@ -15,7 +15,7 @@ link:
 
 # what `make link` made and compiled; the compiler and the downloads stay
 clean:
-	rm -f build/*.obj build/*.d build/*.lib build/$(GAME_EXE) build/$(basename $(GAME_EXE)).map
+	rm -f build/*.obj build/*.d build/*.lib build/*.pch $(addprefix build/$(basename $(GAME_EXE)),.exe .map .pdb)
 
 # before every commit: format, update config/symbols.csv, check against the hashes
 # as CI does (matching.json), compare with the exe, and write the numbers into

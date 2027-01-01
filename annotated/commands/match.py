@@ -35,13 +35,20 @@ DXSDK = Path(os.environ.get("DXSDK", ROOT / progress.TOOLCHAIN / "dxsdk"))
 MODULE = settings.NAME
 FUNCTIONS, ENDS = ROOT / "config/functions.tsv", ROOT / "config/retail-hashes.csv"
 COMPLETE = False  # most functions are not written yet
+NOT_BUILT = getattr(settings, "NOT_BUILT", ())  # folders of src/ that only another build has (BUILDS)
 LABEL = ""
 
 LIBRARIES = setup.sources(SRC / "lib", *settings.LIBRARIES)
 
 
+def vc8_of(src):
+    """The folder of the compiler that builds src: COMPILERS in tools/settings.py names those that are not COMPILER."""
+    others = [folder for place, folder in getattr(settings, "COMPILERS", {}).items() if src.is_relative_to((SRC / place).resolve())]
+    return VC8.with_name(others[-1]) if others else VC8
+
+
 def vc8_bin(src):
-    return VC8 / "bin"
+    return vc8_of(Path(src).resolve()) / "bin"
 
 
 def cflags(src):
@@ -51,8 +58,11 @@ def cflags(src):
     for place, other in settings.EXCEPTIONS.items():
         if src.is_relative_to((SRC / place).resolve()):
             flags = [new for x in flags for new in other.get(x, x).split()]
-    own = (*sorted(LIBRARIES.glob("*/include")), SRC)
-    return flags + [f"/IZ:{d}" for d in (*own, VC8 / "include", DXSDK / "Include", WINSDK6 / "Include")]
+    if any(flag.startswith("/Yc") for flag in flags):  # each file makes its own precompiled header, which nothing else reads
+        flags.append(f"/FpZ:{BUILD / src.stem}.pch")
+    own, kit = (*sorted(LIBRARIES.glob("*/include")), SRC), vc8_of(src)
+    sdk = WINSDK6 if kit == VC8 else kit / "PlatformSDK"
+    return flags + [f"/IZ:{d}" for d in (*own, kit / "include", DXSDK / "Include", sdk / "Include")]
 
 
 def open_exe():

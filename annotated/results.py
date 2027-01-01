@@ -12,8 +12,7 @@ and treat the different ones as known: such a function fails neither. A new func
 run. `objdiff_percent` is annotated/fuzzy.py's score of a different function, and the share of equal bytes of a variable;
 without the original the last score is kept. `progress` has the numbers, as compare/share.py counts them, and `program` what
 they are a share of: this needs the original the first time. With the original it also
-has how many bytes of the whole linked program are the original's (compare/layout.py): of the game's own link (`executable`
-in its class), else of what annotated/link.py links here. README.md shows the numbers (report/readme.py) where it has a pair of `<!-- progress -->` marks.
+has how many bytes of the whole linked program are the original's (compare/layout.py): of what annotated/link.py links. README.md shows the numbers (report/readme.py) where it has a pair of `<!-- progress -->` marks.
 """
 import contextlib
 import io
@@ -124,8 +123,10 @@ def whole():
 
 def linked():
     """The bytes of our linked program, or None when there is none to measure."""
+    import settings
     from vc8 import project
-    if own := project.game.executable:
+    chosen = getattr(settings, "LINK", None)
+    if chosen is None and (own := project.game.executable):  # lb1, until its tools/settings.py has LINK
         ours = own.read_bytes() if own.is_file() else b""
         return ours if b".rsrc" in ours[:0x400] else None  # without its resources the number says how it was linked
     import match
@@ -133,11 +134,13 @@ def linked():
     out = match.BUILD / progress.EXE.name
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            link.main(["-o", str(out)])
+            if link.main(["-o", str(out)]):
+                raise SystemExit
     except SystemExit:  # link has said why
         print("results: src/ does not link, so the whole exe match stays as it was", file=sys.stderr)
         return None
-    return out.read_bytes()
+    ours = out.read_bytes()
+    return ours if b".rsrc" in ours[:0x400] or not (chosen or {}).get("resources") else None
 
 
 def shown(numbers):

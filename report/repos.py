@@ -39,8 +39,7 @@ RULES = {"deletion": True, "non_fast_forward": True, "pull_request": ["squash"],
 MEANT = {
     "decomp-template-msvc": {"required_status_checks": "it also tries `make init` with each compiler"},
     "lij1": {"required_linear_history": "its own rule, without effect where only squash merges are allowed"},
-    "saga-pc": {"Makefile": "it links with the original's static libraries, a precompiled header and resources, and has a Debug build",
-                ".github/workflows/build.yml": "one more job, for the Debug exe"},
+    "saga-pc": {".github/workflows/build.yml": "one more job, for the Debug exe"},
     "saga": {"required_status_checks": "another compiler and several platforms, built with Bazel"},
     "decomp-tools": {"required_status_checks": "`test`, its own tests"},
 }

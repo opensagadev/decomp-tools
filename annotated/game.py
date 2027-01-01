@@ -170,10 +170,6 @@ class Game(mapped.game.Game):
     helpers = {}            # {address: symbol} of the functions of the C library the compiler calls on its own
     notes = None            # the folder with a note per function, named ADDRESS.md
     listings = ()           # tables of functions for listed(), the best first: the first that exists is read. Without one it is the symbol file
-    link_libraries = ()     # the libraries `link` adds to the system's, without .lib
-    link_imports = ()       # .def files under the checkout, for DLLs whose import library the toolchain lacks
-    link_folds = False      # whether the original was linked with /opt:ref and /opt:icf: without what nothing uses, equal functions once
-    link_subsystem = "windows"  # "console" for a program that starts at main
     function_tool = None    # the script whose `row` and `end` a matcher works with
 
     @functools.cached_property

@@ -39,10 +39,6 @@ class ThisGame(game.Game):
     function_tool = "tools/decomp-tools/decomp.py func"
     vendored = ("src/lib",)
     analysis_defines = tuple(flag[2:] for flag in settings.CFLAGS if flag.startswith("/D"))
-    link_folds = settings.FOLDS
-    link_libraries = ("d3dx9", "d3d9", "dxguid", "DxErr9", "dsound", "dinput8", "XInput")
-    link_imports = settings.IMPORTS
-    link_subsystem = settings.SUBSYSTEM
 
     def known(self):
         sizes, names = super().known()

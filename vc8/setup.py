@@ -2,7 +2,7 @@
 
     python3 vc8/setup.py FOLDER [--game ROOT] [PART...]
 
---game stands for the compiler and the LIBRARIES that ROOT/tools/settings.py names. FOLDER gets one directory per part. A part that is already there and unchanged is left alone.
+--game stands for the COMPILER, the COMPILERS and the LIBRARIES that ROOT/tools/settings.py names. FOLDER gets one directory per part. A part that is already there and unchanged is left alone.
 
     msvc8          the compiler, linker and headers of Visual C++ 2005 SP1, with its Platform SDK
     msvc8-rtm      the compiler of the first release, for libraries that were built with it
@@ -217,7 +217,7 @@ def sources(target, *names):
 def of_game(root):
     """The parts that a game names in its tools/settings.py."""
     settings = runpy.run_path(str(root / "tools/settings.py"))
-    return [compilers.get(settings["COMPILER"]).folder, *settings["LIBRARIES"]]
+    return [compilers.get(settings["COMPILER"]).folder, *settings.get("COMPILERS", {}).values(), *settings["LIBRARIES"]]
 
 
 def main(argv=None):
