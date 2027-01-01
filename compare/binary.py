@@ -248,7 +248,8 @@ class PE:
         data = _slice(self.data, section["raw_offset"] + offset, backed) if backed else b""
         return data + bytes(size - backed)
 
-    def _rich(self):
+    def rich(self):
+        """The linker's count of the objects that each compiler made; None without one."""
         end = self.data.rfind(b"Rich", 0x40, self.pe_offset)
         if end < 0 or end + 8 > self.pe_offset:
             return None
@@ -303,7 +304,7 @@ class PE:
                 "timestamp": self.timestamp,
                 "timestamp_utc": datetime.datetime.fromtimestamp(
                     self.timestamp, datetime.timezone.utc).isoformat(),
-                "rich": self._rich(), "pdb": self._pdb(),
+                "rich": self.rich(), "pdb": self._pdb(),
                 "coff_symbol_offset": self.coff_symbol_offset,
                 "coff_symbol_count": self.coff_symbol_count,
                 "export_directory": self.directories[0] if self.directories else (0, 0),
