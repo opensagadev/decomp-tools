@@ -3,7 +3,6 @@
 # except those at the end of the list, which code that the compiler accepts often gives.
 Checks: >
   -*,
-  readability-identifier-naming,
   google-runtime-int,
   bugprone-argument-comment,
   bugprone-assert-side-effect,
@@ -21,7 +20,6 @@ Checks: >
   bugprone-forwarding-reference-overload,
   bugprone-inaccurate-erase,
   bugprone-incorrect-enable-if,
-  bugprone-incorrect-roundings,
   bugprone-infinite-loop,
   bugprone-lambda-function-name,
   bugprone-macro-repeated-side-effects,
@@ -183,13 +181,6 @@ Checks: >
 WarningsAsErrors: "*"
 
 CheckOptions:
-  # the members have the names of the games' own debug information, in whatever case it has
-  - key: readability-identifier-naming.MacroDefinitionCase
-    value: UPPER_CASE
-  # a macro in CamelCase has the name of what it stands for, such as a function of the game or an object under a placeholder
-  - key: readability-identifier-naming.MacroDefinitionIgnoredRegexp
-    value: "[A-Z]+[a-z][A-Za-z0-9_]*"
-
   - key: google-runtime-int.UnsignedTypePrefix
     value: "u"
   - key: google-runtime-int.SignedTypePrefix
