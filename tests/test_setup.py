@@ -144,6 +144,15 @@ class SetupTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "not the pinned file"):
             setup.install("msvc8-runtime", self.target)
 
+    def test_alias_of_a_header_leaves_the_tree_as_pinned(self):
+        (self.root / "tree").mkdir()
+        (self.root / "tree/Windows.h").write_text("x")
+        pinned = setup.tree_digest(self.root / "tree")
+        (self.root / "tree/windows.h").symlink_to("Windows.h")
+        self.assertEqual(setup.tree_digest(self.root / "tree"), pinned)
+        (self.root / "tree/WINDOWS.H").symlink_to("../windows.h")
+        self.assertIsNone(setup.tree_digest(self.root / "tree"))
+
     def test_link_in_a_tree_is_not_the_pinned_tree(self):
         (self.root / "tree").mkdir()
         (self.root / "tree/a").write_bytes(b"a")

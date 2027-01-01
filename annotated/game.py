@@ -237,8 +237,29 @@ class Game(mapped.game.Game):
         """Every unit below `vendored`."""
         return sorted(p for folder in self.vendored for p in (self.root / folder).rglob("*") if p.suffix in (".c", ".cpp"))
 
+    def analysis_kits(self):
+        """The folders of the compiler's headers and the SDKs', for clang."""
+        return match.VC8 / "include", match.DXSDK / "Include", match.WINSDK6 / "Include"
+
     def analysis_flags(self):
-        """compile_flags.txt, paths made absolute. A game without that file has its own version of this.
+        """How clang reads src/ the way the original's compiler sees it. It is stricter, so some warnings about code that
+        matches are off. compile_flags.txt, paths made absolute, where a game has that file."""
+        if (self.root / "compile_flags.txt").is_file():
+            return self.listed_flags()
+        folders = [folder for folder in self.include_folders if not folder.startswith(self.vendored)]
+        system = [*self.analysis_kits(), *(self.root / folder for folder in self.include_folders if folder not in folders)]
+        return ["--driver-mode=cl", "--target=i686-pc-windows-msvc", "-fms-compatibility-version=14.00", "-fms-extensions",
+                "/X", "-nobuiltininc", *(flag for folder in system for flag in ("-imsvc", str(folder))),
+                *(f"/I{self.root / folder}" for folder in folders),
+                "/D_WIN32", "/D_M_IX86=600", "/DWIN32", "/D_Complex=_Complex_",
+                # clang has these as builtins with other types
+                "/D_interlockedbittestandset=_interlockedbittestandset_",
+                "/D_interlockedbittestandreset=_interlockedbittestandreset_",
+                *(f"/D{define}" for define in self.analysis_defines),
+                "-Wno-microsoft", "-Wno-unused-value", "-Wno-writable-strings", *self.built_with.analysis_flags]
+
+    def listed_flags(self):
+        """compile_flags.txt, paths made absolute.
 
         The toolchain is the one tools/match.py uses: without its headers clang leaves every
         statement with an unknown name (`NULL`) out of the tree, and a rewrite then deletes it.

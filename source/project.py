@@ -20,6 +20,7 @@ class Project:
 
     # the source tree
     include_folders = ("src",)          # what a quoted include is searched in, after the folder of its file
+    analysis_defines = ()               # macros clang gets besides those every game needs: "NAME" or "NAME=VALUE"
     vendored = ()                       # folders with other people's source, in src/ or not: read, never changed or limited
     header_list = "config/headers.txt"  # the headers that must compile on their own, one per line, without src/
     scaffold_header = "src/decomp.h"    # the one header with what only a decompilation needs

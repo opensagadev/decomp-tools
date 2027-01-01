@@ -187,7 +187,8 @@ loses a match, and write the message of a commit that adds functions.
 colours what is matched. `annotated/ghidra/ghidra.mk` has its commands.
 
 `annotated/game.mk` has the commands of `make`, the Ghidra ones too. The game's Makefile includes it, and has only what no other
-game needs. Its `.clang-format` and `.clang-tidy` are links to `source/clang-format` and `source/clang-tidy`.
+game needs. A game with a build of its own includes `annotated/commands.mk` instead: the same without the build, the link
+and what follows from them. Its `.clang-format` and `.clang-tidy` are links to `source/clang-format` and `source/clang-tidy`.
 
 `annotated/verifying.py` is the same check for a machine without the original, such as GitHub's: it compares with hashes
 that `annotated/hashes.py` wrote from it, and refuses source that nothing would compare (`annotated/surface.py`). The

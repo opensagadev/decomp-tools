@@ -51,16 +51,24 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def is_alias(path):
+    """Is it a link of casefold.py: to the file beside it that has the same name but for upper and lower case?"""
+    target = os.readlink(path)
+    return target != path.name and target.casefold() == path.name.casefold()
+
+
 def tree_digest(folder):
-    """One hash of every file's path and content below a folder; None for a missing folder or a link in it."""
+    """One hash of every file's path and content below a folder, without casefold.py's aliases; None for a missing folder or
+    another link in it."""
     folder = Path(folder)
     if not folder.is_dir() or folder.is_symlink():
         return None
     result = hashlib.sha256()
     for path in sorted(folder.rglob("*")):
         if path.is_symlink():
-            return None
-        if path.is_file():
+            if not is_alias(path):
+                return None
+        elif path.is_file():
             result.update(path.relative_to(folder).as_posix().encode() + b"\0" + sha256(path).encode() + b"\n")
     return result.hexdigest()
 
