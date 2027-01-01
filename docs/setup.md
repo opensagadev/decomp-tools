@@ -51,9 +51,9 @@ match, set the other one, and run `make vc8` and `make refresh`.
 `make vc8` downloads into `build/tools/`: that compiler with its own headers and libraries
 (`msvc8/` or its folder above), the libraries that `LIBRARIES` in `tools/settings.py` names, such as a DirectX SDK (`dxsdk/`), and
 [wibo](https://github.com/decompals/wibo) (`bin/`), which runs the compiler on Linux. That wibo is a build of
-[opensagadev/wibo](https://github.com/opensagadev/wibo): wibo's main with two open pull requests,
-[183](https://github.com/decompals/wibo/pull/183) for PDB files and [188](https://github.com/decompals/wibo/pull/188) for the
-resource compiler. Once a release of wibo has both, `vc8/toolchain.json` goes back to it.
+[opensagadev/wibo](https://github.com/opensagadev/wibo): wibo's main with one open pull request,
+[189](https://github.com/decompals/wibo/pull/189), for the resource compiler and PDB files. Once a release of wibo has it,
+`vc8/toolchain.json` goes back to that.
 The script is [vc8/setup.py](../vc8/setup.py). It checks every file against [vc8/toolchain.json](../vc8/toolchain.json).
 This repository has only the hashes, never the files.
 
