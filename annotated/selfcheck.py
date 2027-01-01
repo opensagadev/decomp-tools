@@ -20,11 +20,13 @@ from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import io
 import os
+from pathlib import Path
 import re
 import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 
 import match
 import progress
@@ -138,11 +140,20 @@ def executable(found, imports):
     return head + bytes(PAGE - len(head)) + image
 
 
+def started(tool, exe, log):
+    """A command of the game at work on the stand-in; log: the file for what it says. What it keeps of an exe stays beside it."""
+    with open(log, "w") as out:
+        return subprocess.Popen([sys.executable, *tool], cwd=match.ROOT,
+                                env={**os.environ, "EXE": str(exe), "DERIVED": str(exe.parent), "NO_COLOR": "1"},
+                                stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+
+
 def run(tool, exe):
-    """What a command of the game says about the stand-in, and its exit code. What it keeps of an exe stays beside the stand-in."""
-    done = subprocess.run([sys.executable, *tool], cwd=match.ROOT, env={**os.environ, "EXE": str(exe), "DERIVED": str(exe.parent), "NO_COLOR": "1"},
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    return done.stdout, done.returncode
+    """What a command of the game says about the stand-in, and its exit code."""
+    handle, log = tempfile.mkstemp(dir=exe.parent, suffix=".log")
+    os.close(handle)
+    code = started(tool, exe, log).wait()
+    return Path(log).read_text(errors="replace"), code
 
 
 def differing(said):
@@ -165,12 +176,8 @@ def tail(said):
 
 def matching(found, imports, calls, exact):
     """(what is wrong with `match` and `verify`, the functions that got a wrong byte)."""
-    import manifest
     program = str(match.ROOT / "tools/decomp-tools/decomp.py"), "match"
     out = []
-    said, _ = run(program, FOLDER / "standin" / progress.EXE.name)
-    if lost := exact - listed("MATCH", said):
-        out.append(f"match does not find {len(lost)} exact functions in their own bytes, such as {min(lost):#010x}:\n{tail(said)}")
     whole = dict(found)
     callers = spread(a for a in exact if a in calls and a in whole)
     chosen = spread(a for a in exact - callers if a in whole)
@@ -183,12 +190,30 @@ def matching(found, imports, calls, exact):
     exe = FOLDER / "spoiled" / progress.EXE.name
     exe.parent.mkdir(parents=True)
     exe.write_bytes(executable([(a, bad.get(a, data)) for a, data in found], imports))
-    said, _ = run(program, exe)
+    # Each run is one process, so both and verify go side by side. No threads here: verify forks.
+    runs = [(started(program, exe, log), log) for exe in (FOLDER / "standin" / progress.EXE.name, exe)
+            for log in [exe.with_suffix(".log")]]
+    try:
+        out += verifying(whole, chosen)
+    finally:
+        for process, _ in runs:
+            process.wait()
+    said = runs[0][1].read_text(errors="replace")
+    if lost := exact - listed("MATCH", said):
+        out.append(f"match does not find {len(lost)} exact functions in their own bytes, such as {min(lost):#010x}:\n{tail(said)}")
+    said = runs[1][1].read_text(errors="replace")
     for kind, wrong in (("a wrong byte", chosen), ("a call to another function", callers)):
         if accepted := wrong - differing(said):
             out.append(f"match accepts {len(accepted)} of {len(wrong)} functions with {kind}, such as {min(accepted):#010x}")
     if more := differing(said) - chosen - callers:
         out.append(f"match refuses {len(more)} functions that have nothing wrong, such as {min(more):#010x}:\n{tail(said)}")
+    return out, chosen
+
+
+def verifying(whole, chosen):
+    """What `manifest.py verify` accepts although a hash of it is wrong. whole: {address: bytes}; chosen: functions."""
+    import manifest
+    out = []
     # The check without the original goes through all of the game, so it sees the variables and the libraries too.
     wrong = {"DIFF": chosen, "LIBRARY": spread(item.row["address"] for item in libraries.items() if item.row["address"] in whole),
              "DATA": spread(int(row["address"], 16) for row in results.rows("data")
@@ -210,7 +235,7 @@ def matching(found, imports, calls, exact):
             found |= listed("ROW", said.getvalue()) & expected
         if not expected <= found <= set().union(*wrong.values()):  # src/ and a library can have the same constant
             out.append(f"verify refuses {len(found)} instead of {len(expected)} with another hash as {word}:\n{tail(said.getvalue())}")
-    return out, chosen
+    return out
 
 
 def reading(address):
@@ -222,8 +247,11 @@ def reading(address):
                 continue
             if folder == "standin" or "ADDRESS" in tool:
                 tools.append((folder, tool.replace("ADDRESS", f"{address:#010x}").replace("FILE", symbols.placed()[address][0])))
+    # The first that needs build/manifest.tsv of an exe writes it, which takes longest: one of each exe alone, then the others.
+    tools.sort(key=lambda job: not job[1].startswith("fingerprint"))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        said = list(pool.map(lambda job: run([command, *job[1].split()], FOLDER / job[0] / progress.EXE.name), tools))
+        said = [done for jobs in (tools[:2], tools[2:])
+                for done in pool.map(lambda job: run([command, *job[1].split()], FOLDER / job[0] / progress.EXE.name), jobs)]
     broken = []
     for (folder, tool), (text, code) in zip(tools, said):
         about = f"{tool} with the {'wrong byte' if folder == 'spoiled' else 'stand-in'}"

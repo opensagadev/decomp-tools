@@ -12,7 +12,8 @@ runs:
       shell: bash
       run: |
         python3 -m pip install -r tools/decomp-tools/requirements.txt
-        # the runner's image has them; install them only if an update of it dropped one
+        # The runner's image has them, this one only as llvm-undname-18. Install them only if an update of it dropped one.
+        command -v llvm-undname || ! command -v llvm-undname-18 || sudo ln -s "$(command -v llvm-undname-18)" /usr/local/bin/llvm-undname
         if ! command -v llvm-undname || ! command -v llvm-dlltool-18 || ! { command -v 7zz || command -v 7z; }; then
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends llvm llvm-18 7zip
@@ -33,6 +34,8 @@ runs:
           build/tools
           build/downloads
         key: matching-tools-${{ steps.needs.outputs.parts }}-${{ hashFiles('tools/decomp-tools/vc8/toolchain.json', 'tools/decomp-tools/vc8/setup.py') }}
+        # An older one has the parts that did not change. setup.py checks each and downloads only the others.
+        restore-keys: matching-tools-${{ steps.needs.outputs.parts }}-
 
     - name: fetch or verify the compiler
       shell: bash

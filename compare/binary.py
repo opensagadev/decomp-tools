@@ -681,7 +681,7 @@ class PreparedBindings:
 
     def __init__(self, bindings):
         # check_objects supplies its ordinary freshly-built binding dictionary.
-        object.__setattr__(self, "_raw", MappingProxyType(deepcopy(bindings)))
+        object.__setattr__(self, "_raw", MappingProxyType(dict(bindings)))
         object.__setattr__(self, "_normalized", None)
 
     def __setattr__(self, name, value):
