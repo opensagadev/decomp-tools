@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# The checks before a commit that touches src/. A game's tools/hooks/pre-commit runs this one:
+# Refuses a new file that is over 1 MB or a Windows program: what is pushed can't be taken back, and the original and its
+# libraries must not be. matching.json and config/ may be that large. ALLOW_LARGE=1 git commit ... takes the file.
+#
+# Then the checks before a commit that touches src/. A game's tools/hooks/pre-commit runs this one:
 #   1. clang-format the staged sources (re-staged; files with unstaged edits
 #      are only checked, so nothing you didn't stage sneaks in)
 #   2. re-run the match harness on them (whole tree if a header changed);
@@ -15,6 +18,20 @@ set -euo pipefail
 unfinished="mark them // STUB:"
 [ -f config/symbols.csv ] && unfinished="record them as not exact (tools/decomp.py results)"
 cd "$(git rev-parse --show-toplevel)"
+
+if [ -z "${ALLOW_LARGE:-}" ]; then
+  refused=
+  while IFS= read -r -d '' f; do
+    case "$f" in matching.json | config/*) continue ;; esac
+    git cat-file -e "MERGE_HEAD:$f" 2>/dev/null && continue  # a merge brings what the other side has
+    if [ "$(git cat-file -t ":$f")" = blob ] && { [ "$(git cat-file -s ":$f")" -gt 1000000 ] ||
+      [ "$(git cat-file blob ":$f" | head -c 2 | od -An -tx1 | tr -d ' ')" = 4d5a ]; }; then
+      echo "pre-commit: $f is new, and a program or over 1 MB: git rm --cached it, or commit with ALLOW_LARGE=1" >&2
+      refused=1
+    fi
+  done < <(git diff --cached --name-only --diff-filter=A -z)
+  [ -z "$refused" ] || exit 1
+fi
 
 # a game with a flake.nix has pefile, capstone and clang-format in its devshell
 if ! python3 -c 'import pefile, capstone' 2>/dev/null || ! command -v clang-format >/dev/null; then

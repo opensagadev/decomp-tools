@@ -128,7 +128,8 @@ It runs on every pull request, without the original:
 6. **Link**: the program links.
 7. **Matching report**: a comment says which functions the pull request gains and loses.
 
-The game's git hooks do part of this before each commit: they format the source and refuse a commit that loses a match.
+The game's git hooks do part of this before each commit: they format the source and refuse a commit that loses a match. They also
+refuse a new file that is a program or over 1 MB, so that the original never gets into the history.
 
 ## Releases
 
