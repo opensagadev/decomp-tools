@@ -52,7 +52,8 @@ refresh: verify
 	 else echo "refresh: no $(STATS) (make ghidra-import), config/functions.tsv left as it is"; fi
 	$(if $(REFRESH_NAMES),@$(MAKE) --no-print-directory $(REFRESH_NAMES))
 	tools/decomp-tools/decomp.py retail
-	@if [ -d build/reference/saga-pc ]; then tools/decomp-tools/decomp.py sagapc_match --names; \
+	@if [ -z "$$(git ls-files config/sagapc-names.csv)" ]; then :; \
+	 elif [ -d build/reference/saga-pc ]; then tools/decomp-tools/decomp.py sagapc_match --names; \
 	 else echo "refresh: no build/reference/saga-pc (make reference), its names left as they are"; fi
 	tools/decomp-tools/decomp.py linkmap > build/linkmap.md && mv build/linkmap.md docs/mapping/linkmap.md
 	tools/decomp-tools/decomp.py progress --refresh

@@ -117,7 +117,7 @@ input changed, read the diff, and commit it on its own.
 | `config/functions.tsv` | the exe (`make init`), or Ghidra's list of functions, if there is a Ghidra project | `tools/decomp-tools/decomp.py progress --functions` |
 | `config/retail-hashes.csv` | exe, `functions.tsv`, `starts.txt`, the variables in `src/` | `tools/decomp-tools/decomp.py retail` (`make proof`) |
 | a list of `NAME_LISTS` in `tools/settings.py` | another build of the game that has names | the game's own target, `REFRESH_NAMES` in `tools/extra.mk` |
-| `config/sagapc-names.csv` | only after `make reference`: exe, saga-pc, `confirmed.txt`, `rejected.txt`, `src/` | `tools/decomp-tools/decomp.py sagapc_match --names` |
+| `config/sagapc-names.csv` | only if the game has the file in git, and after `make reference`: exe, saga-pc, `confirmed.txt`, `rejected.txt`, `src/` | `tools/decomp-tools/decomp.py sagapc_match --names` |
 | `docs/mapping/linkmap.md` | exe, `functions.tsv` | `tools/decomp-tools/decomp.py linkmap` |
 | `config/link.tsv`, `config/data.tsv` | only if the game has them: exe, `src/`, the toolchain's libraries | `tools/decomp-tools/decomp.py linkstat` |
 | `config/sizes.tsv` | exe, `src/` | `tools/decomp-tools/decomp.py progress --refresh` |

@@ -22,7 +22,8 @@ Inputs (all tracked, so this works on a fresh clone, without the exe):
                             how close they are (tools/decomp-tools/decomp.py results)
   config/confirmed.txt      names checked by hand
   config/sagapc-names.csv   may be missing: names saga-pc's byte matches give the
-                            rest (tools/decomp-tools/decomp.py sagapc_match --names)
+                            rest (tools/decomp-tools/decomp.py sagapc_match --names).
+                            Read only if git has it: CI would get other names
   NAME_LISTS                may be missing in tools/settings.py: other lists of names, found
                             in another build of the game
   docs/mapping/linkmap.md   source files the exe names
@@ -34,6 +35,7 @@ Library functions, those with a name in functions.tsv, are excluded from the den
 import csv
 import os
 from pathlib import Path
+import subprocess
 
 import settings
 
@@ -84,12 +86,17 @@ def confirmed_names():
     return {int(a, 16): name for a, name in rows}
 
 
+def tracked(path):
+    """Whether git has the file, committed or added."""
+    return bool(subprocess.run(["git", "-C", ROOT, "ls-files", "--", path], capture_output=True).stdout)
+
+
 def read_names():
     """{addr: name}, the names checked by hand before those of NAME_LISTS, and these before saga-pc's. Fills METHOD."""
     names = confirmed_names()
     METHOD.update(dict.fromkeys(names, "confirmed"))
     for path in (*(ROOT / name for name in NAME_LISTS), SAGAPC_NAMES):
-        if path.exists():
+        if path.exists() and tracked(path):
             for r in csv.DictReader(l for l in open(path) if not l.startswith("#")):
                 a = int(r["pc_addr"], 16)
                 name = r.get("demangled") or r["name"]
