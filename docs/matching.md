@@ -4,7 +4,7 @@ The goal is source that plausibly is the original and that the original's compil
 "not exact, and here is why" is a good result.
 
 The [rules for a contribution](workflow.md#rules-for-a-contribution) and [source-rules.md](source-rules.md) (names,
-files, allowed and banned source) apply throughout. Run every command from the repository root.
+files, filler) apply throughout. Run every command from the repository root.
 
 Matching needs the original in `res/orig/` and the toolchain ([setup](setup.md)). If one is missing
 and you cannot supply it, say so and stop. Do not write "should match" changes that nobody measured.
