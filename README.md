@@ -124,7 +124,7 @@ It runs on every pull request, without the original:
 3. **`make check`**: every function that `matching.json` calls exact has the original's hash.
 4. **`results`**, run again: `matching.json`, the README and the badges come out as they are in the repository.
 5. **`selfcheck`**: the tools still notice mistakes. It builds a stand-in for the original from the exact functions, breaks bytes,
-   calls and hashes in it, and fails when a tool does not notice.
+   calls and hashes in it, and fails when a tool does not notice. Only when the version of decomp-tools changes.
 6. **Link**: the program links.
 7. **Matching report**: a comment says which functions the pull request gains and loses.
 

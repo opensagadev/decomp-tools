@@ -4,11 +4,6 @@ name: Check a game
 # of the game, ever. A game's own workflow has one job after it, `build`, which is the status its main branch requires.
 on:
   workflow_call:
-    inputs:
-      link:
-        description: Whether to run `make link` and keep the exe. Not for a game that builds it in a job of its own
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -104,10 +99,8 @@ jobs:
             [ ! -s "$RUNNER_TEMP/open" ] || { echo "::error::main has every function exact, and this has not"; exit 1; }
           fi
       - name: link
-        if: inputs.link
-        run: make link
+        run: make -j"$(nproc)" link
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.link
         with:
           name: matching
           path: build/*.exe
