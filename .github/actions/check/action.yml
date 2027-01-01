@@ -73,7 +73,7 @@ runs:
           git show "HEAD^1:config/retail-hashes.csv" > "$base"
           tools/decomp-tools/decomp.py retail --base "$base" || { echo "::error title=matches::make check failed"; exit 1; }
         fi
-        tools/decomp-tools/decomp.py results || { make check; echo "::error title=matches::make check failed"; exit 1; }
+        tools/decomp-tools/decomp.py results || { make check || true; echo "::error title=matches::make check failed"; exit 1; }
     - name: matching.json
       if: inputs.part == 'matches' && steps.changed.outputs.run == 'true'
       shell: bash
