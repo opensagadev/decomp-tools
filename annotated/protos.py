@@ -8,7 +8,9 @@ i32/int, u32/unsigned int, f32/float, `struct`/`const`, parameter names,
 `()`/`(void)`, and typedef aliases (NUVEC = nuvec_s). What remains is return
 type + calling convention + parameter types. Names whose normalized forms
 differ are printed worst first (by declaration count) with one file per form;
--v lists every file. The last line is the count of such names.
+-v lists every file. The last line is the count of such names. Names that
+differ only in linkage (`extern "C"`, or a .c file against a .cpp) are left
+out and counted apart; --linkage lists those instead.
 
 --engine keeps names that are declared under src/nu2api, start with Nu, or
 are libc (the shared engine, which saga-pc also declares once).
@@ -174,7 +176,7 @@ def split_params(s):
     out.append("".join(cur))
     return out
 
-SIG = re.compile(r"^(?P<ret>[^()=]*?[\s*&])(?P<name>[A-Za-z_]\w*)\s*\((?P<args>.*)\)\s*(?:const\s*)?(?P<body>\{)?$", re.S)
+SIG = re.compile(r"^(?P<ret>[^()=]*?[\s*&])(?P<name>[A-Za-z_]\w*)\s*\((?P<args>.*)\)\s*(?:const\s*)?(?:throw\s*\(\s*\)\s*)?(?P<body>\{)?$", re.S)
 
 def parse(stmt, al, clink=False):
     """(name, signature, is_definition) of a function statement, else None."""
@@ -211,7 +213,7 @@ def records(root):
     for p, t in texts.items():
         rel = str(p.relative_to(root))
         for st, c, *_ in statements(t):
-            r = parse(st, al, c and p.suffix != ".c")   # a .c file's linkage is its language's
+            r = parse(st, al, c or p.suffix == ".c")   # a .c file's functions have C linkage
             if r:
                 out.append((*r, rel))
     return out
@@ -225,12 +227,13 @@ def survey(root):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--engine", action="store_true", help="only src/nu2api, Nu*, and libc names")
+    ap.add_argument("--linkage", action="store_true", help="names that differ only in linkage")
     ap.add_argument("-n", type=int, default=0, help="print only the worst N")
     ap.add_argument("-v", action="store_true", help="list every file")
     ap.add_argument("names", nargs="*")
     a = ap.parse_args(argv)
     d = survey(ROOT)
-    rows = []
+    rows, other = [], 0
     for name, forms in d.items():
         if a.names and name not in a.names:
             continue
@@ -239,11 +242,15 @@ def main(argv):
         if a.engine and not (name in LIBC or name.startswith("Nu") or
                              any(f.startswith("src/nu2api/") for fs in forms.values() for f in fs)):
             continue
+        if (len({f.removeprefix('extern "C" ') for f in forms}) == 1) != a.linkage:
+            other += 1
+            continue
         rows.append((sum(len(v) for v in forms.values()), name, forms))
     rows.sort(key=lambda r: (-r[0], r[1]))
     for c, name, forms in rows[:a.n or None]:
         print(f"\n{name} ({c} declarations, {len(forms)} prototypes)")
         for sig, fs in sorted(forms.items(), key=lambda kv: -len(kv[1])):
             print(f"  {sig}  x{len(fs)}  {', '.join(fs) if a.v else fs[0]}")
-    print(f"\n{len(rows)} names with more than one distinct prototype"
+    kinds = ["with more than one distinct prototype", "that differ only in linkage"]
+    print(f"\n{len(rows)} names {kinds[a.linkage]}, {other} {kinds[not a.linkage]}"
           f" (of {len(d)} declared{', engine only' if a.engine else ''})")
