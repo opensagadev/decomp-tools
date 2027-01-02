@@ -176,7 +176,7 @@ def split_params(s):
     out.append("".join(cur))
     return out
 
-SIG = re.compile(r"^(?P<ret>[^()=]*?[\s*&])(?P<name>[A-Za-z_]\w*)\s*\((?P<args>.*)\)\s*(?:const\s*)?(?:throw\s*\(\s*\)\s*)?(?P<body>\{)?$", re.S)
+SIG = re.compile(r"^(?P<ret>[^()=]*?[\s*&])(?P<name>[A-Za-z_]\w*)\s*\((?P<args>.*)\)\s*(?:const\s*)?(?P<body>\{)?$", re.S)
 
 def parse(stmt, al, clink=False):
     """(name, signature, is_definition) of a function statement, else None."""
@@ -188,6 +188,8 @@ def parse(stmt, al, clink=False):
         return None
     stmt = re.sub(r'extern\s*"C(\+\+)?"\s*', "", stmt)
     stmt = re.sub(r"__declspec\s*\([^)]*\)", "", stmt)
+    # no part of the type: an empty throw(), a macro that may stand for `static`
+    stmt = re.sub(r"\bthrow\s*\(\s*\)|\b\w+_LINKAGE\b", "", stmt)
     m = SIG.match(stmt)
     if not m or "::" in m.group("name"):
         return None
